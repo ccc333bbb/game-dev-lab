@@ -19,14 +19,22 @@
 - 程序建模：球、圓柱、圓錐、盒子、屋頂、島嶼、水面、鳥居、房子、樹、燈籠與金毛
 - 螢火蟲粒子、半解析度 Bloom、暗角、色調映射
 - 最小 PNG writer（stored DEFLATE blocks）
+- glTF 2.0 binary（.glb）載入器：自寫 JSON parser、accessor 解碼、
+  節點階層（TRS／matrix）、切線生成、背面剔除
+- PBR metallic-roughness 著色：Cook-Torrance GGX、Smith 幾何項、
+  Schlick Fresnel、法線貼圖、ORM 貼圖、emissive 貼圖、半球 IBL 近似
+- 真模型：CC0 金毛獵犬（19,448 三角形）、酪梨、燈籠柱，
+  見 `assets/README.md`，用 `./fetch-assets.sh` 取得
 
 場景刻意沿用金毛、紅圍巾、鳥居與星星燈籠，方便和現有遊戲比較。
 
 ## 運行
 
 ```sh
+./fetch-assets.sh   # 取得 CC0 glTF 模型（約 19 MB）
 make
 ./renderer 640 360 72 frames
+./renderer 960 540 3 frames closeup   # 金毛特寫鏡頭
 make video
 ```
 
@@ -43,6 +51,8 @@ make video
 | 960×540（v1） | 117.8 ms/frame | 8.5 | 7,382 | 550,160 |
 | 640×360（v2：陰影＋AO＋色彩＋場景密度） | 121.9 ms/frame | 8.2 | 14,698 | 293,899 |
 | 960×540（v2） | 254.8 ms/frame | 3.9 | 14,625 | 668,779 |
+| 640×360（v3：glTF＋PBR） | 160.4 ms/frame | 6.2 | 23,925 | 298,480 |
+| 960×540（v3） | 288.0 ms/frame | 3.5 | 23,953 | 685,157 |
 
 這證明「能畫」，也證明 CPU 軟體渲染不適合作為正式遊戲的主路線：
 解析度一提高，逐像素光照與後處理就迅速吃掉幀時間，而且這還沒算
@@ -51,6 +61,13 @@ make video
 v2 依 `comparison.md` 的差距分析補了 shadow map、SSAO、正確色彩管線、
 材質與場景密度，畫面明顯更立體、物件不再浮在地上；代價是同解析度
 幀時間約變成 2.4 倍。這正是別人用多執行緒 tile 架構或 GPU 的原因。
+
+v3 接上 glTF 真模型與 PBR 材質：程序拼的金毛換成 19,448 三角形的
+CC0 金毛模型（base color／normal／ORM 貼圖），另加酪梨與燈籠柱。
+階段耗時（640×360）：天空 2.0、建場景 29.5、shadow map 11.1、
+繪製 92.2、後處理 35.1 ms。建場景變貴是因為每幀複製並變換
+約 25,000 個模型三角形；下一步性能工作是靜態場景快取、
+背面剔除擴大到程序幾何、以及多執行緒 tile 渲染。
 
 ## 正確的下一步
 
