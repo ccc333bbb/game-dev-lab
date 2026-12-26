@@ -1,0 +1,8 @@
+name: "browser_mini_game_playtest_qa"
+title: "Browser Mini-Game Playtest QA"
+description: "Verify a small browser game by playing its full loop and checking counts, input state and visual reachability before calling it verified or sharing a fixed version."
+category: "Creation"
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
