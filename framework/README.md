@@ -12,6 +12,11 @@
 
 結論：**畫面品質 = 素材管線 × 光影 × 後處理**，不是程式碼量。
 
+後續覆盤（2026-12-27）進一步歸納：**世界先於系統**——先選一套風格統一的
+資產套件、訂地圖架構、無角色走查通過，才加角色與玩法。完整脈絡見
+`retrospective.md`，素材盤點見 `asset-libraries.md`，執行流程見
+game-map-architecture skill。
+
 ## 職能拆分（對應業界九大類，簡化為我們用得到的）
 
 業界框架：Art / Audio / Business / Design / Marketing / Production / Programming / QA / Industry-wide。
@@ -20,6 +25,7 @@
 | 子 skill | 職能 | 負責什麼 | 交付物 |
 |---|---|---|---|
 | game-design | 設計 | 核心循環、目標、難度曲線、獎勵、失敗狀態 | GDD 一頁紙 |
+| game-map-architecture | 世界 | 資產套件、地圖文法、擺放規則、無角色走查 | 可走查的場景 |
 | game-narrative | 敘事 | 世界觀、角色、對話、任務文本 | 故事大綱 + 對話表 |
 | game-art-2d | 2D 美術 | 地圖繪畫、sprite、去背切圖、HD-2D 光影 | 素材包 + 預覽圖 |
 | game-art-3d | 3D 美術 | 模型（GLTF）、PBR 材質、場景佈置、燈光 | 場景 + 截圖 |
