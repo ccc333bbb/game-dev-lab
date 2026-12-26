@@ -1,0 +1,5 @@
+name,source,source_url,license,author,downloaded,file_path,used_in,notes
+Golden Retriever Dog,Mint,https://mint.gg/free-3d-models/download/golden-retriever-dog.glb,CC0-1.0,Mint,2026-12-27,experiments/cpp-software-renderer/assets/golden-retriever.glb,cpp-software-renderer,"19448 triangles; base color/normal/ORM JPEG textures; AI-generated, consider replacing hero asset later"
+Avocado,Khronos glTF Sample Assets,https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Avocado,CC0-1.0,Microsoft,2026-12-27,experiments/cpp-software-renderer/assets/avocado.glb,cpp-software-renderer,682 triangles; authored at ~6cm, scaled up as prop
+Lantern,Khronos glTF Sample Assets,https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern,CC0-1.0,sbtron / Frank Galligan,2026-12-27,experiments/cpp-software-renderer/assets/lantern.glb,cpp-software-renderer,5394 triangles; emissive texture
+stb_image,Sean Barrett,https://github.com/nothings/stb,Public domain,Sean Barrett,2026-12-27,experiments/cpp-software-renderer/stb_image.h,cpp-software-renderer,Texture decoding only
