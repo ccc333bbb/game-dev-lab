@@ -8,6 +8,7 @@ description: Build a game world before gameplay systems — choose one coherent 
 ## When this applies
 
 - Apply this before building or remaking any game world with a place the player moves through: top-down exploration, isometric RPG, 3D scene, city builder, strategy map.
+- Scope criterion (from the Mote case study, 2026-12-27): if the player is inside the world (exploration, action, RPG), the world comes first and this skill applies. If the player watches from above (god simulation, idle, strategy), the simulation comes first and the world is a projection of sim state — see `framework/world-simulation-design.md` instead.
 - This skill owns the world itself — asset kit, map structure, placement, harmony. Pair with `game-design` for rules, `game-art-2d`/`game-art-3d` for rendering quality, `game-controls-camera` for movement feel.
 - Source material: `framework/asset-libraries.md` (free asset libraries and licenses) and `framework/retrospective.md` (why this order) in the game-dev-lab repo.
 
