@@ -71,10 +71,15 @@ struct Color {
 static Color mixColor(const Color& a, const Color& b, float t) {
   return {lerpf(a.r, b.r, t), lerpf(a.g, b.g, t), lerpf(a.b, b.b, t)};
 }
+static float srgbToLinear(float v) {
+  return v <= 0.04045f ? v / 12.92f
+                       : std::pow((v + 0.055f) / 1.055f, 2.4f);
+}
 static Color hexColor(uint32_t hex) {
-  return {((hex >> 16) & 255) / 255.0f,
-          ((hex >> 8) & 255) / 255.0f,
-          (hex & 255) / 255.0f};
+  // Authored hex values are sRGB; lighting is done in linear space.
+  return {srgbToLinear(((hex >> 16) & 255) / 255.0f),
+          srgbToLinear(((hex >> 8) & 255) / 255.0f),
+          srgbToLinear((hex & 255) / 255.0f)};
 }
 
 struct Mat4 {
@@ -144,7 +149,7 @@ static Vec3 transformDirection(const Mat4& m, const Vec3& p) {
   });
 }
 
-enum class TextureKind { None, Checker, Stripes, Stone };
+enum class TextureKind { None, Checker, Stripes, Stone, Noise, Planks, Tiles, Water };
 
 struct Material {
   Color albedo{1, 1, 1};
@@ -154,6 +159,8 @@ struct Material {
   float textureScale = 4.0f;
   TextureKind texture = TextureKind::None;
   bool additive = false;
+  bool castShadow = true;
+  bool receiveShadow = true;
 };
 
 struct Vertex {
@@ -326,14 +333,17 @@ struct FrameBuffer {
   int height = 0;
   std::vector<Color> color;
   std::vector<float> depth;
+  std::vector<Vec3> normal;
+  std::vector<Vec3> world;
 
   FrameBuffer(int w, int h) : width(w), height(h),
-      color(w * h), depth(w * h, std::numeric_limits<float>::infinity()) {}
+      color(w * h), depth(w * h, std::numeric_limits<float>::infinity()),
+      normal(w * h), world(w * h) {}
 
   void clearSky(float time) {
-    Color top = hexColor(0x243b6b);
-    Color horizon = hexColor(0xf2a65a);
-    Color low = hexColor(0x51365f);
+    Color top = hexColor(0x1d3461);
+    Color horizon = hexColor(0xff9e57);
+    Color low = hexColor(0x3d2b52);
     for (int y = 0; y < height; y++) {
       float t = y / float(height - 1);
       Color c = t < 0.62f ? mixColor(top, horizon, smoothstep(0.05f, 0.62f, t))
@@ -342,7 +352,7 @@ struct FrameBuffer {
         float dx = x / float(width) - 0.72f;
         float dy = y / float(height) - 0.30f;
         float sun = std::exp(-(dx * dx + dy * dy) * 55.0f);
-        Color pixel = c + hexColor(0xffd27a) * (sun * 0.85f);
+        Color pixel = c + hexColor(0xffd27a) * (sun * 2.4f);
         // Sparse deterministic stars in the upper sky.
         uint32_t hash = (x * 374761393u + y * 668265263u) ^ 0x9e3779b9u;
         hash = (hash ^ (hash >> 13)) * 1274126177u;
@@ -352,22 +362,69 @@ struct FrameBuffer {
         }
         color[y * width + x] = pixel;
         depth[y * width + x] = std::numeric_limits<float>::infinity();
+        normal[y * width + x] = {0, 0, 0};
+        world[y * width + x] = {0, 0, 0};
       }
     }
   }
 };
 
-static Color sampleProceduralTexture(TextureKind kind, Vec2 uv, float scale) {
+static float hash2(float x, float y) {
+  uint32_t h = uint32_t(int32_t(x) * 374761393 + int32_t(y) * 668265263);
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return (h & 0xffffff) / float(0xffffff);
+}
+static float valueNoise(float x, float y) {
+  float ix = std::floor(x), iy = std::floor(y);
+  float fx = x - ix, fy = y - iy;
+  float ux = fx * fx * (3.0f - 2.0f * fx);
+  float uy = fy * fy * (3.0f - 2.0f * fy);
+  return lerpf(lerpf(hash2(ix, iy), hash2(ix + 1, iy), ux),
+               lerpf(hash2(ix, iy + 1), hash2(ix + 1, iy + 1), ux), uy);
+}
+
+static Color sampleProceduralTexture(TextureKind kind, Vec2 uv, float scale,
+                                     const Vec3& world) {
   if (kind == TextureKind::None) return {1, 1, 1};
   float u = uv.x * scale;
   float v = uv.y * scale;
+  if (kind == TextureKind::Noise) {
+    // World-space breakup so large flat areas stop looking airbrushed.
+    float n = valueNoise(world.x * scale, world.z * scale) * 0.65f +
+              valueNoise(world.x * scale * 3.1f + 17.0f,
+                         world.z * scale * 3.1f - 9.0f) * 0.35f;
+    float shade = 0.82f + n * 0.36f;
+    return {shade, shade * (0.97f + n * 0.05f), shade * 0.94f};
+  }
+  if (kind == TextureKind::Water) {
+    float wave = valueNoise(world.x * 0.55f, world.z * 0.55f) * 0.6f +
+                 valueNoise(world.x * 1.7f + 31.0f, world.z * 1.7f) * 0.4f;
+    float shade = 0.78f + wave * 0.5f;
+    return {shade * 0.82f, shade * 0.95f, shade * 1.08f};
+  }
+  if (kind == TextureKind::Planks) {
+    float plank = std::floor(v * 2.0f);
+    float seam = (v * 2.0f - plank) < 0.07f ? 0.62f : 1.0f;
+    float grain = 0.88f + valueNoise(u * 3.0f, plank * 7.0f) * 0.24f;
+    float shade = seam * grain;
+    return {shade, shade * 0.96f, shade * 0.9f};
+  }
+  if (kind == TextureKind::Tiles) {
+    float row = std::floor(v * 2.0f);
+    float offset = std::fmod(row, 2.0f) * 0.5f;
+    float fu = (u + offset) - std::floor(u + offset);
+    float fv = (v * 2.0f) - row;
+    float seam = (fu < 0.05f || fv < 0.09f) ? 0.58f : 1.0f;
+    float shade = seam * (0.9f + hash2(std::floor(u + offset), row) * 0.18f);
+    return {shade * 0.94f, shade, shade * 1.05f};
+  }
   if (kind == TextureKind::Checker) {
     int cell = (int(std::floor(u)) + int(std::floor(v))) & 1;
-    return cell ? Color{0.94f, 0.97f, 0.94f} : Color{1.04f, 1.03f, 1.0f};
+    return cell ? Color{0.96f, 0.98f, 0.96f} : Color{1.03f, 1.02f, 1.0f};
   }
   if (kind == TextureKind::Stripes) {
-    float stripe = 0.82f + 0.18f * std::sin(v * 6.28318f);
-    return {stripe, stripe * 0.96f, stripe * 0.9f};
+    float stripe = 0.9f + 0.1f * std::sin(v * 6.28318f);
+    return {stripe, stripe * 0.97f, stripe * 0.93f};
   }
   // Stone: block pattern with darker mortar lines.
   float row = std::floor(v);
@@ -375,8 +432,9 @@ static Color sampleProceduralTexture(TextureKind kind, Vec2 uv, float scale) {
   float fu = (u + offset) - std::floor(u + offset);
   float fv = v - std::floor(v);
   float mortar = (fu < 0.06f || fv < 0.08f) ? 0.55f : 1.0f;
-  float variation = 0.9f + 0.1f * std::sin((row * 12.9898f + std::floor(u + offset) * 78.233f));
-  return {mortar * variation, mortar * variation, mortar * variation * 1.03f};
+  float variation = 0.88f + hash2(std::floor(u + offset), row) * 0.22f;
+  float shade = mortar * variation;
+  return {shade, shade, shade * 1.03f};
 }
 
 struct ProjectedVertex {
@@ -393,10 +451,91 @@ struct Renderer {
   FrameBuffer& fb;
   Camera camera;
   std::vector<PointLight> lights;
-  Vec3 sunDirection = normalize(Vec3{-0.45f, 0.85f, 0.35f});
-  Color sunColor = hexColor(0xffd9a0);
-  Color ambient = hexColor(0x405a7a);
-  Color fogColor = hexColor(0xd98a63);
+  // Low warm sun from the upper right, matching the sky glow.
+  Vec3 sunDirection = normalize(Vec3{0.55f, 0.72f, 0.42f});
+  Color sunColor = hexColor(0xffc98a);
+  Color skyAmbient = hexColor(0x5f7fb8);
+  Color groundAmbient = hexColor(0x4a5d3a);
+  Color fogColor = hexColor(0xe08a5f);
+
+  // Directional shadow map (orthographic, PCF sampled).
+  static constexpr int kShadowSize = 768;
+  static constexpr float kShadowExtent = 15.0f;
+  std::vector<float> shadowDepth;
+  Vec3 lightRight{1, 0, 0}, lightUp{0, 1, 0}, lightForward{0, 0, 1};
+  Vec3 lightCenter{0, 0, 0};
+
+  void buildShadowMap(const std::vector<Triangle>& scene) {
+    shadowDepth.assign(kShadowSize * kShadowSize,
+                       std::numeric_limits<float>::infinity());
+    lightForward = normalize(lightCenter - (lightCenter + sunDirection * 30.0f));
+    lightRight = normalize(cross(lightForward, Vec3{0, 1, 0}));
+    lightUp = cross(lightRight, lightForward);
+    auto toLight = [&](const Vec3& p, float& lx, float& ly, float& lz) {
+      Vec3 rel = p - lightCenter;
+      lx = dot(rel, lightRight);
+      ly = dot(rel, lightUp);
+      lz = dot(rel, lightForward);
+    };
+    for (const Triangle& tri : scene) {
+      if (!tri.material.castShadow || tri.material.alpha < 0.999f ||
+          tri.material.additive) continue;
+      float sx[3], sy[3], sz[3];
+      for (int i = 0; i < 3; i++) {
+        float lx, ly, lz;
+        toLight(tri.v[i].pos, lx, ly, lz);
+        sx[i] = (lx / kShadowExtent * 0.5f + 0.5f) * kShadowSize;
+        sy[i] = (0.5f - ly / kShadowExtent * 0.5f) * kShadowSize;
+        sz[i] = lz;
+      }
+      float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) -
+                   (sy[1] - sy[0]) * (sx[2] - sx[0]);
+      if (std::abs(area) < 0.001f) continue;
+      int minX = std::max(0, int(std::floor(std::min({sx[0], sx[1], sx[2]}))));
+      int maxX = std::min(kShadowSize - 1,
+                          int(std::ceil(std::max({sx[0], sx[1], sx[2]}))));
+      int minY = std::max(0, int(std::floor(std::min({sy[0], sy[1], sy[2]}))));
+      int maxY = std::min(kShadowSize - 1,
+                          int(std::ceil(std::max({sy[0], sy[1], sy[2]}))));
+      auto edge = [](float ax, float ay, float bx, float by, float px, float py) {
+        return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+      };
+      for (int y = minY; y <= maxY; y++) {
+        for (int x = minX; x <= maxX; x++) {
+          float px = x + 0.5f, py = y + 0.5f;
+          float w0 = edge(sx[1], sy[1], sx[2], sy[2], px, py) / area;
+          float w1 = edge(sx[2], sy[2], sx[0], sy[0], px, py) / area;
+          float w2 = 1.0f - w0 - w1;
+          if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+          float depth = w0 * sz[0] + w1 * sz[1] + w2 * sz[2];
+          float& stored = shadowDepth[y * kShadowSize + x];
+          if (depth < stored) stored = depth;
+        }
+      }
+    }
+  }
+
+  float shadowFactor(const Vec3& world, const Vec3& normal) const {
+    if (shadowDepth.empty()) return 1.0f;
+    Vec3 rel = world - lightCenter;
+    float lx = dot(rel, lightRight);
+    float ly = dot(rel, lightUp);
+    float lz = dot(rel, lightForward);
+    float u = (lx / kShadowExtent * 0.5f + 0.5f) * kShadowSize;
+    float v = (0.5f - ly / kShadowExtent * 0.5f) * kShadowSize;
+    if (u < 1 || v < 1 || u > kShadowSize - 2 || v > kShadowSize - 2) return 1.0f;
+    float slope = 1.0f - std::max(0.0f, dot(normal, sunDirection));
+    float bias = 0.035f + slope * 0.12f;
+    float lit = 0.0f;
+    for (int dy = -1; dy <= 1; dy++) {
+      for (int dx = -1; dx <= 1; dx++) {
+        int x = int(u) + dx, y = int(v) + dy;
+        float stored = shadowDepth[y * kShadowSize + x];
+        lit += (lz - bias <= stored) ? 1.0f : 0.0f;
+      }
+    }
+    return lit / 9.0f;
+  }
   size_t trianglesSubmitted = 0;
   size_t trianglesDrawn = 0;
   size_t pixelsShaded = 0;
@@ -427,17 +566,35 @@ struct Renderer {
   Color shade(const Triangle& tri, const Vec3& world, const Vec3& normal,
               const Color& vertexColor, Vec2 uv, float depth) const {
     Color base = tri.material.albedo * vertexColor *
-                 sampleProceduralTexture(tri.material.texture, uv, tri.material.textureScale);
+                 sampleProceduralTexture(tri.material.texture, uv,
+                                         tri.material.textureScale, world);
     Vec3 n = normalize(normal);
     Vec3 viewDir = normalize(camera.eye - world);
 
-    Color result = base * ambient * 0.62f;
-    float diffuse = std::max(0.0f, dot(n, sunDirection));
+    // Hemisphere ambient: cool sky from above, warm-green bounce from below.
+    float hemi = n.y * 0.5f + 0.5f;
+    Color ambient = mixColor(groundAmbient, skyAmbient, hemi);
+    Color result = base * ambient * 0.72f;
+
+    float shadow = tri.material.receiveShadow ? shadowFactor(world, n) : 1.0f;
+    // Wrap lighting softens the terminator on stylized shapes.
+    float diffuse = clampf((dot(n, sunDirection) + 0.34f) / 1.34f, 0.0f, 1.0f);
+    diffuse = diffuse * diffuse;
     Vec3 halfDir = normalize(sunDirection + viewDir);
-    float specular = std::pow(std::max(0.0f, dot(n, halfDir)), 42.0f) *
+    float specular = std::pow(std::max(0.0f, dot(n, halfDir)), 48.0f) *
                      tri.material.specular;
-    result += base * sunColor * (diffuse * 1.18f);
-    result += sunColor * specular;
+    result += base * sunColor * (diffuse * 2.05f * shadow);
+    result += sunColor * (specular * shadow);
+
+    // Contact gradient: vertical surfaces darken where they meet the ground.
+    if (std::abs(n.y) < 0.65f) {
+      float contact = 0.68f + 0.32f * smoothstep(0.0f, 1.15f, world.y);
+      result = result * contact;
+    }
+
+    // Cool rim from the sky separates silhouettes from the background.
+    float rim = std::pow(1.0f - std::max(0.0f, dot(n, viewDir)), 3.0f);
+    result += skyAmbient * (rim * 0.16f);
 
     for (const PointLight& light : lights) {
       Vec3 toLight = light.pos - world;
@@ -450,7 +607,7 @@ struct Renderer {
     }
 
     result += tri.material.emissive;
-    float fog = smoothstep(24.0f, 62.0f, depth) * 0.50f;
+    float fog = smoothstep(19.0f, 52.0f, depth) * 0.52f;
     return mixColor(result, fogColor, fog);
   }
 
@@ -522,6 +679,8 @@ struct Renderer {
         } else {
           fb.color[index] = shaded;
           fb.depth[index] = depth;
+          fb.normal[index] = normalize(normal);
+          fb.world[index] = world;
         }
         pixelsShaded++;
       }
@@ -529,6 +688,7 @@ struct Renderer {
   }
 
   void drawScene(const std::vector<Triangle>& scene) {
+    buildShadowMap(scene);
     std::vector<const Triangle*> opaque;
     std::vector<const Triangle*> transparent;
     for (const Triangle& tri : scene) {
@@ -553,9 +713,9 @@ struct Renderer {
       int cx = int(p.screen.x), cy = int(p.screen.y);
       if (cx < 0 || cy < 0 || cx >= fb.width || cy >= fb.height) continue;
       if (p.depth > fb.depth[cy * fb.width + cx] + 0.05f) continue;
-      int radius = std::max(1, int(90.0f / p.depth));
+      int radius = std::max(1, int(64.0f / p.depth));
       float pulse = 0.65f + 0.35f * std::sin(time * 4.0f + i * 1.7f);
-      Color glow = hexColor(0xffd76a) * (0.20f * pulse);
+      Color glow = hexColor(0xffd76a) * (0.11f * pulse);
       for (int y = -radius; y <= radius; y++) {
         for (int x = -radius; x <= radius; x++) {
           int px = cx + x, py = cy + y;
@@ -568,7 +728,67 @@ struct Renderer {
   }
 };
 
+static void applyAmbientOcclusion(FrameBuffer& fb) {
+  int w = fb.width, h = fb.height;
+  std::vector<float> ao(w * h, 1.0f);
+  const int offsets[12][2] = {
+    {1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,-1},{1,-1},{-1,1},
+    {2,1},{-2,-1},{1,-2},{-1,2}
+  };
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      int i = y * w + x;
+      float depth = fb.depth[i];
+      if (!std::isfinite(depth)) continue;
+      int radius = int(clampf(150.0f / depth, 3.0f, 16.0f));
+      float occlusion = 0.0f;
+      int samples = 0;
+      for (auto& o : offsets) {
+        int sx = x + o[0] * radius / 2;
+        int sy = y + o[1] * radius / 2;
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        float sampleDepth = fb.depth[sy * w + sx];
+        if (!std::isfinite(sampleDepth)) continue;
+        samples++;
+        float diff = depth - sampleDepth;
+        // A nearer surface beside this pixel blocks ambient light.
+        if (diff > 0.04f && diff < 1.6f) {
+          float range = 1.0f - diff / 1.6f;
+          float normalWeight =
+              0.45f + 0.55f * std::max(0.0f, dot(fb.normal[i],
+                                                  fb.normal[sy * w + sx]));
+          occlusion += range * normalWeight;
+        }
+      }
+      if (samples > 0) {
+        ao[i] = clampf(1.0f - (occlusion / samples) * 1.15f, 0.42f, 1.0f);
+      }
+    }
+  }
+  // Small blur so AO does not look like noise.
+  std::vector<float> blurred = ao;
+  for (int y = 1; y < h - 1; y++) {
+    for (int x = 1; x < w - 1; x++) {
+      int i = y * w + x;
+      blurred[i] = (ao[i] * 4.0f + ao[i - 1] + ao[i + 1] +
+                    ao[i - w] + ao[i + w]) / 8.0f;
+    }
+  }
+  for (int i = 0; i < w * h; i++) fb.color[i] = fb.color[i] * blurred[i];
+}
+
+static Color acesToneMap(Color c) {
+  auto curve = [](float v) {
+    v = std::max(0.0f, v);
+    return clampf((v * (2.51f * v + 0.03f)) /
+                      (v * (2.43f * v + 0.59f) + 0.14f),
+                  0.0f, 1.0f);
+  };
+  return {curve(c.r), curve(c.g), curve(c.b)};
+}
+
 static void postProcess(FrameBuffer& fb) {
+  applyAmbientOcclusion(fb);
   int w = fb.width, h = fb.height;
   // Bloom is computed at half resolution: visually similar, roughly 4x cheaper.
   int bw = std::max(1, w / 2), bh = std::max(1, h / 2);
@@ -577,7 +797,7 @@ static void postProcess(FrameBuffer& fb) {
     for (int x = 0; x < bw; x++) {
       Color c = fb.color[(y * 2) * w + x * 2];
       float luminance = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
-      float amount = smoothstep(0.72f, 1.35f, luminance);
+      float amount = smoothstep(0.85f, 1.8f, luminance);
       bright[y * bw + x] = c * amount;
     }
   }
@@ -602,17 +822,58 @@ static void postProcess(FrameBuffer& fb) {
   for (int y = 0; y < h; y++) {
     for (int x = 0; x < w; x++) {
       int i = y * w + x;
-      Color bloom = bright[std::min(bh - 1, y / 2) * bw + std::min(bw - 1, x / 2)];
-      Color c = fb.color[i] + bloom * 0.72f;
+      float bx = clampf(x * 0.5f - 0.5f, 0.0f, bw - 1.001f);
+      float by = clampf(y * 0.5f - 0.5f, 0.0f, bh - 1.001f);
+      int bx0 = int(bx), by0 = int(by);
+      float bfx = bx - bx0, bfy = by - by0;
+      Color bloom = mixColor(
+          mixColor(bright[by0 * bw + bx0], bright[by0 * bw + bx0 + 1], bfx),
+          mixColor(bright[(by0 + 1) * bw + bx0],
+                   bright[(by0 + 1) * bw + bx0 + 1], bfx),
+          bfy);
+      Color c = fb.color[i] + bloom * 0.55f;
       float nx = x / float(w) * 2.0f - 1.0f;
       float ny = y / float(h) * 2.0f - 1.0f;
-      float vignette = 1.0f - 0.28f * smoothstep(0.45f, 1.35f, std::sqrt(nx * nx + ny * ny));
-      c = c * vignette;
-      auto tonemap = [](float v) {
-        v = std::max(0.0f, v);
-        return v / (1.0f + v * 0.72f);
+      float vignette = 1.0f - 0.24f * smoothstep(0.5f, 1.4f, std::sqrt(nx * nx + ny * ny));
+      c = c * (vignette * 1.02f); // exposure
+      c = acesToneMap(c);
+      // Saturation + gentle contrast, applied in display space.
+      float luma = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
+      c = {luma + (c.r - luma) * 1.08f,
+           luma + (c.g - luma) * 1.08f,
+           luma + (c.b - luma) * 1.08f};
+      auto contrast = [](float v) {
+        return clampf((v - 0.5f) * 1.06f + 0.5f, 0.0f, 1.0f);
       };
-      fb.color[i] = {tonemap(c.r), tonemap(c.g), tonemap(c.b)};
+      fb.color[i] = {contrast(c.r), contrast(c.g), contrast(c.b)};
+    }
+  }
+
+  // FXAA-style edge smoothing: blend only where luminance jumps.
+  std::vector<Color> source = fb.color;
+  auto lumaOf = [](const Color& c) {
+    return c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
+  };
+  for (int y = 1; y < h - 1; y++) {
+    for (int x = 1; x < w - 1; x++) {
+      int i = y * w + x;
+      float center = lumaOf(source[i]);
+      float mn = center, mx = center;
+      Color avg{0, 0, 0};
+      for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+          if (dx == 0 && dy == 0) continue;
+          Color n = source[(y + dy) * w + x + dx];
+          float l = lumaOf(n);
+          mn = std::min(mn, l);
+          mx = std::max(mx, l);
+          avg += n;
+        }
+      }
+      if (mx - mn > 0.09f) {
+        avg = avg * (1.0f / 8.0f);
+        fb.color[i] = mixColor(source[i], avg, 0.42f);
+      }
     }
   }
 }
@@ -666,8 +927,10 @@ static bool writePng(const fs::path& path, const FrameBuffer& fb) {
     for (int x = 0; x < fb.width; x++) {
       Color c = fb.color[y * fb.width + x];
       auto encode = [](float v) {
-        float gamma = std::pow(clampf(v, 0.0f, 1.0f), 1.0f / 2.2f);
-        return uint8_t(std::round(gamma * 255.0f));
+        v = clampf(v, 0.0f, 1.0f);
+        float srgb = v <= 0.0031308f ? v * 12.92f
+                                     : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f;
+        return uint8_t(std::round(clampf(srgb, 0.0f, 1.0f) * 255.0f));
       };
       raw.push_back(encode(c.r));
       raw.push_back(encode(c.g));
@@ -717,7 +980,8 @@ static Material mat(uint32_t color, float specular = 0.12f,
 }
 
 static void addGround(std::vector<Triangle>& scene) {
-  Material grass = mat(0x4f9d5d, 0.03f, TextureKind::Checker, 10.0f);
+  Material grass = mat(0x38663c, 0.03f, TextureKind::Noise, 0.42f);
+  grass.castShadow = false;
   const int rings = 10;
   const int segments = 56;
   const float radius = 11.5f;
@@ -726,7 +990,7 @@ static void addGround(std::vector<Triangle>& scene) {
     float r = radius * ring / rings;
     float a = 2 * pi * segment / segments;
     float edgeLift = ring == rings ? -0.75f : 0.0f;
-    float shade = 0.88f + 0.12f * std::sin(segment * 2.7f + ring);
+    float shade = 0.96f + 0.04f * std::sin(segment * 2.7f + ring);
     return Vertex{{std::cos(a) * r, edgeLift, std::sin(a) * r},
                   {0, 1, 0}, {shade, shade, shade},
                   {segment / float(segments), ring / float(rings)}};
@@ -745,15 +1009,19 @@ static void addGround(std::vector<Triangle>& scene) {
   }
 
   // Sandy path.
-  Material path = mat(0xd9bd83, 0.02f, TextureKind::Stripes, 7.0f);
+  Material path = mat(0xb08d5a, 0.02f, TextureKind::Noise, 1.4f);
+  path.castShadow = false;
   Mesh pathMesh;
   addQuad(pathMesh, {-1.05f,0.025f,8.8f}, {1.05f,0.025f,8.8f},
           {0.72f,0.025f,-3.8f}, {-0.72f,0.025f,-3.8f}, path);
   appendMesh(scene, pathMesh, Mat4::identity());
 
   // Water ring around the island.
-  Material water = mat(0x2b6f96, 0.75f, TextureKind::Stripes, 3.0f);
-  water.alpha = 0.78f;
+  Material water = mat(0x2a7fa5, 0.85f, TextureKind::Water, 1.0f);
+  water.alpha = 0.92f;
+  water.castShadow = false;
+  water.receiveShadow = false;
+  water.emissive = hexColor(0x0d3a4d) * 0.45f;
   Mesh waterMesh;
   const int waterSegments = 64;
   for (int i = 0; i < waterSegments; i++) {
@@ -769,9 +1037,11 @@ static void addGround(std::vector<Triangle>& scene) {
 }
 
 static void addTree(std::vector<Triangle>& scene, Vec3 pos, float scale) {
-  Material trunk = mat(0x6d4426, 0.04f, TextureKind::Stripes, 5.0f);
-  Material leaves = mat(0x2f7d4f, 0.05f);
-  Material leavesLight = mat(0x4da35f, 0.05f);
+  Material trunk = mat(0x6d4426, 0.04f, TextureKind::Planks, 3.0f);
+  Material leaves = mat(0x35734a, 0.05f, TextureKind::Noise, 1.8f);
+  leaves.emissive = hexColor(0x1d4028) * 0.55f;
+  Material leavesLight = mat(0x57995a, 0.05f, TextureKind::Noise, 1.8f);
+  leavesLight.emissive = hexColor(0x2a5230) * 0.5f;
   appendMesh(scene, makeCylinder(trunk, 12),
              Mat4::translation(pos.x, pos.y + 0.65f * scale, pos.z) *
              Mat4::scale(0.34f * scale, 1.3f * scale, 0.34f * scale));
@@ -785,8 +1055,9 @@ static void addTree(std::vector<Triangle>& scene, Vec3 pos, float scale) {
 
 static void addLantern(std::vector<Triangle>& scene, std::vector<PointLight>& lights,
                        Vec3 pos, float time, int index) {
-  Material post = mat(0x5d3a20, 0.05f, TextureKind::Stripes, 4.0f);
+  Material post = mat(0x5d3a20, 0.05f, TextureKind::Planks, 3.0f);
   Material lamp = mat(0xffcf5c, 0.25f);
+  lamp.castShadow = false;
   float bob = std::sin(time * 2.4f + index * 1.3f) * 0.045f;
   lamp.emissive = hexColor(0xffa63d) * (1.35f + 0.25f * std::sin(time * 5.0f + index));
   appendMesh(scene, makeCylinder(post, 10),
@@ -804,11 +1075,11 @@ static void addDog(std::vector<Triangle>& scene, float time) {
   Material furLight = mat(0xeaa94f, 0.08f);
   Material cream = mat(0xfff0d2, 0.06f);
   Material dark = mat(0x352417, 0.2f);
-  Material scarf = mat(0xe2483d, 0.12f, TextureKind::Stripes, 3.0f);
+  Material scarf = mat(0xd63c31, 0.12f);
 
   float bob = std::abs(std::sin(time * 5.2f)) * 0.10f;
   Mat4 base = Mat4::translation(0.0f, 0.82f + bob, 2.55f) *
-              Mat4::rotationY(std::sin(time * 0.7f) * 0.16f) *
+              Mat4::rotationY(-0.55f + std::sin(time * 0.7f) * 0.16f) *
               Mat4::scale(1.18f, 1.18f, 1.18f);
 
   // Body, head, snout, ears.
@@ -859,28 +1130,127 @@ static void addDog(std::vector<Triangle>& scene, float time) {
              Mat4::scale(0.72f, 0.16f, 0.30f));
 }
 
+
+static void addVegetation(std::vector<Triangle>& scene) {
+  Material bush = mat(0x3a7a44, 0.04f, TextureKind::Noise, 2.2f);
+  Material bushLight = mat(0x57995a, 0.04f, TextureKind::Noise, 2.2f);
+  Material grassBlade = mat(0x5da354, 0.03f);
+  grassBlade.castShadow = false;
+  Material stone = mat(0x8a9299, 0.08f, TextureKind::Stone, 2.0f);
+  Material fence = mat(0x7a5230, 0.05f, TextureKind::Planks, 2.0f);
+
+  auto scatterPos = [](int i, float minRadius, float maxRadius) {
+    float a = hash2(i * 1.37f, 4.2f) * 6.28318f;
+    float r = minRadius + hash2(i * 2.11f, 9.7f) * (maxRadius - minRadius);
+    return Vec3{std::cos(a) * r, 0, std::sin(a) * r};
+  };
+  auto clearOfPath = [](const Vec3& p) {
+    if (std::abs(p.x) < 1.75f && p.z > -4.6f && p.z < 9.2f) return false;
+    if (p.x > -8.2f && p.x < -3.4f && p.z > -3.6f && p.z < 0.8f) return false;
+    return true;
+  };
+
+  // Bushes: flattened noisy spheres in two greens.
+  for (int i = 0; i < 26; i++) {
+    Vec3 pos = scatterPos(i + 100, 3.2f, 10.2f);
+    if (!clearOfPath(pos)) continue;
+    float scale = 0.55f + hash2(i, 3.3f) * 0.75f;
+    appendMesh(scene, makeSphere(i % 2 ? bush : bushLight, 7, 10),
+               Mat4::translation(pos.x, 0.28f * scale, pos.z) *
+               Mat4::rotationY(hash2(i, 7.1f) * 3.14f) *
+               Mat4::scale(1.25f * scale, 0.72f * scale, 1.05f * scale));
+  }
+
+  // Grass tufts: three crossed cones each, cheap but breaks the flat lawn.
+  for (int i = 0; i < 130; i++) {
+    Vec3 pos = scatterPos(i + 300, 1.8f, 10.6f);
+    if (!clearOfPath(pos)) continue;
+    for (int blade = 0; blade < 3; blade++) {
+      float lean = (hash2(i * 3 + blade, 1.9f) - 0.5f) * 0.55f;
+      float h = 0.34f + hash2(i + blade, 5.5f) * 0.3f;
+      appendMesh(scene, makeCone(grassBlade, 5),
+                 Mat4::translation(pos.x + lean * 0.12f, h * 0.5f,
+                                   pos.z + (blade - 1) * 0.09f) *
+                 Mat4::rotationZ(lean) *
+                 Mat4::scale(0.16f, h, 0.16f));
+    }
+  }
+
+  // Flowers: tiny emissive-ish heads on the lawn.
+  const uint32_t flowerColors[4] = {0xff8fab, 0xffd166, 0xf4f1de, 0xc77dff};
+  for (int i = 0; i < 70; i++) {
+    Vec3 pos = scatterPos(i + 600, 2.0f, 10.4f);
+    if (!clearOfPath(pos)) continue;
+    Material flower = mat(flowerColors[i % 4], 0.1f);
+    flower.castShadow = false;
+    flower.emissive = hexColor(flowerColors[i % 4]) * 0.18f;
+    appendMesh(scene, makeSphere(flower, 4, 6),
+               Mat4::translation(pos.x, 0.16f, pos.z) *
+               Mat4::scale(0.17f, 0.13f, 0.17f));
+  }
+
+  // Stepping stones down the path.
+  for (int i = 0; i < 9; i++) {
+    float z = 7.6f - i * 1.35f;
+    float x = std::sin(i * 1.7f) * 0.28f;
+    appendMesh(scene, makeCylinder(stone, 10),
+               Mat4::translation(x, 0.055f, z) *
+               Mat4::rotationY(i * 0.6f) *
+               Mat4::scale(0.95f, 0.11f, 0.72f));
+  }
+
+  // Low fence segments flanking the path near the torii.
+  for (float side : {-1.0f, 1.0f}) {
+    for (int i = 0; i < 5; i++) {
+      float z = 6.4f - i * 1.15f;
+      appendMesh(scene, makeBox(fence),
+                 Mat4::translation(side * 1.85f, 0.42f, z) *
+                 Mat4::scale(0.13f, 0.84f, 0.13f));
+    }
+    for (float railY : {0.62f, 0.34f}) {
+      appendMesh(scene, makeBox(fence),
+                 Mat4::translation(side * 1.85f, railY, 4.1f) *
+                 Mat4::scale(0.09f, 0.11f, 4.9f));
+    }
+  }
+}
+
 static std::vector<Triangle> buildScene(float time, std::vector<PointLight>& lights) {
   std::vector<Triangle> scene;
   lights.clear();
   addGround(scene);
 
   // Distant mountains.
-  Material mountain = mat(0x4a5f83, 0.04f, TextureKind::Stone, 5.0f);
+  Material mountain = mat(0x6b7fa8, 0.04f, TextureKind::Noise, 0.22f);
+  mountain.castShadow = false;
+  mountain.receiveShadow = false;
   Material snow = mat(0xe8f2ff, 0.18f);
+  snow.castShadow = false;
+  snow.receiveShadow = false;
   const std::array<std::array<float, 3>, 5> mountains = {{
-    {-18, -22, 10}, {-7, -27, 13}, {7, -26, 11}, {18, -21, 9}, {24, -10, 8}
+    {-21, -27, 11}, {-8, -32, 14}, {8, -31, 12}, {21, -26, 10}, {28, -14, 9}
   }};
-  for (auto m : mountains) {
-    appendMesh(scene, makeCone(mountain, 9),
-               Mat4::translation(m[0], m[2] * 0.32f - 0.5f, m[1]) *
-               Mat4::scale(m[2], m[2] * 0.95f, m[2]));
-    appendMesh(scene, makeCone(snow, 9),
-               Mat4::translation(m[0], m[2] * 0.72f - 0.5f, m[1]) *
-               Mat4::scale(m[2] * 0.34f, m[2] * 0.34f, m[2] * 0.34f));
+  for (size_t mi = 0; mi < mountains.size(); mi++) {
+    auto m = mountains[mi];
+    for (int peak = -1; peak <= 1; peak++) {
+      float px = m[0] + peak * m[2] * 0.42f;
+      float ph = m[2] * (peak == 0 ? 0.78f : 0.55f);
+      float pw = m[2] * (peak == 0 ? 1.0f : 0.72f);
+      appendMesh(scene, makeCone(mountain, 8),
+                 Mat4::translation(px, ph * 0.5f - 0.6f, m[1] + peak * 1.5f) *
+                 Mat4::rotationY(mi * 0.7f + peak * 0.4f) *
+                 Mat4::scale(pw, ph, pw * 0.8f));
+      if (peak == 0) {
+        appendMesh(scene, makeCone(snow, 8),
+                   Mat4::translation(px, ph * 0.86f - 0.6f, m[1]) *
+                   Mat4::rotationY(mi * 0.7f) *
+                   Mat4::scale(pw * 0.3f, ph * 0.3f, pw * 0.24f));
+      }
+    }
   }
 
   // Torii gate.
-  Material torii = mat(0xc63d32, 0.16f, TextureKind::Stripes, 3.0f);
+  Material torii = mat(0xb83a2e, 0.16f, TextureKind::Planks, 2.0f);
   for (float x : {-2.25f, 2.25f}) {
     appendMesh(scene, makeCylinder(torii, 18),
                Mat4::translation(x, 2.25f, -3.9f) *
@@ -895,9 +1265,10 @@ static std::vector<Triangle> buildScene(float time, std::vector<PointLight>& lig
 
   // Small house with stone walls and a prism roof.
   Material wall = mat(0xe8d7b8, 0.05f, TextureKind::Stone, 4.0f);
-  Material roof = mat(0x315f73, 0.14f, TextureKind::Stripes, 6.0f);
-  Material wood = mat(0x6b3d22, 0.06f, TextureKind::Stripes, 4.0f);
+  Material roof = mat(0x2e5a6e, 0.14f, TextureKind::Tiles, 3.0f);
+  Material wood = mat(0x6b3d22, 0.06f, TextureKind::Planks, 3.0f);
   Material window = mat(0xffd76a, 0.3f);
+  window.castShadow = false;
   window.emissive = hexColor(0xff9f2e) * 0.9f;
   Mat4 house = Mat4::translation(-5.7f, 0, -1.4f) * Mat4::rotationY(0.38f);
   appendMesh(scene, makeBox(wall), house * Mat4::translation(0, 1.05f, 0) *
@@ -931,6 +1302,7 @@ static std::vector<Triangle> buildScene(float time, std::vector<PointLight>& lig
   addLantern(scene, lights, {-1.55f, 0, 0.8f}, time, 2);
   addLantern(scene, lights, {1.55f, 0, -1.6f}, time, 3);
 
+  addVegetation(scene);
   addDog(scene, time);
   return scene;
 }
@@ -968,10 +1340,10 @@ int main(int argc, char** argv) {
     FrameBuffer fb(width, height);
     fb.clearSky(time);
     Renderer renderer(fb);
-    float angle = -0.38f + time * 0.16f;
-    Vec3 eye{std::sin(angle) * 15.4f, 6.9f + std::sin(time * 0.45f) * 0.55f,
-             std::cos(angle) * 15.4f};
-    renderer.camera.lookAt(eye, {0, 1.05f, -0.2f});
+    float angle = -0.52f + time * 0.15f;
+    Vec3 eye{std::sin(angle) * 13.9f, 5.7f + std::sin(time * 0.45f) * 0.45f,
+             std::cos(angle) * 13.9f};
+    renderer.camera.lookAt(eye, {0, 1.25f, -0.4f});
     std::vector<PointLight> lights;
     std::vector<Triangle> scene = buildScene(time, lights);
     renderer.lights = lights;
