@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>game-art-3d 驗證 · KayKit 中世紀六角村莊</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a2340;font-family:system-ui,sans-serif}
+  #app{position:fixed;inset:0}
+  .label{position:fixed;left:18px;bottom:16px;color:#fff;font-size:14px;text-shadow:0 2px 12px #0008;line-height:1.5}
+  .label b{font-size:19px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="label"><b>KayKit 中世紀六角村莊</b> · game-art-3d 驗證<br>免費 CC0 套件 + Three.js PBR / 陰影 / 霧 · 拖曳旋轉、滾輪縮放</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// Golden-hour sky gradient via large sphere shader
+const sky = new THREE.Mesh(new THREE.SphereGeometry(120,24,16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{ top:{value:new THREE.Color(0x3a5a9c)}, mid:{value:new THREE.Color(0xf2a65a)}, bot:{value:new THREE.Color(0xffd9a0)} },
+  vertexShader:'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:`varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 bot;
+    void main(){ float h=normalize(vP).y; vec3 c=h>0.18?mix(mid,top,smoothstep(0.18,0.65,h)):mix(bot,mid,smoothstep(-0.1,0.18,h));
+    gl_FragColor=vec4(c,1.0); }`
+}));
+scene.add(sky);
+scene.fog = new THREE.Fog(0xf2b27a, 26, 72);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(13.5, 10.5, 15.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0,0.6,0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI*0.49;
+controls.minDistance = 5; controls.maxDistance = 45;
+
+const sun = new THREE.DirectionalLight(0xffd9a8, 3.0);
+sun.position.set(-14, 13, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-16; sun.shadow.camera.right=16;
+sun.shadow.camera.top=16; sun.shadow.camera.bottom=-16;
+sun.shadow.camera.far=55; sun.shadow.bias=-0.0004;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0x9db8e8, 0x6a7a4a, 0.85));
+const fill = new THREE.DirectionalLight(0x8fb0ff, 0.5);
+fill.position.set(12,8,-10); scene.add(fill);
+
+const loader = new GLTFLoader();
+const cache = {};
+async function load(name){
+  if(!cache[name]) cache[name] = (await loader.loadAsync(`assets/models/${name}.gltf`)).scene;
+  const obj = cache[name].clone(true);
+  obj.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; }});
+  return obj;
+}
+const world = new THREE.Group(); scene.add(world);
+let windmillBlades = null;
+const clouds = [];
+
+// Hex grid (pointy-top axial layout, tile radius ~1)
+const SQ3 = Math.sqrt(3);
+function hexPos(q,r){ return [SQ3*(q + r/2), 1.5*r]; }
+
+// Village plan: [q, r, model, rotationY]
+const plan = [
+  [0,-2,'building_castle_blue',0],
+  [-2,-1,'building_church_blue',0.5],
+  [2,-1,'building_tower_A_blue',0],
+  [-1,0,'building_tavern_blue',-0.4],
+  [1,0,'building_market_blue',0.3],
+  [0,1,'building_well_blue',0],
+  [-2,1,'building_home_A_blue',0.8],
+  [2,1,'building_home_B_blue',-0.7],
+  [-1,2,'building_home_B_blue',2.6],
+  [1,2,'building_blacksmith_blue',-2.8],
+  [3,0,'building_windmill_blue',-0.5],
+  [-3,0,'mountain_A_grass_trees',0.4],
+  [-3,2,'hills_B_trees',1.2],
+  [3,-2,'trees_A_large',0],
+  [-2,-3,'trees_B_large',0.9],
+  [2,-3,'trees_A_medium',2.1],
+  [0,-4,'mountain_A_grass_trees',2.4],
+  [-4,0,'trees_A_large',1.7],
+  [4,1,'trees_B_large',0.2],
+  [-1,-3,'trees_A_medium',0.6],
+  [3,2,'tent',-0.9],
+];
+const occupied = new Set(plan.map(([q,r])=>q+','+r));
+const roadSet = new Set(['0,-1','0,0','0,2','0,3','-1,1','1,1']);
+
+(async ()=>{
+  // Ground hexes radius 4, water ring beyond
+  const jobs = [];
+  for(let q=-5;q<=5;q++) for(let r=-5;r<=5;r++){
+    const s=-q-r; if(Math.abs(s)>5) continue;
+    const dist=Math.max(Math.abs(q),Math.abs(r),Math.abs(s));
+    const [x,z]=hexPos(q,r);
+    const key=q+','+r;
+    const model = dist===5 ? 'hex_water' : (roadSet.has(key) ? 'hex_road_A' : 'hex_grass');
+    jobs.push(load(model).then(o=>{ o.position.set(x, dist===5?-0.22:0, z); world.add(o); }));
+  }
+  await Promise.all(jobs);
+  for(const [q,r,model,rot] of plan){
+    const [x,z]=hexPos(q,r);
+    const o=await load(model);
+    o.position.set(x,0.02,z); o.rotation.y=rot;
+    world.add(o);
+    if(model==='building_windmill_blue'){
+      o.traverse(n=>{ if(/blade|fan|rotor|sail/i.test(n.name)) windmillBlades=n; });
+    }
+  }
+  // Props for density
+  const props=[['barrel',-0.7,1.9],['crate_A_big',1.1,1.6],['barrel',2.6,-0.4],
+               ['flag_blue',0.9,-2.6],['flag_blue',-0.9,-2.6],['crate_A_big',-2.4,0.6],
+               ['rock_single_A',-4.6,3.4],['rock_single_A',4.8,1.2]];
+  for(const [m,x,z] of props){ const o=await load(m); o.position.set(x,0.02,z); o.rotation.y=Math.random()*3; world.add(o); }
+  // Clouds
+  for(const [m,x,y,z] of [['cloud_big',-12,11,-8],['cloud_small',9,12,-11],['cloud_big',13,10,5],['cloud_small',-14,9.5,6]]){
+    const o=await load(m); o.position.set(x,y,z); o.scale.setScalar(0.65);
+    o.traverse(n=>{ if(n.isMesh){ n.castShadow=false; n.receiveShadow=false; }});
+    world.add(o); clouds.push(o);
+  }
+})();
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t=clock.getElapsedTime();
+  if(windmillBlades) windmillBlades.rotation.z += 0.008;
+  clouds.forEach((c,i)=>{ c.position.x += Math.sin(t*0.05+i)*0.0022; });
+  controls.update();
+  renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
