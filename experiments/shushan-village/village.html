@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蜀山村莊 · 參數化客棧驗證</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfdde8}
+  #app{position:fixed;inset:0}
+  .hud{position:fixed;left:14px;bottom:12px;color:#2c3438;background:rgba(255,252,244,.82);
+       padding:8px 12px;border-radius:10px;font:14px/1.5 system-ui,sans-serif}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">蜀山村莊 · 清晨（基準圖對照） — 拖曳旋轉、滾輪縮放</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- 參數化中式建築生成器 ----------
+// 一套參數變出客棧/民宅/店鋪：寬、深、層數、屋頂舉折、牆色、幌子字。
+
+function canvasTex(size,draw){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  draw(c.getContext('2d'),size);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=4;
+  return t;
+}
+// 青瓦：瓦壟圓弧明暗 + 橫向搭接縫 + 隨機色差與苔痕
+const tileTex=canvasTex(256,(g,S)=>{
+  g.fillStyle='#3d4752'; g.fillRect(0,0,S,S);
+  for(let x=0;x<S;x+=21){
+    const grad=g.createLinearGradient(x,0,x+21,0);
+    grad.addColorStop(0,'#242c35'); grad.addColorStop(.32,'#5b6773');
+    grad.addColorStop(.55,'#6d7985'); grad.addColorStop(1,'#20272f');
+    g.fillStyle=grad; g.fillRect(x,0,21,S);
+  }
+  for(let y=0;y<S;y+=42){
+    g.fillStyle='rgba(10,14,18,.55)'; g.fillRect(0,y,S,3);
+    g.fillStyle='rgba(200,212,222,.16)'; g.fillRect(0,y+3,S,2);
+  }
+  for(let i=0;i<900;i++){
+    g.fillStyle=`rgba(${140+Math.random()*60|0},${150+Math.random()*50|0},${150+Math.random()*40|0},${Math.random()*.12})`;
+    g.fillRect(Math.random()*S,Math.random()*S,2,2);
+  }
+  for(let i=0;i<26;i++){  // 苔痕
+    g.fillStyle=`rgba(90,120,70,${.05+Math.random()*.12})`;
+    g.beginPath(); g.arc(Math.random()*S,Math.random()*S,4+Math.random()*14,0,7); g.fill();
+  }
+});
+const tileBump=canvasTex(256,(g,S)=>{
+  g.fillStyle='#808080'; g.fillRect(0,0,S,S);
+  for(let x=0;x<S;x+=21){
+    const grad=g.createLinearGradient(x,0,x+21,0);
+    grad.addColorStop(0,'#303030'); grad.addColorStop(.5,'#d8d8d8'); grad.addColorStop(1,'#282828');
+    g.fillStyle=grad; g.fillRect(x,0,21,S);
+  }
+  for(let y=0;y<S;y+=42){ g.fillStyle='#181818'; g.fillRect(0,y,S,3); }
+});
+// 灰泥牆：噪點 + 水漬 + 底部青磚帶在幾何層處理
+function plasterTex(base){
+  return canvasTex(256,(g,S)=>{
+    g.fillStyle=base; g.fillRect(0,0,S,S);
+    for(let i=0;i<5200;i++){
+      const v=Math.random();
+      g.fillStyle=v<.5?`rgba(120,105,80,${Math.random()*.10})`:`rgba(255,250,238,${Math.random()*.12})`;
+      g.fillRect(Math.random()*S,Math.random()*S,2,2);
+    }
+    for(let i=0;i<14;i++){  // 雨水漬
+      const x=Math.random()*S;
+      const grad=g.createLinearGradient(x,0,x+8,0);
+      grad.addColorStop(0,'rgba(110,95,70,0)');
+      grad.addColorStop(.5,`rgba(110,95,70,${.05+Math.random()*.08})`);
+      grad.addColorStop(1,'rgba(110,95,70,0)');
+      g.fillStyle=grad; g.fillRect(x,Math.random()*S*.4,8,S);
+    }
+  });
+}
+// 青磚：錯縫磚 courses + 灰縫
+const brickTex=canvasTex(256,(g,S)=>{
+  g.fillStyle='#9aa0a4'; g.fillRect(0,0,S,S);
+  const bh=21,bw=64;
+  for(let row=0;row<S/bh;row++){
+    const off=(row%2)*bw/2;
+    for(let x=-bw;x<S+bw;x+=bw){
+      const v=88+Math.random()*26|0;
+      g.fillStyle=`rgb(${v-6},${v+2},${v+10})`;
+      g.fillRect(x+off+2,row*bh+2,bw-4,bh-4);
+      for(let i=0;i<26;i++){
+        g.fillStyle=`rgba(40,46,52,${Math.random()*.16})`;
+        g.fillRect(x+off+Math.random()*bw,row*bh+Math.random()*bh,2,2);
+      }
+    }
+  }
+});
+// 木紋
+const woodTex=canvasTex(256,(g,S)=>{
+  g.fillStyle='#5d4230'; g.fillRect(0,0,S,S);
+  for(let i=0;i<70;i++){
+    const y=Math.random()*S;
+    g.strokeStyle=`rgba(${40+Math.random()*40|0},${26+Math.random()*26|0},16,${.25+Math.random()*.4})`;
+    g.lineWidth=1+Math.random()*2.4;
+    g.beginPath(); g.moveTo(0,y);
+    for(let x=0;x<=S;x+=32) g.lineTo(x,y+Math.sin(x*.05+i)*2.4);
+    g.stroke();
+  }
+  for(let i=0;i<7;i++){  // 木節
+    const x=Math.random()*S,y=Math.random()*S;
+    g.strokeStyle='rgba(34,20,10,.65)';
+    for(let r=2;r<9;r+=2){ g.beginPath(); g.ellipse(x,y,r*1.5,r,0,0,7); g.stroke(); }
+  }
+});
+const MAT = {
+  wall:   c => new THREE.MeshStandardMaterial({map:plasterTex('#'+new THREE.Color(c).getHexString()), roughness:.96}),
+  timber: new THREE.MeshStandardMaterial({map:woodTex, roughness:.9}),
+  timberDark: new THREE.MeshStandardMaterial({map:woodTex, color:0x9a7a5e, roughness:.9}),
+  stone:  new THREE.MeshStandardMaterial({color:0x8a8d90, roughness:1}),
+  paper:  new THREE.MeshStandardMaterial({color:0xffe9c4, roughness:.6,
+            emissive:0xffb45e, emissiveIntensity:.12}),
+  red:    new THREE.MeshStandardMaterial({color:0xa83226, roughness:.8}),
+};
+const tileMat = new THREE.MeshStandardMaterial({map:tileTex, bumpMap:tileBump, bumpScale:0.6, roughness:.94, side:THREE.DoubleSide});
+
+// 舉折屋頂：凹曲線坡面 + 檐角上翹，參數化網格
+function makeRoof(w, d, h, lift=0.55){
+  const segX=28, segZ=14, pos=[], uv=[], idx=[];
+  for(let side=-1; side<=1; side+=2){
+    const base=pos.length/3;
+    for(let iz=0; iz<=segZ; iz++){
+      const t=iz/segZ;                          // 0=屋脊 1=檐口
+      const z=side*(d/2)*t;
+      const y=h*(1-Math.pow(t,1.55));           // 凹曲線（舉折）
+      for(let ix=0; ix<=segX; ix++){
+        const s=ix/segX, x=(s-0.5)*w;
+        const corner=Math.pow(Math.abs(s-0.5)*2, 3);
+        const yy=y + lift*corner*Math.pow(t,2.2);   // 檐角上翹
+        pos.push(x,yy,z); uv.push(s*w/1.6, t*d/1.6);
+      }
+    }
+    for(let iz=0; iz<segZ; iz++) for(let ix=0; ix<segX; ix++){
+      const a=base+iz*(segX+1)+ix, b=a+1, c=a+segX+1, e=c+1;
+      if(side>0) idx.push(a,c,b, b,c,e); else idx.push(a,b,c, b,e,c);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const roof=new THREE.Mesh(geo, tileMat);
+  roof.castShadow=true; roof.receiveShadow=true;
+  const grp=new THREE.Group(); grp.add(roof);
+  // 屋脊 + 兩端鴟尾
+  const ridge=new THREE.Mesh(new THREE.BoxGeometry(w*0.86,0.2,0.36), MAT.stone);
+  ridge.position.y=h+0.06; ridge.castShadow=true; grp.add(ridge);
+  const segN=Math.floor(w*0.86/0.34);
+  for(let i=0;i<segN;i++){
+    const seg=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.3,8,1,false,0,Math.PI),MAT.stone);
+    seg.rotation.z=Math.PI/2; seg.rotation.y=Math.PI/2;
+    seg.position.set(-w*0.43+0.2+i*0.34,h+0.17,0);
+    seg.castShadow=true; grp.add(seg);
+  }
+  for(const sx of [-1,1]){
+    const tail=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.62,6), MAT.stone);
+    tail.position.set(sx*w*0.45, h+0.34, 0); tail.rotation.z=-sx*0.5;
+    tail.castShadow=true; grp.add(tail);
+  }
+  return grp;
+}
+
+function box(w,h,d,mat,x=0,y=0,z=0){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true;
+  return m;
+}
+
+// 格窗：木框 + 紙面 + 橫豎欞條
+function makeWindow(w,h){
+  const g=new THREE.Group();
+  g.add(box(w,h,0.06,MAT.paper,0,0,0));
+  const f=0.07;
+  g.add(box(w+f*2,f,0.1,MAT.timberDark,0, h/2+f/2,0));
+  g.add(box(w+f*2,f,0.1,MAT.timberDark,0,-h/2-f/2,0));
+  g.add(box(f,h,0.1,MAT.timberDark,-w/2-f/2,0,0));
+  g.add(box(f,h,0.1,MAT.timberDark, w/2+f/2,0,0));
+  for(let i=1;i<4;i++) g.add(box(0.035,h,0.08,MAT.timberDark,-w/2+w*i/4,0,0.01));
+  for(let i=1;i<3;i++) g.add(box(w,0.035,0.08,MAT.timberDark,0,-h/2+h*i/3,0.01));
+  return g;
+}
+
+function bannerTexture(text){
+  const c=document.createElement('canvas'); c.width=128; c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle='#f4ead2'; g.fillRect(0,0,128,512);
+  g.strokeStyle='#a83226'; g.lineWidth=8; g.strokeRect(8,8,112,496);
+  g.fillStyle='#2c2c34'; g.font='bold 84px serif'; g.textAlign='center';
+  [...text].forEach((ch,i)=>g.fillText(ch,64,130+i*120));
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeLantern(){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,10),
+    new THREE.MeshStandardMaterial({color:0xd8452e,roughness:.7,
+      emissive:0xff7a3c,emissiveIntensity:.55}));
+  body.scale.y=0.82; g.add(body);
+  g.add(box(0.16,0.05,0.16,MAT.timberDark,0,0.19,0));
+  const tassel=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.05,0.24,6),MAT.red);
+  tassel.position.y=-0.3; g.add(tassel);
+  const line=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.5,4),MAT.timberDark);
+  line.position.y=0.45; g.add(line);
+  return g;
+}
+
+// 主生成函數
+function makeBuilding(p){
+  const {w=10,d=6,floors=2,floorH=2.9,wallColor=0xe6dcc4,sign='客棧',
+         roofH=2.2,eave=0.9,balcony=true}=p;
+  const g=new THREE.Group();
+  const H=floors*floorH;
+  // 石基座 + 台階
+  g.add(box(w+0.5,0.5,d+0.5,MAT.stone,0,0.25,0));
+  g.add(box(2.2,0.18,0.9,MAT.stone,0,0.09,d/2+0.7));
+  g.add(box(2.2,0.18,0.6,MAT.stone,0,0.27,d/2+0.55));
+  // 牆體
+  g.add(box(w,H,d,MAT.wall(wallColor),0,0.5+H/2,0));
+  // 木柱與橫樑（正面）
+  const bays=Math.max(3,Math.round(w/2.6));
+  for(let i=0;i<=bays;i++){
+    const x=-w/2+w*i/bays;
+    g.add(box(0.2,H,0.2,MAT.timber,x,0.5+H/2,d/2+0.04));
+  }
+  for(let f=0;f<=floors;f++)
+    g.add(box(w+0.1,0.22,0.18,MAT.timber,0,0.5+f*floorH,d/2+0.04));
+  // 門（中央雙扇，半開）
+  const doorH=2.3;
+  for(const sx of [-1,1]){
+    const door=box(0.85,doorH,0.08,MAT.timberDark,sx*0.44,0.5+doorH/2,d/2+0.07);
+    g.add(door);
+    g.add(box(0.6,0.8,0.03,MAT.timber,sx*0.44,0.5+doorH*0.68,d/2+0.12));
+    g.add(box(0.6,0.8,0.03,MAT.timber,sx*0.44,0.5+doorH*0.28,d/2+0.12));
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.02,6,14),MAT.stone);
+    ring.position.set(sx*0.16,0.5+doorH*0.52,d/2+0.16); g.add(ring);
+  }
+  g.add(box(2.0,0.3,0.12,MAT.timberDark,0,0.5+doorH+0.15,d/2+0.06));
+  // 窗：每層每開間（避開中央門）
+  for(let f=0;f<floors;f++){
+    for(let i=0;i<bays;i++){
+      const x=-w/2+w*(i+0.5)/bays;
+      if(f===0 && Math.abs(x)<1.4) continue;
+      const win=makeWindow(1.05,1.25);
+      win.position.set(x,0.5+f*floorH+floorH*0.55,d/2+0.05);
+      g.add(win);
+    }
+  }
+  // 二樓走廊欄杆
+  if(balcony && floors>1){
+    const by=0.5+floorH;
+    g.add(box(w,0.12,0.85,MAT.timber,0,by,d/2+0.45));
+    g.add(box(w,0.09,0.09,MAT.timberDark,0,by+0.95,d/2+0.85));
+    g.add(box(w,0.07,0.07,MAT.timberDark,0,by+0.5,d/2+0.85));
+    const n=Math.floor(w/0.42);
+    for(let i=0;i<=n;i++)
+      g.add(box(0.055,0.95,0.055,MAT.timberDark,-w/2+w*i/n,by+0.48,d/2+0.85));
+    for(let i=0;i<=bays;i++)
+      g.add(box(0.14,floorH,0.14,MAT.timber,-w/2+w*i/bays,by-floorH/2+0.1,d/2+0.85));
+  }
+  // 山牆封堵（屋頂兩端三角牆）
+  for(const sx of [-1,1]){
+    const shape=new THREE.Shape();
+    shape.moveTo(-d/2,0); shape.lineTo(d/2,0); shape.lineTo(0,roofH*0.92); shape.closePath();
+    const gable=new THREE.Mesh(new THREE.ShapeGeometry(shape),MAT.wall(wallColor));
+    gable.rotation.y=sx*Math.PI/2;
+    gable.position.set(sx*w/2,0.5+H,0);
+    gable.castShadow=true; gable.receiveShadow=true;
+    g.add(gable);
+    const gw=makeWindow(0.8,0.95);
+    gw.rotation.y=sx*Math.PI/2;
+    gw.position.set(sx*(w/2+0.04),0.5+H+roofH*0.34,0);
+    g.add(gw);
+  }
+  // 斗拱：每柱頭一組（坐斗+橫栱+升），檐下椽子排
+  for(let i=0;i<=bays;i++){
+    const x=-w/2+w*i/bays, y0=0.5+H-0.62;
+    for(const sz of [-1,1]){
+      const z=sz*(d/2+0.30);
+      g.add(box(0.44,0.2,0.44,MAT.timber,x,y0,z));                       // 坐斗
+      g.add(box(1.05,0.17,0.26,MAT.timber,x,y0+0.19,z));                 // 橫栱
+      g.add(box(0.26,0.17,0.85,MAT.timber,x,y0+0.19,z+sz*0.22));         // 出跳
+      g.add(box(0.2,0.18,0.2,MAT.timberDark,x-0.42,y0+0.36,z));          // 升
+      g.add(box(0.2,0.18,0.2,MAT.timberDark,x+0.42,y0+0.36,z));
+      g.add(box(0.2,0.18,0.2,MAT.timberDark,x,y0+0.36,z+sz*0.52));
+      g.add(box(0.85,0.14,0.22,MAT.timber,x,y0+0.48,z+sz*0.3));          // 上層橫栱
+    }
+  }
+  const rafterN=Math.floor(w/0.34);
+  for(let i=0;i<=rafterN;i++){
+    const x=-w/2+w*i/rafterN;
+    for(const sz of [-1,1]){
+      const r=box(0.07,0.09,eave+0.55,MAT.timber,x,0.5+H+0.16,sz*(d/2+eave/2-0.05));
+      r.rotation.x=sz*0.34;
+      g.add(r);
+    }
+  }
+  // 牆腳青磚帶
+  const bt=brickTex.clone(); bt.repeat.set(7,1); bt.needsUpdate=true;
+  g.add(box(w+0.06,0.85,d+0.06,new THREE.MeshStandardMaterial({map:bt,roughness:1}),0,0.92,0));
+  // 屋頂
+  const roof=makeRoof(w+eave*2, d+eave*2.2, roofH);
+  roof.position.y=0.5+H;
+  g.add(roof);
+  // 幌子
+  if(sign){
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.5,6),MAT.timberDark);
+    pole.rotation.z=Math.PI/2; pole.position.set(w/2-0.4,0.5+H-0.5,d/2+0.75);
+    g.add(pole);
+    const banner=new THREE.Mesh(new THREE.PlaneGeometry(0.78,0.62*sign.length+0.5),
+      new THREE.MeshStandardMaterial({map:bannerTexture(sign),side:THREE.DoubleSide,roughness:.9}));
+    banner.position.set(w/2+0.25,0.5+H-0.5-(0.62*sign.length+0.5)/2,d/2+0.75);
+    banner.castShadow=true; g.add(banner);
+    g.userData.banner=banner;
+  }
+  // 燈籠
+  const lanterns=[];
+  for(const sx of [-1,1]){
+    const l=makeLantern();
+    l.position.set(sx*(w/2-0.7),0.5+H-0.75,d/2+eave*0.75);
+    g.add(l); lanterns.push(l);
+  }
+  g.userData.lanterns=lanterns;
+  return g;
+}
+
+// ---------- 場景：蜀山村莊清晨，基準圖 benchmark-dawn.webp ----------
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xd6e2ec);
+scene.fog=new THREE.Fog(0xdce6ee, 55, 150);
+
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,0.1,400);
+camera.position.set(34,30,50);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(2,1,3);
+controls.maxPolarAngle=Math.PI*0.52;
+controls.enableDamping=true;
+
+const sun=new THREE.DirectionalLight(0xffe2b0,2.7);
+sun.position.set(34,30,18);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-42; sun.shadow.camera.right=42;
+sun.shadow.camera.top=42; sun.shadow.camera.bottom=-42;
+sun.shadow.bias=-0.0004;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xc4d8ea,0x8a7a5f,0.85));
+
+const grassMat=new THREE.MeshStandardMaterial({color:0x7d9a5e,roughness:1});
+const dirtMat=new THREE.MeshStandardMaterial({color:0xc4ab7e,roughness:1});
+const stoneMat=new THREE.MeshStandardMaterial({color:0x9a958c,roughness:1});
+function flat(w,d,mat,x,z,y=0.02,rot=0){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+  m.rotation.x=-Math.PI/2; m.rotation.z=rot;
+  m.position.set(x,y,z); m.receiveShadow=true; scene.add(m); return m;
+}
+flat(220,220,grassMat,0,0,0);
+// 東西大路 + 村心廣場 + 北小徑 + 南巷
+flat(96,5.2,dirtMat,0,2);
+flat(20,15,dirtMat,0,6,0.03);
+flat(2.2,30,dirtMat,-2,-19,0.03);
+flat(3.4,26,dirtMat,7,17,0.03);
+
+// 河流（南）+ 動畫水面
+const waterMat=new THREE.MeshStandardMaterial({color:0x2e6a7a,roughness:0.18,metalness:0.35,
+  transparent:true,opacity:0.94});
+const river=new THREE.Mesh(new THREE.PlaneGeometry(220,26,60,8),waterMat);
+river.rotation.x=-Math.PI/2; river.position.set(0,0.06,34);
+river.receiveShadow=true; scene.add(river);
+const riverBase=river.geometry.attributes.position.array.slice();
+// 河岸石
+for(let i=0;i<70;i++){
+  const x=-46+Math.random()*92, z=21.4+Math.random()*1.4;
+  const r=new THREE.Mesh(new THREE.IcosahedronGeometry(0.3+Math.random()*0.55,0),stoneMat);
+  r.position.set(x,0.05,z); r.castShadow=true; scene.add(r);
+}
+
+// 石拱橋（跨河，南巷 x=7）
+{
+  const bridge=new THREE.Group();
+  const deckGeo=new THREE.BoxGeometry(3.6,0.35,13,1,1,16);
+  const pos=deckGeo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const z=pos.getZ(i);
+    pos.setY(i,pos.getY(i)+Math.cos(z/13*Math.PI)*1.15+1.15);
+  }
+  deckGeo.computeVertexNormals();
+  const deck=new THREE.Mesh(deckGeo,stoneMat);
+  deck.castShadow=true; deck.receiveShadow=true; bridge.add(deck);
+  for(const sx of [-1,1]) for(let i=0;i<=8;i++){
+    const z=-6+i*1.5, y=Math.cos(z/13*Math.PI)*1.15+1.15;
+    const post=box(0.16,0.85,0.16,stoneMat,sx*1.62,y+0.55,z); bridge.add(post);
+    if(i<8){
+      const z2=z+0.75, y2=Math.cos(z2/13*Math.PI)*1.15+1.15;
+      const rail=box(0.13,0.13,1.62,stoneMat,sx*1.62,y2+0.95,z2);
+      rail.rotation.x=Math.atan2((Math.cos((z+1.5)/13*Math.PI)-Math.cos(z/13*Math.PI))*1.15,1.5);
+      bridge.add(rail);
+    }
+  }
+  bridge.position.set(7,-0.1,27);
+  scene.add(bridge);
+}
+
+// 村心：大樹 + 井 + 石桌椅
+function bigTree(x,z,s=1){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.55*s,0.95*s,4.6*s,9),MAT.timberDark);
+  trunk.position.y=2.3*s; trunk.castShadow=true; g.add(trunk);
+  for(let i=0;i<5;i++){
+    const a=i/5*Math.PI*2;
+    const br=new THREE.Mesh(new THREE.CylinderGeometry(0.14*s,0.3*s,3.2*s,7),MAT.timberDark);
+    br.position.set(Math.cos(a)*1.3*s,4.9*s,Math.sin(a)*1.3*s);
+    br.rotation.z=Math.cos(a)*0.8; br.rotation.x=-Math.sin(a)*0.8;
+    br.castShadow=true; g.add(br);
+  }
+  const greens=[0x4a7d40,0x578a46,0x3f7038,0x639550];
+  for(const [ox,oy,oz,r] of [[0,7.2,0,3.6],[-2.6,6,0.6,2.5],[2.7,6.2,-0.5,2.6],[0.4,8.6,-0.4,2.4],[-1.4,6.8,2,2.2],[1.8,6.6,1.9,2.1]]){
+    const c=new THREE.Mesh(new THREE.IcosahedronGeometry(r*s,1),
+      new THREE.MeshStandardMaterial({color:greens[Math.random()*4|0],roughness:1,flatShading:true}));
+    c.position.set(ox*s,oy*s,oz*s); c.castShadow=true; g.add(c);
+  }
+  // 紅布條
+  for(const a of [0.4,2.2,4.0]){
+    const rib=box(0.14,1.1,0.03,MAT.red,Math.cos(a)*0.85*s,3.4*s,Math.sin(a)*0.85*s);
+    g.add(rib);
+  }
+  g.position.set(x,0,z); scene.add(g);
+  return g;
+}
+bigTree(-1,-1,1.25);
+{
+  // 井：石圈 + 井架 + 轆轤 + 水桶
+  const well=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.CylinderGeometry(0.95,1.05,0.85,14,1,true),stoneMat);
+  ring.position.y=0.42; ring.castShadow=true; well.add(ring);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.95,0.13,8,18),stoneMat);
+  rim.rotation.x=Math.PI/2; rim.position.y=0.86; well.add(rim);
+  const water=new THREE.Mesh(new THREE.CircleGeometry(0.85,16),
+    new THREE.MeshStandardMaterial({color:0x1d3a44,roughness:0.15,metalness:0.4}));
+  water.rotation.x=-Math.PI/2; water.position.y=0.55; well.add(water);
+  for(const sx of [-1,1]) well.add(box(0.14,2.1,0.14,MAT.timber,sx*0.95,1.05,0));
+  const axle=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,2.1,8),MAT.timber);
+  axle.rotation.z=Math.PI/2; axle.position.y=1.95; well.add(axle);
+  const rope=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.1,5),MAT.timberDark);
+  rope.position.y=1.4; well.add(rope);
+  const bucket=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.19,0.36,10),MAT.timber);
+  bucket.position.y=0.78; bucket.castShadow=true; well.add(bucket);
+  well.position.set(-6.5,0,7.5); scene.add(well);
+  // 石桌椅（老人下棋位）
+  const table=box(1.5,0.14,1.0,stoneMat,-3.4,0.78,9.5); scene.add(table);
+  scene.add(box(0.24,0.72,0.8,stoneMat,-3.9,0.36,9.5));
+  scene.add(box(0.24,0.72,0.8,stoneMat,-2.9,0.36,9.5));
+  for(const [x,z] of [[-3.4,8.55],[-3.4,10.45],[-5.2,9.5],[1.8,5.5]])
+    scene.add(box(1.15,0.16,0.42,stoneMat,x,0.48,z));
+  const board=box(0.62,0.05,0.62,MAT.timber,-3.4,0.88,9.5); scene.add(board);
+}
+
+// 建築佈局（基準圖：客棧西、店鋪東排、民宅北）
+const banners=[];
+function place(b,x,z,rot=0){ b.position.set(x,0,z); b.rotation.y=rot; scene.add(b);
+  if(b.userData.banner) banners.push(b.userData.banner); return b; }
+place(makeBuilding({w:11,d:6.5,floors:2,sign:'望雲客棧',wallColor:0xe8dec8}),-17,-4,0.12);
+place(makeBuilding({w:7.5,d:5.5,floors:1,sign:'雜貨鋪',wallColor:0xe2dcc6,roofH:1.9,balcony:false}),11,-5.5,-0.06);
+place(makeBuilding({w:7.5,d:5.5,floors:1,sign:'糧行',wallColor:0xe6d8b8,roofH:1.9,balcony:false}),19.5,-5.5,-0.06);
+place(makeBuilding({w:7.5,d:5.5,floors:1,sign:'回春堂',wallColor:0xdfe4d2,roofH:1.9,balcony:false}),28,-5.5,-0.06);
+place(makeBuilding({w:8,d:6,floors:1,sign:'鐵匠鋪',wallColor:0xdccbb4,roofH:2.0,balcony:false}),36.5,-5,-0.06);
+place(makeBuilding({w:7,d:5,floors:1,sign:'',wallColor:0xdfd2b2,roofH:1.7,balcony:false}),8,-16,0.25);
+place(makeBuilding({w:6.5,d:5,floors:1,sign:'',wallColor:0xe4dcc8,roofH:1.6,balcony:false}),18,-15.5,-0.18);
+place(makeBuilding({w:7,d:5,floors:1,sign:'',wallColor:0xdcd8c2,roofH:1.7,balcony:false}),30,-15,0.1);
+place(makeBuilding({w:6.5,d:5,floors:1,sign:'',wallColor:0xe0d4ba,roofH:1.6,balcony:false}),-13,14.5,Math.PI-0.15);
+place(makeBuilding({w:7,d:5,floors:1,sign:'',wallColor:0xe6dec9,roofH:1.7,balcony:false}),17,14,Math.PI+0.12);
+place(makeBuilding({w:6,d:4.6,floors:1,sign:'',wallColor:0xdbd0b4,roofH:1.5,balcony:false}),-26,-13,0.4);
+
+// 竹圍欄 + 柴門（北，通後山）與菜園圍欄
+const bambooMat=new THREE.MeshStandardMaterial({color:0x8a9a58,roughness:1});
+function fence(x1,z1,x2,z2){
+  const len=Math.hypot(x2-x1,z2-z1), n=Math.floor(len/0.42);
+  const g=new THREE.Group();
+  for(let i=0;i<=n;i++){
+    const t=i/n;
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,1.25,5),bambooMat);
+    p.position.set(x1+(x2-x1)*t,0.62,z1+(z2-z1)*t);
+    p.castShadow=true; g.add(p);
+  }
+  for(const y of [0.45,0.95]){
+    const rail=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,len,5),bambooMat);
+    rail.position.set((x1+x2)/2,y,(z1+z2)/2);
+    rail.rotation.z=Math.PI/2; rail.rotation.y=-Math.atan2(z2-z1,x2-x1);
+    g.add(rail);
+  }
+  scene.add(g);
+}
+fence(-34,-21,-4.2,-21); fence(0.2,-21,40,-21);
+fence(-34,-21,-34,-8); fence(40,-21,40,-9);
+// 柴門
+{
+  const gate=new THREE.Group();
+  for(const sx of [-1,1]) gate.add(box(0.18,2.6,0.18,MAT.timber,sx*1.7,1.3,0));
+  gate.add(box(4.1,0.2,0.24,MAT.timber,0,2.55,0));
+  gate.add(box(3.6,0.14,0.18,MAT.timber,0,2.15,0));
+  gate.position.set(-2,0,-21); scene.add(gate);
+}
+// 菜園
+for(const [x,z] of [[-24,6],[13,-11],[24,9]]){
+  flat(9,6.5,new THREE.MeshStandardMaterial({color:0x5e7d42,roughness:1}),x,z,0.035);
+  for(let r=0;r<4;r++) for(let c=0;c<7;c++){
+    const crop=new THREE.Mesh(new THREE.IcosahedronGeometry(0.3,0),
+      new THREE.MeshStandardMaterial({color:r%2?0x6fa04e:0x86b45c,roughness:1,flatShading:true}));
+    crop.position.set(x-3.6+c*1.2,0.28,z-2.2+r*1.45);
+    crop.castShadow=true; scene.add(crop);
+  }
+  fence(x-4.7,z-3.4,x+4.7,z-3.4); fence(x-4.7,z+3.4,x+4.7,z+3.4);
+}
+// 牛棚羊欄（西）
+fence(-30,7,-21,7); fence(-30,13,-21,13); fence(-30,7,-30,13);
+flat(9,6,new THREE.MeshStandardMaterial({color:0xb59a68,roughness:1}),-25.5,10,0.035);
+
+// 渡口（東南）：棧橋 + 候船亭 + 渡船
+{
+  const pier=new THREE.Group();
+  for(let i=0;i<9;i++) pier.add(box(3.2,0.14,0.95,MAT.timber,0,0.55,i*1.02));
+  for(const sx of [-1,1]) for(let i=0;i<4;i++)
+    pier.add(box(0.18,1.3,0.18,MAT.timberDark,sx*1.4,-0.05,i*2.6));
+  pier.position.set(24,0,21.5); scene.add(pier);
+  const pavilion=makeBuilding({w:4.6,d:3.8,floors:1,sign:'渡口',wallColor:0xe4dcc4,roofH:1.5,balcony:false});
+  pavilion.position.set(29.5,0,16.5); pavilion.rotation.y=-0.2; scene.add(pavilion);
+  if(pavilion.userData.banner) banners.push(pavilion.userData.banner);
+  const boat=new THREE.Group();
+  const hull=new THREE.Mesh(new THREE.CylinderGeometry(1.15,0.55,6.4,10,1,false,0,Math.PI),MAT.timberDark);
+  hull.rotation.z=Math.PI/2; hull.rotation.y=Math.PI/2; hull.scale.y=1;
+  hull.position.y=0.55; hull.castShadow=true; boat.add(hull);
+  boat.add(box(1.9,0.14,5.6,MAT.timber,0,0.62,0));
+  const canopy=makeRoof(2.6,3.4,0.85,0.3);
+  canopy.position.y=1.85; boat.add(canopy);
+  for(const sx of [-1,1]) for(const sz of [-1,1])
+    boat.add(box(0.09,1.25,0.09,MAT.timber,sx*0.85,1.25,sz*1.35));
+  boat.position.set(27.5,0.02,29); boat.rotation.y=0.5;
+  scene.add(boat);
+  window.__boat=boat;
+}
+
+// 樹木與竹林
+function tree(x,z,s=1){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.16*s,0.27*s,2.5*s,7),MAT.timberDark);
+  trunk.position.y=1.25*s; trunk.castShadow=true; g.add(trunk);
+  const greens=[0x4a7d40,0x578a46,0x3f7038];
+  for(const [ox,oy,oz,r] of [[0,3.6,0,1.8],[-1.1,2.9,0.3,1.25],[1.1,3,-0.3,1.3],[0.2,4.5,-0.2,1.2]]){
+    const c=new THREE.Mesh(new THREE.IcosahedronGeometry(r*s,1),
+      new THREE.MeshStandardMaterial({color:greens[Math.random()*3|0],roughness:1,flatShading:true}));
+    c.position.set(ox*s,oy*s,oz*s); c.castShadow=true; g.add(c);
+  }
+  g.position.set(x,0,z); scene.add(g);
+}
+for(const [x,z,s] of [[-30,-4,1.3],[-11,-13,1.1],[4,-12,1],[24,-11,0.9],[-20,17,1.15],[12,18,1],[-36,4,1.4],[42,-2,1.2],[-8,-24,1.5],[14,-25,1.4]])
+  tree(x,z,s);
+function bamboo(x,z){
+  const g=new THREE.Group();
+  for(let i=0;i<9;i++){
+    const h=4.5+Math.random()*2.5;
+    const stalk=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,h,6),bambooMat);
+    stalk.position.set((Math.random()-0.5)*2.4,h/2,(Math.random()-0.5)*2.4);
+    stalk.castShadow=true; g.add(stalk);
+    const leaves=new THREE.Mesh(new THREE.IcosahedronGeometry(0.85,0),
+      new THREE.MeshStandardMaterial({color:0x5e9450,roughness:1,flatShading:true}));
+    leaves.position.set(stalk.position.x,h+0.3,stalk.position.z);
+    leaves.scale.y=1.5; g.add(leaves);
+  }
+  g.position.set(x,0,z); scene.add(g);
+}
+bamboo(-14,-19); bamboo(6,-20); bamboo(-33,16); bamboo(20,19.5);
+// 酒罈、米袋、木箱（道具密度，SimReady 到位前先程序版）
+for(const [x,z] of [[-11.5,1.5],[14.8,-1.6],[23,-1.8],[31.5,-1.6],[-4.5,11.5]]){
+  const jar=new THREE.Mesh(new THREE.SphereGeometry(0.44,12,10),
+    new THREE.MeshStandardMaterial({color:0x6a4a3a,roughness:.85}));
+  jar.scale.set(0.88,1.15,0.88); jar.position.set(x,0.46,z); jar.castShadow=true; scene.add(jar);
+}
+for(const [x,z,r] of [[16.2,-1.4,0.3],[24.4,-1.5,-0.2],[33,-1.2,0.5]]){
+  const sack=new THREE.Mesh(new THREE.SphereGeometry(0.52,10,8),
+    new THREE.MeshStandardMaterial({color:0xcbb488,roughness:1}));
+  sack.scale.y=0.82; sack.position.set(x,0.4,z); sack.rotation.y=r;
+  sack.castShadow=true; scene.add(sack);
+}
+// 遠山雲海（霧隱邊界）+ 劍光
+for(const [x,z,s] of [[-70,-95,52],[-18,-115,66],[38,-100,56],[88,-80,46],[-105,-55,42],[105,-40,40]]){
+  const m=new THREE.Mesh(new THREE.ConeGeometry(s*0.66,s,7),
+    new THREE.MeshStandardMaterial({color:0x5e7f74,roughness:1,flatShading:true}));
+  m.position.set(x,s/2-2,z); scene.add(m);
+}
+const swordLight=new THREE.Mesh(new THREE.PlaneGeometry(46,0.5),
+  new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:0.75,fog:false,side:THREE.DoubleSide}));
+swordLight.position.set(42,27,-72); swordLight.rotation.z=-0.32;
+scene.add(swordLight);
+// 炊煙粒子
+const smoke=[];
+const smokeMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.32,depthWrite:false});
+for(const [x,z] of [[-19,-6],[12,-7],[29,-7],[36,-7],[8,-17],[30,-16]]){
+  for(let i=0;i<6;i++){
+    const puff=new THREE.Mesh(new THREE.SphereGeometry(0.5,8,6),smokeMat);
+    puff.position.set(x,6.4+i*0.85,z);
+    puff.userData={x,z,phase:i/6};
+    scene.add(puff); smoke.push(puff);
+  }
+}
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t=clock.getElapsedTime();
+  banners.forEach((b,i)=>{ b.rotation.y=Math.sin(t*0.9+i)*0.16; });
+  const pos=river.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=riverBase[i*3], y=riverBase[i*3+1];
+    pos.setZ(i,Math.sin(x*0.32+t*1.4)*0.07+Math.cos(y*0.7+t)*0.05);
+  }
+  pos.needsUpdate=true;
+  if(window.__boat){ window.__boat.position.y=0.02+Math.sin(t*0.9)*0.07;
+    window.__boat.rotation.z=Math.sin(t*0.7)*0.02; }
+  swordLight.material.opacity=0.45+Math.sin(t*0.6)*0.3;
+  smoke.forEach(p=>{
+    const k=(t*0.07+p.userData.phase)%1;
+    p.position.set(p.userData.x+k*2.2,6.4+k*5.2,p.userData.z-k*0.8);
+    const sc=0.6+k*1.9; p.scale.set(sc,sc*0.75,sc);
+  });
+  controls.update();
+  renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
