@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>場景製作規範選擇器</title>
+<style>
+  :root{--bg:#141a20;--card:#1d252e;--line:#33404d;--text:#e8e2d4;--muted:#a8b2bc;--accent:#e0a458}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px}
+  h1{font-size:24px;margin:4px 0} .sub{color:var(--muted);margin:0 0 18px}
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  button{background:var(--card);color:var(--text);border:1px solid var(--line);
+         border-radius:999px;padding:8px 16px;cursor:pointer;font-size:14px}
+  button:hover{border-color:var(--accent)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .card h2{font-size:16px;margin:0 0 4px}
+  .card .role{color:var(--accent);font-size:12px;letter-spacing:.08em}
+  .card p{color:var(--muted);font-size:13px;margin:2px 0 10px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;
+        font-size:13.5px;user-select:none;background:#232e38}
+  .chip.on{background:var(--accent);color:#1c1408;border-color:var(--accent);font-weight:600}
+  textarea{width:100%;background:#232e38;color:var(--text);border:1px solid var(--line);
+           border-radius:10px;padding:10px;font:14px/1.6 system-ui,sans-serif;min-height:74px}
+  .out{margin-top:18px;background:#10161c;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .out h2{font-size:16px;margin:0 0 8px}
+  pre{white-space:pre-wrap;word-break:break-word;font:13.5px/1.7 ui-monospace,monospace;color:#d8e2ea;margin:0}
+  .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .primary{background:var(--accent);color:#1c1408;border-color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>場景製作規範選擇器</h1>
+  <p class="sub">把製作規範做成選擇題：每張卡是一個團隊職位的 know-how。點選選項，右側即時組裝成完整規範 prompt，尾段自定義補強。</p>
+  <div class="presets" id="presets"></div>
+  <div class="grid" id="grid"></div>
+  <div class="card" style="margin-top:14px">
+    <span class="role">導演 · 自定義補強</span>
+    <h2>感覺與例外</h2>
+    <p>選項覆蓋不了的感覺、劇情鉤子、禁忌，寫在這裡。</p>
+    <textarea id="custom" placeholder="例：村口要有一塊刻著「蜀山」二字的界碑，劍光只在黃昏出現一次，不要任何現代物件。"></textarea>
+  </div>
+  <div class="out">
+    <h2>組裝好的製作規範</h2>
+    <pre id="output"></pre>
+    <div class="row">
+      <button class="primary" id="copy">複製規範</button>
+      <button id="download">下載 .md</button>
+      <span id="copied" style="color:var(--accent)"></span>
+    </div>
+  </div>
+</div>
+<script>
+const SECTIONS=[
+ {role:'導演',title:'形式與目標',hint:'媒介、視角、對標產品',multi:false,options:[
+   '3D 遊戲場景，俯視 45° 跟隨鏡頭','3D 遊戲場景，第三人稱過肩鏡頭',
+   '15 秒連續鏡頭動畫','HD-2D 繪畫地圖 + sprite 角色'],
+  extra:'對標：仙劍奇俠傳村莊氛圍、Octopath Traveler II 光影。原創設計，不抄襲既有作品。'},
+ {role:'場佈',title:'地圖文法',hint:'骨架、動線、邊界風格',multi:true,options:[
+   '兩路一徑一渡口骨架','村心錨點（井+大樹）','河流穿村、橋為唯一通道',
+   '功能建築沿大路、幌子導航','民宅院落式分佈支巷','邊界霧隱（遠山+霧）',
+   '浮島模型風邊界','自然海岸邊界']},
+ {role:'美術指導',title:'資產與材質',hint:'一套定風格、禁止廉價補齊',multi:true,options:[
+   '參數化建築生成器（結構層）','SimReady 道具密度層（CC BY 標出處）',
+   '生成工廠補地標','一套資產定風格、不混搭','禁止原始幾何體當最終美術',
+   'PBR 分層材質：粗糙度變化/污垢/苔蘚/邊緣磨損','青瓦灰牆原木色板、點綴色只給幌子燈籠劍光']},
+ {role:'燈光',title:'光影敘事',hint:'主光照設定與實用光源',multi:false,options:[
+   '清晨薄霧：斜光、炊煙、露水','黃昏暖光：長影、燈籠初亮',
+   '雨幕暴風藍：濕反射、燈籠暖光池','夜晚燈籠點光：深藍底、暖窗'],
+  extra:'ACES 色調映射，陰影貼合場景範圍，霧色與天空一致。'},
+ {role:'環境物理',title:'次級運動',hint:'活感的主要來源',multi:true,options:[
+   '炊煙升起','燈籠搖晃','落葉/花瓣飄移','河水流動與反光',
+   '布料/幌子迎風','霧流層次','雨絲與地面水窪漣漪','風吹草木']},
+ {role:'編劇',title:'居民與事件',hint:'日程程序與事件日誌',multi:true,options:[
+   '時辰日程（卯時挑水、午時樹下、酉時炊煙）','老人樹下泡茶下棋',
+   '小孩玩耍追狗、黃昏被喊回家','動物行為（狗迎送、貓上屋頂、羊回欄）',
+   '事件日誌驅動對話','分級模擬（近精細、遠統計）']},
+ {role:'動作指導',title:'操作與接觸',hint:'碰撞、生命週期、對話規則',multi:true,options:[
+   '碰撞與美術一致（不穿牆、不上屋頂）','消耗型物件消失、永久型保留',
+   '對話由互動鍵推進、不用計時器','腳掌接觸鎖定、禁止滑步',
+   '輸入緩衝與牆面滑動','鏡頭死區+前瞻+平滑']},
+ {role:'攝影',title:'鏡頭語言',hint:'焦段、構圖、運動',multi:true,options:[
+   '35mm 過肩、主體左三分之一','緩推鏡頭','手持微晃',
+   '俯視跟隨、響應式縮放','景深分層（前景遮擋）']},
+ {role:'聲音',title:'音效規範',hint:'實錄感、音樂取捨',multi:true,options:[
+   '實錄環境音（水聲、鳥鳴、柴火）','腳步聲依地面材質變化',
+   '無背景音樂、只留環境聲','遠處鐘聲/更鼓報時']},
+ {role:'品管',title:'自檢迴路',hint:'最重要的一條',multi:true,options:[
+   '先出測試幀/截圖再繼續','逐項批評：塑膠材質、平光、漂浮物、重複幾何',
+   '對照基準產品截圖','慢動作/多角度複查','重複修正到看不出假為止',
+   '邏輯測試與手感驗證分開']},
+];
+const PRESETS={
+ '蜀山村莊 · 清晨':{0:[0],1:[0,1,2,3,4,5],2:[0,1,3,4,5,6],3:[0],4:[0,1,3,5],5:[0,1,2,3,4],6:[0,1,2,4,5],7:[3],8:[0,1,3],9:[0,1,2,4,5]},
+ '蜀山村莊 · 雨夜':{0:[1],1:[0,1,2,3,5],2:[0,1,3,4,5,6],3:[2],4:[1,4,5,6,7],5:[0,4,5],6:[0,1,2,3],7:[0,1,2],8:[0,1,2],9:[0,1,3,4]},
+ '宣傳短片 · 15秒':{0:[2],1:[0,1,5],2:[2,3,4,5],3:[1],4:[1,2,4,5],5:[4],6:[3],7:[0,1,2,4],8:[0,2],9:[0,1,3,4]},
+};
+const state=SECTIONS.map(()=>new Set());
+const grid=document.getElementById('grid');
+SECTIONS.forEach((sec,si)=>{
+  const card=document.createElement('div'); card.className='card';
+  card.innerHTML=`<span class="role">${sec.role}</span><h2>${sec.title}</h2><p>${sec.hint}${sec.multi?'（可多選）':'（單選）'}</p>`;
+  const chips=document.createElement('div'); chips.className='chips';
+  sec.options.forEach((opt,oi)=>{
+    const c=document.createElement('span'); c.className='chip'; c.textContent=opt;
+    c.onclick=()=>{
+      if(sec.multi){ state[si].has(oi)?state[si].delete(oi):state[si].add(oi); }
+      else{ state[si].clear(); state[si].add(oi); }
+      render();
+    };
+    chips.appendChild(c);
+  });
+  card.appendChild(chips); grid.appendChild(card);
+});
+const presetsEl=document.getElementById('presets');
+Object.keys(PRESETS).forEach(name=>{
+  const b=document.createElement('button'); b.textContent='預設：'+name;
+  b.onclick=()=>{
+    SECTIONS.forEach((_,si)=>{ state[si]=new Set(PRESETS[name][si]||[]); });
+    render();
+  };
+  presetsEl.appendChild(b);
+});
+function buildSpec(){
+  const lines=['# 場景製作規範',''];
+  SECTIONS.forEach((sec,si)=>{
+    const chosen=[...state[si]].sort((a,b)=>a-b).map(oi=>sec.options[oi]);
+    if(!chosen.length) return;
+    lines.push(`## ${sec.title}（${sec.role}）`);
+    chosen.forEach(c=>lines.push('- '+c));
+    if(sec.extra) lines.push('- '+sec.extra);
+    lines.push('');
+  });
+  const custom=document.getElementById('custom').value.trim();
+  if(custom){ lines.push('## 自定義補強','- '+custom,''); }
+  lines.push('執行要求：先組裝規範再動手；沒寫到的細節不要用最低成本補齊，寧可回來問。');
+  return lines.join('\n');
+}
+function render(){
+  document.querySelectorAll('.card').forEach((card,si)=>{
+    if(si>=SECTIONS.length) return;
+    card.querySelectorAll('.chip').forEach((c,oi)=>c.classList.toggle('on',state[si].has(oi)));
+  });
+  document.getElementById('output').textContent=buildSpec();
+}
+document.getElementById('custom').addEventListener('input',render);
+document.getElementById('copy').onclick=async()=>{
+  await navigator.clipboard.writeText(buildSpec());
+  document.getElementById('copied').textContent='已複製';
+  setTimeout(()=>document.getElementById('copied').textContent='',1600);
+};
+document.getElementById('download').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([buildSpec()],{type:'text/markdown'}));
+  a.download='scene-production-spec.md'; a.click();
+};
+// 預設載入蜀山村莊清晨
+SECTIONS.forEach((_,si)=>{ state[si]=new Set(PRESETS['蜀山村莊 · 清晨'][si]||[]); });
+render();
+</script>
+</body>
+</html>
