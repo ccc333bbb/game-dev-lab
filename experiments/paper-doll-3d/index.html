@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 紙娃娃契約驗證 · Quaternius</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#a8c4d4;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#2b2118;pointer-events:none}
+#hud b{font-size:22px;letter-spacing:.3em}#hud span{display:block;font-size:12px;opacity:.8;margin-top:3px}
+#err{position:fixed;left:16px;bottom:12px;color:#7a2e24;font-size:13px;white-space:pre-wrap}</style></head><body>
+<div id="hud"><b>3D 紙娃娃契約驗證</b>
+<span>Quaternius Universal（CC0）· 同一骨架 · 配方組裝 8 村民 · UAL 動畫</span></div>
+<div id="err"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa8c4d4);
+scene.fog=new THREE.Fog(0xc8d8dc,30,80);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,200);
+camera.position.set(0,3.2,11);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,1,0);controls.enableDamping=true;
+const sun=new THREE.DirectionalLight(0xffdfae,2.8);
+sun.position.set(6,10,7);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-9;sun.shadow.camera.right=9;
+sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xc4d8ea,0x8a7a5f,.95));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,30),
+ new THREE.MeshStandardMaterial({color:0x7d9a5e,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(60,2.6),
+ new THREE.MeshStandardMaterial({color:0xc4ab7d,roughness:1}));
+path.rotation.x=-Math.PI/2;path.position.y=.01;path.receiveShadow=true;scene.add(path);
+
+const loader=new GLTFLoader();
+const load=u=>new Promise((res,rej)=>loader.load(u,res,undefined,rej));
+const cache={};
+async function asset(name){
+ if(!cache[name])cache[name]=await load('assets/'+name);
+ return cache[name];
+}
+// 契約組裝器：零件按骨名重新 bind 到角色正典骨架，保留零件 inverse bind matrices
+function bindPart(charRoot,partScene,tint){
+ const bones={};
+ charRoot.traverse(o=>{if(o.isBone)bones[o.name]=o;});
+ const added=[];
+ partScene.traverse(o=>{
+  if(o.isSkinnedMesh){
+   const m=new THREE.SkinnedMesh(o.geometry,o.material);
+   const joints=o.skeleton.bones.map(b=>{
+    const target=bones[b.name];
+    if(!target)throw new Error('契約違反：骨名不在正典骨架 '+b.name);
+    return target;});
+   m.bind(new THREE.Skeleton(joints,o.skeleton.boneInverses),m.matrixWorld);
+   m.castShadow=true;m.receiveShadow=true;
+   if(tint){m.material=o.material.clone();m.material.color=new THREE.Color(tint).multiplyScalar(2.4);}
+   charRoot.add(m);added.push(m);
+  }});
+ return added;
+}
+const RECIPES=[
+ {name:'貨郎',base:'Male',parts:['Male_Peasant_Body','Male_Peasant_Arms','Male_Peasant_Legs','Male_Peasant_Feet'],hair:'Hair_SimpleParted',tint:'#b8c4d8',anim:'Walk_Loop'},
+ {name:'挑水嫂',base:'Female',parts:['Female_Peasant_Body','Female_Peasant_Arms','Female_Peasant_Legs','Female_Peasant_Feet'],hair:'Hair_Buns',tint:'#e0b8a0',anim:'Walk_Loop'},
+ {name:'棋翁',base:'Male',parts:['Male_Peasant_Body','Male_Ranger_Arms','Male_Peasant_Legs','Male_Peasant_Feet'],hair:'Hair_Beard',tint:'#c8c0b0',anim:'Idle_Loop',scale:.94},
+ {name:'鐵匠',base:'Male',parts:['Male_Ranger_Body','Male_Peasant_Arms','Male_Ranger_Legs','Male_Ranger_Feet_Boots'],hair:'Hair_Buzzed',tint:'#a89888',anim:'Idle_Talking_Loop',scale:1.05},
+ {name:'藥堂姑娘',base:'Female',parts:['Female_Ranger_Body','Female_Peasant_Arms','Female_Ranger_Legs','Female_Ranger_Feet_Boots'],hair:'Hair_Long',tint:'#b8d0b0',anim:'Idle_Loop'},
+ {name:'小豆子',base:'Female',parts:['Female_Peasant_Body','Female_Peasant_Arms','Female_Peasant_Legs','Female_Peasant_Feet'],hair:'Hair_Buns',tint:'#e8a898',anim:'Jog_Fwd_Loop',scale:.68},
+ {name:'老農',base:'Male',parts:['Male_Peasant_Body','Male_Peasant_Arms','Male_Peasant_Legs','Male_Peasant_Feet'],hair:'Hair_Beard',tint:'#c0b8d8',anim:'Walk_Loop',scale:.96},
+ {name:'俠客',base:'Male',parts:['Male_Ranger_Body','Male_Ranger_Arms','Male_Ranger_Arms_Bracer','Male_Ranger_Legs','Male_Ranger_Feet_Boots','Male_Ranger_Head_Hood'],hair:null,tint:'#a8c8c0',anim:'Idle_Loop'}
+];
+
+// A檔中式部件：程序化剛性 socket 件
+const MAT={bamboo:new THREE.MeshStandardMaterial({color:0xc9a86a,roughness:.9}),
+ wood:new THREE.MeshStandardMaterial({color:0x7a5a38,roughness:.9}),
+ hair:new THREE.MeshStandardMaterial({color:0x241a12,roughness:.85}),
+ cloth:new THREE.MeshStandardMaterial({color:0x5a6e7a,roughness:1}),
+ red:new THREE.MeshStandardMaterial({color:0xa03a2e,roughness:.9})};
+function attach(root,boneName,obj,pos,rot){
+ let bone=null;root.traverse(o=>{if(o.isBone&&o.name===boneName)bone=o;});
+ if(!bone)return;
+ obj.position.set(...pos);if(rot)obj.rotation.set(...rot);
+ obj.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+ bone.add(obj);
+}
+function doura(){const g=new THREE.Group();
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(.30,.13,24,1,true),MAT.bamboo);
+ cone.material=MAT.bamboo.clone();cone.material.side=THREE.DoubleSide;g.add(cone);
+ const top=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),MAT.bamboo);
+ top.position.y=.06;g.add(top);return g;}
+function hairBun(){const g=new THREE.Group();
+ const bun=new THREE.Mesh(new THREE.SphereGeometry(.075,14,10),MAT.hair);
+ bun.scale.set(1,.85,1);g.add(bun);
+ const pin=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.22,8),MAT.wood);
+ pin.rotation.z=Math.PI/2.3;pin.position.y=.02;g.add(pin);
+ const bead=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),MAT.red);
+ bead.position.set(.09,.055,0);g.add(bead);return g;}
+function poleBaskets(){const g=new THREE.Group();
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,1.7,10),MAT.bamboo);
+ pole.rotation.z=Math.PI/2;g.add(pole);
+ [-0.78,0.78].forEach(x=>{
+  const rope=new THREE.Mesh(new THREE.CylinderGeometry(.005,.005,.28,6),MAT.wood);
+  rope.position.set(x,-.14,0);g.add(rope);
+  const basket=new THREE.Mesh(new THREE.CylinderGeometry(.17,.12,.24,14,1,true),
+   new THREE.MeshStandardMaterial({color:0xb08d55,roughness:1,side:THREE.DoubleSide}));
+  basket.position.set(x,-.40,0);g.add(basket);
+  const goods=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),MAT.cloth);
+  goods.scale.y=.55;goods.position.set(x,-.30,0);g.add(goods);});
+ return g;}
+function staff(){const g=new THREE.Group();
+ const s=new THREE.Mesh(new THREE.CylinderGeometry(.018,.022,1.25,10),MAT.wood);
+ s.position.y=-.35;g.add(s);
+ const knob=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),MAT.wood);
+ knob.position.y=.30;g.add(knob);return g;}
+function bundle(){const g=new THREE.Group();
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.16,14,10),MAT.cloth);
+ b.scale.set(1,.85,.7);g.add(b);
+ const knot=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),MAT.red);
+ knot.position.y=.13;g.add(knot);return g;}
+const SOCKETS={'貨郎':[['Head',doura,[0,.27,0]],['spine_03',poleBaskets,[0,.18,0],[0,0,.06]]],
+ '挑水嫂':[['Head',hairBun,[0,.17,-.03]]],
+ '棋翁':[['hand_r',staff,[0,0,0]]],
+ '藥堂姑娘':[['Head',hairBun,[0,.17,-.03]]],
+ '老農':[['Head',doura,[0,.27,0]]],
+ '俠客':[['spine_03',bundle,[0,.12,-.30]]]};
+
+const mixers=[];
+try{
+ const ual=await asset('UAL1_Standard.glb');
+ const clips={};ual.animations.forEach(a=>clips[a.name]=a);
+ const walkName=Object.keys(clips).find(n=>/walk/i.test(n))||'Jog_Fwd_Loop';
+ for(let i=0;i<RECIPES.length;i++){
+  const r=RECIPES[i];
+  const baseG=await load(`assets/Superhero_${r.base}_FullBody.gltf`);
+  const root=baseG.scene;
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+   if(o.isSkinnedMesh&&o.geometry.attributes.position.count>2000)
+    o.material=new THREE.MeshStandardMaterial({color:r.skin||0xe0b090,roughness:.8});}});
+  for(const p of r.parts){
+   const pg=await asset(p+'.gltf');
+   bindPart(root,pg.scene,r.tint);
+  }
+  if(r.hair){
+   const hg=await asset(r.hair+'.gltf');
+   bindPart(root,hg.scene,r.hairTint||'#3a2a1c');
+  }
+  (SOCKETS[r.name]||[]).forEach(([b,f,p,rot])=>attach(root,b,f(),p,rot));
+  const s=r.scale||1;root.scale.setScalar(s);
+  root.position.set(-5.6+i*1.6,0,(i%2)*0.7-0.35);
+  root.rotation.y=0.25;
+  scene.add(root);
+  const mixer=new THREE.AnimationMixer(root);
+  const clip=clips[r.anim==='Walk_Loop'?walkName:r.anim]||clips['Idle_Loop'];
+  if(clip)mixer.clipAction(clip).play();
+  mixers.push(mixer);
+  // 名牌
+  const cv=document.createElement('canvas');cv.width=256;cv.height=64;
+  const cx=cv.getContext('2d');cx.fillStyle='rgba(43,33,24,.85)';
+  cx.beginPath();cx.roundRect(28,8,200,48,12);cx.fill();
+  cx.fillStyle='#f2e7c9';cx.font='30px serif';cx.textAlign='center';
+  cx.fillText(r.name,128,42);
+  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+  sp.scale.set(1.1,.275,1);sp.position.set(root.position.x,2.15*s,root.position.z);
+  scene.add(sp);
+ }
+}catch(e){
+ document.getElementById('err').textContent='組裝錯誤：'+(e.stack||e.message);
+ console.error(e);
+}
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05);
+ mixers.forEach(m=>m.update(dt));
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>
