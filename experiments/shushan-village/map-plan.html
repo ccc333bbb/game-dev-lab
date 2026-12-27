@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蜀山村莊 · 地圖平面圖</title>
+<style>
+  body{margin:0;background:#101820;color:#e8e2d4;font-family:system-ui,sans-serif}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  h1{font-size:22px;margin:4px 0} p{color:#b8b2a2;font-size:14px;line-height:1.6}
+  svg{width:100%;height:auto;background:#1c2a22;border-radius:12px}
+  .lbl{font-size:15px;fill:#fff;text-shadow:0 1px 3px #000;font-weight:600}
+  .small{font-size:12px;fill:#e8e2d4}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>蜀山村莊 · 地圖平面圖</h1>
+<p>兩路一徑一渡口：東西大路貫穿、北小徑穿圍欄上後山、東南渡口乘船往他城。村心是井與大樹，功能建築沿大路，民宅在支巷，河流穿村南、石橋為唯一通道。</p>
+<svg viewBox="0 0 1100 700">
+  <!-- mountains north -->
+  <polygon points="0,150 140,30 280,150" fill="#2e4638"/>
+  <polygon points="200,150 370,10 540,150" fill="#35503f"/>
+  <polygon points="480,150 640,25 800,150" fill="#2e4638"/>
+  <polygon points="760,150 930,35 1100,150" fill="#35503f"/>
+  <text x="520" y="70" class="lbl">後山</text>
+  <!-- river -->
+  <path d="M0,520 C260,470 420,560 640,540 C830,522 960,580 1100,560 L1100,700 L0,700 Z" fill="#1d4a5e"/>
+  <text x="120" y="640" class="lbl">河</text>
+  <!-- main road east-west -->
+  <path d="M0,350 L1100,350" stroke="#c9a86a" stroke-width="26"/>
+  <text x="30" y="330" class="small">西大路（通驛道）</text>
+  <text x="930" y="330" class="small">東大路（沿河）</text>
+  <!-- north path -->
+  <path d="M550,350 C545,280 560,220 550,140" stroke="#a98a5a" stroke-width="8" stroke-dasharray="10 6" fill="none"/>
+  <text x="565" y="240" class="small">小徑</text>
+  <!-- fence -->
+  <path d="M180,215 L520,215 M580,215 L920,215" stroke="#7a9a4a" stroke-width="6" stroke-dasharray="4 7"/>
+  <text x="300" y="205" class="small">竹圍欄（柴門）</text>
+  <!-- bridge + south lane -->
+  <path d="M550,350 L550,600" stroke="#c9a86a" stroke-width="14"/>
+  <rect x="522" y="505" width="56" height="70" rx="24" fill="#9a958c"/>
+  <text x="588" y="545" class="small">石拱橋</text>
+  <!-- village centre: well + tree -->
+  <circle cx="550" cy="300" r="52" fill="#3d6b35"/>
+  <circle cx="550" cy="300" r="34" fill="#4a7d40"/>
+  <text x="522" y="296" class="lbl">大樹</text>
+  <circle cx="492" cy="352" r="15" fill="#6a7a8a" stroke="#cfd8e2" stroke-width="3"/>
+  <text x="462" y="388" class="small">井</text>
+  <rect x="596" y="316" width="44" height="16" fill="#8a7a5f"/>
+  <text x="592" y="312" class="small">石桌椅·老人</text>
+  <!-- functional buildings -->
+  <g>
+    <rect x="760" y="268" width="104" height="58" fill="#8a4a3a"/><polygon points="752,268 812,238 872,268" fill="#3a4a5a"/>
+    <text x="782" y="302" class="lbl">客棧</text>
+    <rect x="660" y="282" width="76" height="44" fill="#a8763e"/><polygon points="654,282 698,260 742,282" fill="#3a4a5a"/>
+    <text x="674" y="309" class="small">小賣店</text>
+    <rect x="372" y="282" width="76" height="44" fill="#b08a4a"/><polygon points="366,282 410,260 454,282" fill="#3a4a5a"/>
+    <text x="386" y="309" class="small">糧食店</text>
+    <rect x="272" y="282" width="76" height="44" fill="#5a7a52"/><polygon points="266,282 310,260 354,282" fill="#3a4a5a"/>
+    <text x="292" y="309" class="small">藥店</text>
+    <rect x="160" y="276" width="84" height="50" fill="#5a4a42"/><polygon points="154,276 202,252 250,276" fill="#2e2e36"/>
+    <text x="176" y="306" class="small">鐵匠鋪</text>
+  </g>
+  <!-- homes -->
+  <g fill="#9a8a72">
+    <rect x="240" y="392" width="70" height="42"/><rect x="360" y="400" width="70" height="42"/>
+    <rect x="660" y="396" width="70" height="42"/><rect x="790" y="392" width="70" height="42"/>
+    <rect x="300" y="448" width="64" height="38"/><rect x="700" y="452" width="64" height="38"/>
+  </g>
+  <g fill="#3a4a5a">
+    <polygon points="234,392 275,372 316,392"/><polygon points="354,400 395,380 436,400"/>
+    <polygon points="654,396 695,376 736,396"/><polygon points="784,392 825,372 866,392"/>
+    <polygon points="294,448 332,430 370,448"/><polygon points="694,452 732,434 770,452"/>
+  </g>
+  <text x="250" y="418" class="small">民宅</text><text x="800" y="418" class="small">民宅</text>
+  <!-- gardens / pens -->
+  <rect x="140" y="420" width="80" height="54" fill="#4a7d40" opacity="0.75"/>
+  <text x="152" y="452" class="small">菜園</text>
+  <rect x="890" y="420" width="86" height="54" fill="#7a6a4a" opacity="0.9"/>
+  <text x="902" y="452" class="small">牛棚·羊欄</text>
+  <!-- ferry -->
+  <rect x="884" y="540" width="90" height="14" fill="#8a6a4a"/>
+  <polygon points="920,575 985,575 968,598 934,598" fill="#6a4a32"/>
+  <rect x="946" y="548" width="8" height="28" fill="#4a3626"/>
+  <text x="900" y="532" class="lbl">渡口</text>
+  <text x="896" y="626" class="small">渡船往他城</text>
+  <!-- animals / people markers -->
+  <circle cx="120" cy="350" r="7" fill="#e8c86a"/><text x="92" y="338" class="small">狗</text>
+  <circle cx="812" cy="252" r="6" fill="#e8e2d4"/><text x="824" y="248" class="small">貓</text>
+  <circle cx="520" cy="420" r="6" fill="#f2a65a"/><text x="488" y="446" class="small">小孩</text>
+</svg>
+<p>建造順序：地形水系與路網 → 村心井樹 → 五座功能建築 → 民宅院落與圍欄 → 無角色走查 → 居民日程與動物 → 操作與碰撞。資產策略：參數化中式建築生成器為主，生成工廠補地標，動物用現成包對齊色板。</p>
+</div>
+</body>
+</html>
