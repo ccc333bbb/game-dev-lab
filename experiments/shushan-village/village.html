@@ -21,6 +21,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- 參數化中式建築生成器 ----------
 // 一套參數變出客棧/民宅/店鋪：寬、深、層數、屋頂舉折、牆色、幌子字。
@@ -473,7 +474,7 @@ bigTree(-1,-1,1.25);
   const table=box(1.5,0.14,1.0,stoneMat,-3.4,0.78,9.5); scene.add(table);
   scene.add(box(0.24,0.72,0.8,stoneMat,-3.9,0.36,9.5));
   scene.add(box(0.24,0.72,0.8,stoneMat,-2.9,0.36,9.5));
-  for(const [x,z] of [[-3.4,8.55],[-3.4,10.45],[-5.2,9.5],[1.8,5.5]])
+  for(const [x,z] of [[-3.4,8.55],[-3.4,10.45],[-5.2,9.5]])
     scene.add(box(1.15,0.16,0.42,stoneMat,x,0.48,z));
   const board=box(0.62,0.05,0.62,MAT.timber,-3.4,0.88,9.5); scene.add(board);
 }
@@ -593,11 +594,6 @@ function bamboo(x,z){
 }
 bamboo(-14,-19); bamboo(6,-20); bamboo(-33,16); bamboo(20,19.5);
 // 酒罈、米袋、木箱（道具密度，SimReady 到位前先程序版）
-for(const [x,z] of [[-11.5,1.5],[14.8,-1.6],[23,-1.8],[31.5,-1.6],[-4.5,11.5]]){
-  const jar=new THREE.Mesh(new THREE.SphereGeometry(0.44,12,10),
-    new THREE.MeshStandardMaterial({color:0x6a4a3a,roughness:.85}));
-  jar.scale.set(0.88,1.15,0.88); jar.position.set(x,0.46,z); jar.castShadow=true; scene.add(jar);
-}
 for(const [x,z,r] of [[16.2,-1.4,0.3],[24.4,-1.5,-0.2],[33,-1.2,0.5]]){
   const sack=new THREE.Mesh(new THREE.SphereGeometry(0.52,10,8),
     new THREE.MeshStandardMaterial({color:0xcbb488,roughness:1}));
@@ -625,6 +621,50 @@ for(const [x,z] of [[-19,-6],[12,-7],[29,-7],[36,-7],[8,-17],[30,-16]]){
     scene.add(puff); smoke.push(puff);
   }
 }
+
+// SimReady 道具密度層（NVIDIA SimReady Assets, CC BY 4.0, 減面/貼圖合併後使用）
+// 只用風格相容的 13 件；黑色現代貨架、金屬圍欄、稀疏大盆栽、印刷米袋、酒瓶不用。
+new GLTFLoader().load('assets/kit.gltf',gltf=>{
+  const proto={};
+  gltf.scene.traverse(o=>{ if(o.isMesh&&!proto[o.name]) proto[o.name]=o; });
+  const S=1.7; // 村莊尺度下略放大保可讀性
+  function prop(name,x,z,rot=0,s=S,y=0){
+    const m=proto[name]; if(!m) return;
+    const c=m.clone(); c.position.set(x,y,z); c.rotation.y=rot; c.scale.setScalar(s);
+    c.castShadow=true; c.receiveShadow=true; scene.add(c);
+  }
+  const CH='furniture_chair_wooden_old_a01',ST='furniture_stool_wooden_old_a01',
+    BE='furniture_bench_woodenSmall_a01',TB='furniture_sideTable_woodenVintage_a01',
+    P1='cookware_pot_clay_a01',P2='cookware_pot_clay_a02',
+    B1='storage_basket_willow_c01',B2='storage_basket_willow_c02',
+    C1='storage_crate_wooden_a01',C2='storage_crate_wooden_b01',
+    PL='decor_plant_potted_g01',H1='handTool_hammer_sledge_a01',H2='handTool_hammer_crossPeen_a01';
+  // 客棧門前：桌椅茶座 + 陶罐盆栽
+  prop(TB,-13.5,0.8,0.3); prop(CH,-14.6,0.6,1.2); prop(CH,-12.5,1.1,-1.8);
+  prop(ST,-15.8,1.6,0.5); prop(BE,-11,0.2,0.15); prop(P1,-10.2,1.4,0,1.5);
+  prop(PL,-16.8,0.4,0,2); prop(B2,-12,2.4,0.7);
+  // 雜貨鋪：木箱籃子陶罐
+  prop(C2,8.6,-1.7,0.2); prop(C1,9.6,-1.5,-0.3); prop(C1,8.8,-1.6,0.9,S,0.55);
+  prop(B1,13.6,-1.8,0.4); prop(B2,14.5,-1.4,-0.6); prop(P2,12.6,-1.5,0,1.5);
+  prop(ST,10.8,-0.6,0.9);
+  // 糧行：籃子木箱長凳
+  prop(B1,17,-1.7,-0.4); prop(B2,17.9,-1.3,0.8); prop(C2,22.3,-1.7,-0.15);
+  prop(BE,20.8,-0.9,0.05); prop(P1,16.1,-1.2,0,1.6);
+  // 回春堂：盆栽陶罐小桌
+  prop(PL,25.4,-1.6,0,2.1); prop(PL,30.6,-1.7,1,1.9); prop(P2,26.4,-1.4,0,1.8);
+  prop(TB,29.4,-1.2,-0.2); prop(P1,29.4,-1.2,0,1.4,1.05);
+  // 鐵匠鋪：木箱上放鐵鎚 + 水缸陶罐
+  prop(C2,34,-1.6,0.1); prop(H1,36.8,-0.7,0.6,2.4,0.5); prop(H2,37.2,-0.6,-0.8,2.4,0.5);
+  prop(P1,38.8,-1.5,0,1.8); prop(BE,36.8,-0.7,-0.1); prop(ST,39.6,-0.8,0.4);
+  // 井邊與石桌：水桶籃子凳子
+  prop(B2,-5.4,6.4,0.3); prop(P2,-7.6,8.6,0,1.5); prop(ST,-2,8.2,1.1); prop(CH,-4.9,10.6,2.6);
+  // 渡口亭邊：木箱籃子長凳
+  prop(C2,27.2,19.6,0.5); prop(C1,28.1,19.9,-0.4); prop(B1,26.3,20.3,-0.7);
+  prop(BE,31.4,19.2,-0.3);
+  // 民宅門前零星
+  prop(B2,5.6,-12.6,0.9); prop(P1,21,-12.4,0,1.5); prop(PL,-15.5,11.2,0,1.5);
+  prop(C1,14.4,11.4,0.6); prop(B1,-23.5,13.8,-0.5);
+});
 
 const clock=new THREE.Clock();
 function animate(){
