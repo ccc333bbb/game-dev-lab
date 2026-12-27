@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>紙娃娃系統 · 望雲村村民</title>
+<style>
+body{margin:0;background:#20242c;color:#eee6d2;font-family:serif}
+header{padding:16px 20px 4px}h1{margin:0;font-size:22px;letter-spacing:.3em}
+header p{opacity:.75;font-size:13px;line-height:1.7;max-width:860px}
+#stage{display:block;width:100%;height:340px;background:linear-gradient(#a8c4d4 0 55%,#7d9a5e 55% 78%,#c4ab7d 78%)}
+.panel{display:flex;flex-wrap:wrap;gap:14px;padding:14px 20px}
+.group{background:#2a2f38;border:1px solid #454c58;border-radius:10px;padding:10px 12px}
+.group b{display:block;font-size:12px;letter-spacing:.25em;color:#e8c97a;margin-bottom:8px}
+.chip{display:inline-block;margin:2px;padding:5px 11px;border:1px solid #5a6270;border-radius:20px;
+cursor:pointer;font-size:13px;background:#23272f}
+.chip.on{background:#7a2e24;border-color:#c9a95e;color:#f7ead0}
+.sw{width:22px;height:22px;border-radius:50%;display:inline-block;margin:2px;cursor:pointer;
+border:2px solid transparent;vertical-align:middle}
+.sw.on{border-color:#e8c97a}
+button{font-family:serif;font-size:14px;padding:8px 18px;border-radius:8px;cursor:pointer;
+background:#7a2e24;color:#f7ead0;border:1px solid #c9a95e}
+#cfg{padding:0 20px 22px;font-size:12px;opacity:.8;word-break:break-all;line-height:1.7}
+</style></head><body>
+<header><h1>紙娃娃系統</h1>
+<p>分層部件：體型 → 腿腳 → 衣袍 → 手臂（走路擺動）→ 頭臉 → 髮型 → 配件。每層獨立換色換款，
+村民由配置生成，不再逐個手畫。下方是同一系統生成的村民隊列，右側大圖是正在編輯的角色。</p></header>
+<canvas id="stage"></canvas>
+<div class="panel" id="panel"></div>
+<div style="padding:0 20px"><button id="rand">隨機村民</button>
+<button id="walkBtn">走路 / 站立</button></div>
+<div id="cfg"></div>
+<script>
+// ===== 紙娃娃部件庫 =====
+const PALETTE=['#5e6e8a','#8a5e4a','#4e6e52','#74628a','#9a7a3e','#b5543e','#54606e','#7a2e24','#3e5e5a','#c2b280'];
+const SKIN=['#e3b48f','#d9a678','#c98f5e','#eec9a4'];
+const HAIRC=['#241a14','#3a2a1c','#6e6252','#d8d2c4'];
+const OPTIONS={
+ body:[['man','成年男'],['woman','成年女'],['elder','老人'],['child','孩童']],
+ outfit:[['changpao','長袍'],['duanda','短打'],['ruqun','襦裙'],['apron','圍裙']],
+ hair:[['bun','髮髻'],['hat','斗笠'],['scarf','頭巾'],['bald','禿頂白鬚'],['twin','雙丫髻']],
+ face:[['plain','平常'],['smile','笑臉'],['beard','鬍鬚'],['wrinkle','皺紋']],
+ acc:[['none','無'],['pole','扁擔籃'],['basket','提籃'],['staff','拐杖'],['sword','佩劍'],['fan','摺扇'],['hoe','鋤頭']]
+};
+let cfg={body:'man',outfit:'changpao',hair:'hat',face:'plain',acc:'pole',
+ robe:'#5e6e8a',trim:'#c9a95e',skin:SKIN[0],hairC:HAIRC[0]};
+let walking=true;
+
+function shade(hex,f){const n=parseInt(hex.slice(1),16);
+ const r=Math.min(255,((n>>16)&255)*f),g=Math.min(255,((n>>8)&255)*f),b=Math.min(255,(n&255)*f);
+ return `rgb(${r|0},${g|0},${b|0})`;}
+
+function drawChar(c,x,y,s,cfg,phase,dir=1){
+ // s: 身高像素；phase: 走路相位 0..2π；原點在腳底中心
+ const P={man:{w:.30,leg:.34,head:.115,stoop:0},woman:{w:.27,leg:.32,head:.11,stoop:0},
+  elder:{w:.28,leg:.30,head:.115,stoop:.06},child:{w:.26,leg:.28,head:.15,stoop:0}}[cfg.body];
+ const W=s*P.w, legH=s*P.leg, headR=s*P.head;
+ const hipY=y-legH, shY=hipY-s*0.34, headY=shY-headR*1.25+P.stoop*s;
+ const swing=walking?Math.sin(phase):0, bob=walking?Math.abs(Math.cos(phase))*s*0.018:Math.sin(phase*0.5)*s*0.006;
+ c.save();c.translate(x,y-bob);c.scale(dir,1);
+ // 影子
+ c.fillStyle='rgba(30,40,25,.35)';c.beginPath();c.ellipse(0,bob,W*0.75,s*0.035,0,0,7);c.fill();
+ const robe=cfg.robe, dark=shade(robe,.72), light=shade(robe,1.18);
+ // 腿（褲+布鞋），走路前後擺
+ for(const side of[-1,1]){
+  const ph=phase+(side<0?0:Math.PI), lift=walking?Math.max(0,Math.sin(ph))*s*0.05:0;
+  const fx=swing*side*s*0.09, fy=-lift;
+  c.strokeStyle=side<0?shade('#4a4238',.8):'#4a4238';c.lineWidth=s*0.075;c.lineCap='round';
+  c.beginPath();c.moveTo(side*W*0.32,-legH);c.lineTo(fx,fy-s*0.03);c.stroke();
+  c.fillStyle='#2e2620';c.beginPath();c.ellipse(fx+s*0.03,fy-s*0.015,s*0.055,s*0.028,0,0,7);c.fill();
+ }
+ // 衣袍下擺
+ const hemY=cfg.outfit==='duanda'?-legH-s*0.06:-s*0.10;
+ c.fillStyle=robe;c.beginPath();
+ c.moveTo(-W*0.62,shY-y);c.lineTo(W*0.62,shY-y);
+ c.lineTo(W*(cfg.outfit==='ruqun'?1.05:0.88),hemY);c.lineTo(-W*(cfg.outfit==='ruqun'?1.05:0.88),hemY);
+ c.closePath();c.fill();
+ c.fillStyle=dark;c.beginPath(); // 右側陰影
+ c.moveTo(0,shY-y);c.lineTo(W*0.62,shY-y);c.lineTo(W*0.88,hemY);c.lineTo(0,hemY);c.closePath();c.fill();
+ // 交領
+ c.strokeStyle=cfg.trim;c.lineWidth=s*0.022;
+ c.beginPath();c.moveTo(-W*0.34,shY-y+s*0.02);c.lineTo(0,shY-y+s*0.17);c.lineTo(W*0.34,shY-y+s*0.02);c.stroke();
+ // 腰帶
+ c.fillStyle='#4a3826';c.fillRect(-W*0.66,-legH-s*0.10,W*1.32,s*0.05);
+ c.fillStyle=cfg.trim;c.fillRect(-s*0.035,-legH-s*0.10,s*0.07,s*0.05);
+ if(cfg.outfit==='apron'){c.fillStyle='#d8cdb2';
+  c.beginPath();c.moveTo(-W*0.5,shY-y+s*0.1);c.lineTo(W*0.5,shY-y+s*0.1);
+  c.lineTo(W*0.62,hemY+s*0.04);c.lineTo(-W*0.62,hemY+s*0.04);c.closePath();c.fill();}
+ // 手臂（寬袖，走路反向擺）
+ for(const side of[-1,1]){
+  const a=swing*side*0.5+(cfg.acc==='pole'?-0.15:0.12);
+  const sx=side*W*0.58, sy=shY-y+s*0.05;
+  const hx=sx+Math.sin(a)*s*0.30, hy=sy+Math.cos(a)*s*0.30;
+  c.strokeStyle=side<0?robe:dark;c.lineWidth=s*0.11;c.lineCap='round';
+  c.beginPath();c.moveTo(sx,sy);c.lineTo(hx,hy);c.stroke();
+  c.fillStyle=cfg.skin;c.beginPath();c.arc(hx,hy,s*0.038,0,7);c.fill();
+  if(side>0)drawAcc(c,cfg,hx,hy,s);
+ }
+ // 頭
+ c.fillStyle=cfg.skin;c.beginPath();c.arc(0,headY-y,headR,0,7);c.fill();
+ c.fillStyle='rgba(0,0,0,.10)';c.beginPath();c.arc(headR*0.35,headY-y,headR*0.8,-1.1,1.1);c.fill();
+ // 臉
+ const ey=headY-y-headR*0.05;
+ c.fillStyle='#2b2018';
+ c.beginPath();c.arc(-headR*0.36,ey,headR*0.09,0,7);c.arc(headR*0.36,ey,headR*0.09,0,7);c.fill();
+ c.strokeStyle='#8a5a44';c.lineWidth=s*0.012;
+ c.beginPath();
+ if(cfg.face==='smile')c.arc(0,ey+headR*0.32,headR*0.34,0.15*Math.PI,0.85*Math.PI);
+ else{c.moveTo(-headR*0.22,ey+headR*0.52);c.lineTo(headR*0.22,ey+headR*0.52);}
+ c.stroke();
+ if(cfg.face==='wrinkle'||cfg.body==='elder'){
+  c.strokeStyle='rgba(120,80,55,.6)';c.lineWidth=s*0.008;
+  for(const dy of[-0.55,-0.38]){c.beginPath();
+   c.moveTo(-headR*0.5,ey+headR*dy);c.quadraticCurveTo(0,ey+headR*(dy-0.12),headR*0.5,ey+headR*dy);c.stroke();}}
+ if(cfg.face==='beard'||cfg.hair==='bald'){
+  c.fillStyle=cfg.hair==='bald'?'#e8e2d4':cfg.hairC;
+  c.beginPath();c.moveTo(-headR*0.7,ey+headR*0.3);
+  c.quadraticCurveTo(0,ey+headR*2.1,headR*0.7,ey+headR*0.3);
+  c.quadraticCurveTo(0,ey+headR*0.95,-headR*0.7,ey+headR*0.3);c.fill();}
+ // 髮型
+ const hy=headY-y;
+ if(cfg.hair==='bun'){
+  c.fillStyle=cfg.hairC;c.beginPath();c.arc(0,hy-headR*0.25,headR*1.02,Math.PI,0);c.fill();
+  c.beginPath();c.arc(0,hy-headR*1.25,headR*0.42,0,7);c.fill();
+  c.strokeStyle=cfg.trim;c.lineWidth=s*0.016;
+  c.beginPath();c.moveTo(-headR*0.7,hy-headR*1.3);c.lineTo(headR*0.7,hy-headR*1.2);c.stroke();
+ }else if(cfg.hair==='hat'){
+  c.fillStyle='#d6bd82';c.beginPath();c.ellipse(0,hy-headR*0.55,headR*2.15,headR*0.5,0,0,7);c.fill();
+  c.fillStyle='#c4a96a';c.beginPath();c.ellipse(0,hy-headR*0.72,headR*1.05,headR*0.62,0,Math.PI,0);c.fill();
+  c.strokeStyle='rgba(140,110,60,.5)';c.lineWidth=s*0.008;
+  for(const r of[1.5,1.85]){c.beginPath();c.ellipse(0,hy-headR*0.55,headR*r,headR*r*0.24,0,0,Math.PI);c.stroke();}
+ }else if(cfg.hair==='scarf'){
+  c.fillStyle=cfg.trim;c.beginPath();c.arc(0,hy-headR*0.18,headR*1.08,Math.PI*0.95,Math.PI*2.05);c.fill();
+  c.fillRect(-headR*1.08,hy-headR*0.3,headR*0.4,headR*1.1);
+ }else if(cfg.hair==='twin'){
+  c.fillStyle=cfg.hairC;c.beginPath();c.arc(0,hy-headR*0.25,headR*1.02,Math.PI,0);c.fill();
+  for(const side of[-1,1]){c.beginPath();c.arc(side*headR*0.95,hy-headR*0.95,headR*0.45,0,7);c.fill();
+   c.fillStyle='#b5342a';c.beginPath();c.arc(side*headR*0.95,hy-headR*0.95,headR*0.16,0,7);c.fill();
+   c.fillStyle=cfg.hairC;}
+ }
+ c.restore();
+}
+function drawAcc(c,cfg,hx,hy,s){
+ if(cfg.acc==='basket'){
+  c.strokeStyle='#8a6a42';c.lineWidth=s*0.018;
+  c.beginPath();c.arc(hx,hy+s*0.1,s*0.11,Math.PI,0);c.stroke();
+  c.fillStyle='#a9824f';c.beginPath();
+  c.moveTo(hx-s*0.13,hy+s*0.1);c.lineTo(hx+s*0.13,hy+s*0.1);
+  c.lineTo(hx+s*0.09,hy+s*0.3);c.lineTo(hx-s*0.09,hy+s*0.3);c.closePath();c.fill();
+  c.fillStyle='#7d9a4e';c.beginPath();c.ellipse(hx,hy+s*0.09,s*0.1,s*0.045,0,0,7);c.fill();
+ }else if(cfg.acc==='staff'||cfg.acc==='hoe'){
+  c.strokeStyle='#6e5138';c.lineWidth=s*0.028;c.lineCap='round';
+  c.beginPath();c.moveTo(hx,hy-s*0.34);c.lineTo(hx+s*0.05,hy+s*0.42);c.stroke();
+  if(cfg.acc==='hoe'){c.fillStyle='#7d848c';
+   c.beginPath();c.moveTo(hx+s*0.05,hy+s*0.42);c.lineTo(hx+s*0.2,hy+s*0.46);
+   c.lineTo(hx+s*0.18,hy+s*0.54);c.lineTo(hx+s*0.03,hy+s*0.5);c.closePath();c.fill();}
+ }else if(cfg.acc==='sword'){
+  c.save();c.translate(hx-s*0.16,hy-s*0.06);c.rotate(0.5);
+  c.fillStyle='#3a2c20';c.fillRect(-s*0.035,-s*0.34,s*0.07,s*0.4);
+  c.fillStyle='#c9a95e';c.fillRect(-s*0.06,-s*0.38,s*0.12,s*0.045);
+  c.fillStyle='#2b2018';c.fillRect(-s*0.028,-s*0.5,s*0.056,s*0.12);
+  c.restore();
+ }else if(cfg.acc==='fan'){
+  c.fillStyle='#f2e7c9';c.beginPath();c.moveTo(hx,hy);
+  c.arc(hx,hy,s*0.2,-2.4,-0.7);c.closePath();c.fill();
+  c.strokeStyle='#8a6a42';c.lineWidth=s*0.01;
+  for(let i=0;i<5;i++){const a=-2.4+i*0.42;
+   c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+Math.cos(a)*s*0.2,hy+Math.sin(a)*s*0.2);c.stroke();}
+ }
+}
+function drawPole(c,x,y,s,cfg,phase){
+ // 扁擔在肩上，兩端籃子隨步態上下
+ const shY=y-s*0.80, tilt=Math.sin(phase)*0.05;
+ c.save();c.translate(x,shY);c.rotate(tilt);
+ c.strokeStyle='#6e5138';c.lineWidth=s*0.026;c.lineCap='round';
+ c.beginPath();c.moveTo(-s*0.52,0);c.lineTo(s*0.52,0);c.stroke();
+ for(const side of[-1,1]){
+  const bx=side*s*0.48, by=s*0.16+Math.sin(phase+side)*s*0.012;
+  c.strokeStyle='#8a6a42';c.lineWidth=s*0.014;
+  c.beginPath();c.moveTo(bx,0);c.lineTo(bx-s*0.11,by);c.moveTo(bx,0);c.lineTo(bx+s*0.11,by);c.stroke();
+  c.fillStyle='#a9824f';c.beginPath();
+  c.moveTo(bx-s*0.14,by);c.lineTo(bx+s*0.14,by);c.lineTo(bx+s*0.1,by+s*0.2);c.lineTo(bx-s*0.1,by+s*0.2);
+  c.closePath();c.fill();
+  c.fillStyle=side<0?'#c2543e':'#7d9a4e';
+  c.beginPath();c.ellipse(bx,by,s*0.11,s*0.05,0,0,7);c.fill();
+ }
+ c.restore();
+}
+
+// 村民隊列（配置生成）
+const VILLAGERS=[
+ {name:'貨郎',cfg:{body:'man',outfit:'duanda',hair:'hat',face:'smile',acc:'pole',robe:'#5e6e8a',trim:'#c9a95e',skin:SKIN[1],hairC:HAIRC[0]}},
+ {name:'挑水嫂',cfg:{body:'woman',outfit:'ruqun',hair:'scarf',face:'plain',acc:'basket',robe:'#8a5e4a',trim:'#b5342a',skin:SKIN[0],hairC:HAIRC[0]}},
+ {name:'棋翁',cfg:{body:'elder',outfit:'changpao',hair:'bald',face:'wrinkle',acc:'staff',robe:'#6e6252',trim:'#8d8578',skin:SKIN[3],hairC:HAIRC[3]}},
+ {name:'鐵匠',cfg:{body:'man',outfit:'apron',hair:'bun',face:'beard',acc:'none',robe:'#4a4038',trim:'#8a6a42',skin:SKIN[2],hairC:HAIRC[0]}},
+ {name:'藥堂姑娘',cfg:{body:'woman',outfit:'ruqun',hair:'bun',face:'smile',acc:'fan',robe:'#4e6e52',trim:'#e8d9a8',skin:SKIN[3],hairC:HAIRC[0]}},
+ {name:'小豆子',cfg:{body:'child',outfit:'duanda',hair:'twin',face:'smile',acc:'none',robe:'#b5543e',trim:'#c9a95e',skin:SKIN[0],hairC:HAIRC[0]}},
+ {name:'老農',cfg:{body:'elder',outfit:'duanda',hair:'hat',face:'wrinkle',acc:'hoe',robe:'#74628a',trim:'#c2b280',skin:SKIN[2],hairC:HAIRC[2]}},
+ {name:'俠客',cfg:{body:'man',outfit:'changpao',hair:'bun',face:'plain',acc:'sword',robe:'#3e5e5a',trim:'#c9a95e',skin:SKIN[0],hairC:HAIRC[0]}}
+];
+
+const stage=document.getElementById('stage'),ctx=stage.getContext('2d');
+function resize(){stage.width=stage.clientWidth*devicePixelRatio;
+ stage.height=340*devicePixelRatio;}
+resize();addEventListener('resize',resize);
+function frame(t){
+ const W=stage.width,H=stage.height,dpr=devicePixelRatio;
+ ctx.clearRect(0,0,W,H);
+ // 隊列
+ const n=VILLAGERS.length, groundY=H*0.86;
+ VILLAGERS.forEach((v,i)=>{
+  const x=W*(0.055+0.098*i), s=H*0.52*(v.cfg.body==='child'?0.68:1);
+  const ph=t*0.006+i*1.3;
+  if(v.cfg.acc==='pole')drawPole(ctx,x,groundY,s,v.cfg,ph);
+  drawChar(ctx,x,groundY,s,v.cfg,ph,1);
+  ctx.fillStyle='rgba(30,30,30,.75)';ctx.font=`${13*dpr}px serif`;ctx.textAlign='center';
+  ctx.fillText(v.name,x,groundY+22*dpr);
+ });
+ // 編輯中的角色（大圖，右側）
+ const bx=W*0.905,bs=H*0.78,bph=t*0.006;
+ if(cfg.acc==='pole')drawPole(ctx,bx,groundY+6*dpr,bs,cfg,bph);
+ drawChar(ctx,bx,groundY+6*dpr,bs,cfg,bph,1);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// 選擇器 UI（規範選擇器的紙娃娃版）
+const panel=document.getElementById('panel');
+const LABELS={body:'體型',outfit:'衣袍',hair:'髮型',face:'臉部',acc:'配件'};
+for(const key of Object.keys(OPTIONS)){
+ const g=document.createElement('div');g.className='group';
+ g.innerHTML=`<b>${LABELS[key]}</b>`;
+ for(const [val,label] of OPTIONS[key]){
+  const ch=document.createElement('span');ch.className='chip'+(cfg[key]===val?' on':'');
+  ch.textContent=label;ch.dataset.key=key;ch.dataset.val=val;
+  ch.onclick=()=>{cfg[key]=val;refresh();};
+  g.appendChild(ch);
+ }
+ panel.appendChild(g);
+}
+function swatches(title,key,colors){
+ const g=document.createElement('div');g.className='group';
+ g.innerHTML=`<b>${title}</b>`;
+ for(const col of colors){
+  const sw=document.createElement('span');sw.className='sw'+(cfg[key]===col?' on':'');
+  sw.style.background=col;sw.dataset.key=key;sw.dataset.val=col;
+  sw.onclick=()=>{cfg[key]=col;refresh();};
+  g.appendChild(sw);
+ }
+ panel.appendChild(g);
+}
+swatches('袍色','robe',PALETTE);
+swatches('膚色','skin',SKIN);
+swatches('髮色','hairC',HAIRC);
+function refresh(){
+ document.querySelectorAll('.chip,.sw').forEach(el=>{
+  el.classList.toggle('on',cfg[el.dataset.key]===el.dataset.val);});
+ document.getElementById('cfg').textContent='配置 JSON（存檔/劇本層引用）：'+JSON.stringify(cfg);
+}
+refresh();
+document.getElementById('rand').onclick=()=>{
+ const pick=a=>a[Math.random()*a.length|0];
+ cfg={body:pick(OPTIONS.body)[0],outfit:pick(OPTIONS.outfit)[0],hair:pick(OPTIONS.hair)[0],
+  face:pick(OPTIONS.face)[0],acc:pick(OPTIONS.acc)[0],robe:pick(PALETTE),
+  trim:'#c9a95e',skin:pick(SKIN),hairC:pick(HAIRC)};
+ refresh();
+};
+document.getElementById('walkBtn').onclick=()=>walking=!walking;
+</script></body></html>
