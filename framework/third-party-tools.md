@@ -84,3 +84,14 @@ AI 生成類價格變動頻繁，訂閱前以官方定價頁為準。
   做成可執行工具與檢查腳本，我們是文件規範。
 - 可借用：路線比較階段、plan.svg 規劃圖、遮擋/淨空檢查腳本、
   八光照同機位對照。蜀山村莊下一步操作模板可參考其白模試走。
+
+### Sprite Studio / sprite-maker（2026-12-28 用戶提供，MIT，免費）
+- JohnKinyanjui/sprite-maker，503 stars，Tauri+Svelte+Rust 桌面 app
+  （macOS/Windows/Linux，v0.3.3 有 AppImage/deb/exe）。本地優先，
+  AI 生成走已安裝的 Codex/Cursor/Antigravity CLI，無自有雲端。
+- 核心價值與我們紙娃娃知識同構：角色 master→anchor 身份契約、
+  strip-first 動畫、size contract 驗收、Rust 原生 rig（關節點+
+  膠囊骨、雙骨 IK 釘腳、確定性渲染零生成成本）。
+- 安全評估：MIT、開源可審、本地優先、生成經用戶自己的 CLI 帳號；
+  風險在桌面 app 需 GUI 環境與 CLI 憑證，VM 無頭跑不了完整版，
+  適合用戶本機安裝試用；rig 引擎思路可借用到 2D 紙娃娃。

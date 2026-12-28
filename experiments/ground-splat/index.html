@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地面 Splat 驗證 · 望雲村</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#c8d4d8;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#26323a;pointer-events:none}
+#hud b{font-size:22px;letter-spacing:.3em}#hud span{display:block;font-size:12px;opacity:.85;margin-top:3px}</style></head><body>
+<div id="hud"><b>望雲村地面</b><span>splat 混合 · 草地 / 土路 / 石板廣場 · 噪聲軟邊緣 · 晨光霧</span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xc8d8dc);
+scene.fog=new THREE.Fog(0xc8d8dc,22,60);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,200);
+camera.position.set(11,10,15);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=1.45;
+const sun=new THREE.DirectionalLight(0xffdfae,2.6);
+sun.position.set(-10,12,7);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-20;sun.shadow.camera.right=20;
+sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xc4d8ea,0x7a8a6a,.9));
+
+// ---- 程序化 canvas 貼圖（無外部素材）----
+function makeTex(size,draw){
+ const c=document.createElement('canvas');c.width=c.height=size;
+ draw(c.getContext('2d'),size);
+ const t=new THREE.CanvasTexture(c);
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+ return t;
+}
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const grassTex=makeTex(512,(g,s)=>{
+ g.fillStyle='#5d8148';g.fillRect(0,0,s,s);
+ for(let i=0;i<260;i++){ // 大色斑
+  g.fillStyle=['#557a40','#67904f','#4f733c','#719a58'][i%4];
+  g.globalAlpha=.25;g.beginPath();
+  g.ellipse(rnd()*s,rnd()*s,20+rnd()*55,14+rnd()*38,rnd()*3,0,7);g.fill();
+ }
+ g.globalAlpha=1;
+ for(let i=0;i<9000;i++){ // 草葉筆觸
+  const x=rnd()*s,y=rnd()*s,h=4+rnd()*7;
+  g.strokeStyle=['#6f9a52','#7fae5e','#4c6e38','#8fbc6a','#5d8148'][i%5];
+  g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);
+  g.quadraticCurveTo(x+(rnd()-.5)*3,y-h*.6,x+(rnd()-.5)*5,y-h);g.stroke();
+ }
+ for(let i=0;i<130;i++){ // 枯草/土點
+  g.fillStyle=i%3?'#8a9a58':'#7a6a48';g.globalAlpha=.5;
+  g.beginPath();g.ellipse(rnd()*s,rnd()*s,2+rnd()*5,1.5+rnd()*3,0,0,7);g.fill();
+ }
+ g.globalAlpha=1;
+});
+const dirtTex=makeTex(512,(g,s)=>{
+ g.fillStyle='#a68a5e';g.fillRect(0,0,s,s);
+ for(let i=0;i<220;i++){
+  g.fillStyle=['#9c7f56','#b19468','#8f744e','#baa075'][i%4];
+  g.globalAlpha=.3;g.beginPath();
+  g.ellipse(rnd()*s,rnd()*s,16+rnd()*48,10+rnd()*30,rnd()*3,0,7);g.fill();
+ }
+ g.globalAlpha=1;
+ for(let i=0;i<2600;i++){ // 砂礫
+  g.fillStyle=['#c2ab80','#8a6f4a','#d0bc92','#77603f'][i%4];
+  g.beginPath();g.ellipse(rnd()*s,rnd()*s,1+rnd()*2.6,1+rnd()*1.8,rnd()*3,0,7);g.fill();
+ }
+ for(let i=0;i<90;i++){ // 小石
+  const x=rnd()*s,y=rnd()*s,r=3+rnd()*6;
+  g.fillStyle='#9a958c';g.beginPath();g.ellipse(x,y,r,r*.7,rnd()*3,0,7);g.fill();
+  g.fillStyle='rgba(255,250,235,.35)';g.beginPath();
+  g.ellipse(x-r*.3,y-r*.3,r*.45,r*.3,0,0,7);g.fill();
+ }
+ for(let i=0;i<500;i++){ // 路邊雜草屑
+  g.strokeStyle='#7a8a4e';g.lineWidth=1;
+  const x=rnd()*s,y=rnd()*s;g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*4,y-3-rnd()*4);g.stroke();
+ }
+});
+const stoneTex=makeTex(512,(g,s)=>{
+ g.fillStyle='#6e6a60';g.fillRect(0,0,s,s); // 縫隙底
+ const rows=4;
+ for(let r=0;r<rows;r++){
+  const y=r*s/rows,h=s/rows;let x=-(r%2)*70;
+  while(x<s){
+   const w=110+rnd()*80;
+   const tone=['#98938a','#8f8a80','#a29c92','#948f84'][Math.floor(rnd()*4)];
+   g.fillStyle=tone;
+   g.beginPath();g.roundRect(x+4,y+4,w-8,h-8,16);g.fill();
+   for(let i=0;i<260;i++){ // 石面噪點
+    g.fillStyle=rnd()>.5?'rgba(255,252,240,.10)':'rgba(40,38,32,.12)';
+    g.fillRect(x+6+rnd()*(w-12),y+6+rnd()*(h-12),2,2);
+   }
+   g.strokeStyle='rgba(255,250,235,.28)';g.lineWidth=2; // 上緣高光
+   g.beginPath();g.moveTo(x+12,y+7);g.lineTo(x+w-12,y+7);g.stroke();
+   g.strokeStyle='rgba(30,28,24,.35)'; // 下緣陰影
+   g.beginPath();g.moveTo(x+12,y+h-7);g.lineTo(x+w-12,y+h-7);g.stroke();
+   for(let i=0;i<3;i++){ // 裂紋
+    g.strokeStyle='rgba(60,56,48,.4)';g.lineWidth=1;
+    let cx=x+14+rnd()*(w-28),cy=y+10;g.beginPath();g.moveTo(cx,cy);
+    for(let k=0;k<4;k++){cx+=(rnd()-.5)*22;cy+=h/5;g.lineTo(cx,cy);}g.stroke();
+   }
+   x+=w;
+  }
+ }
+ for(let i=0;i<160;i++){ // 縫間青苔
+  g.fillStyle='#5f7a44';g.globalAlpha=.55;
+  g.beginPath();g.ellipse(rnd()*s,Math.floor(rnd()*rows)*s/rows+(rnd()-.5)*8,3+rnd()*7,2+rnd()*3,0,0,7);g.fill();
+ }
+ g.globalAlpha=1;
+});
+
+// ---- 地面 splat shader ----
+// 佈局：東西主街 (z≈0) + 南北街 (x≈2) 土路，中央廣場石板圓 (r≈5.2)，其餘草地
+const groundMat=new THREE.ShaderMaterial({
+ uniforms:{
+  uGrass:{value:grassTex},uDirt:{value:dirtTex},uStone:{value:stoneTex},
+  uSunDir:{value:new THREE.Vector3(-.55,.72,.38).normalize()},
+  uSunColor:{value:new THREE.Color(0xffdfae)},
+  uAmbient:{value:new THREE.Color(0x9db4c4)},
+  uFogColor:{value:new THREE.Color(0xc8d8dc)},
+  uFogNear:{value:22},uFogFar:{value:60}
+ },
+ vertexShader:`
+  varying vec3 vWorld;varying vec3 vNormal;varying float vViewDist;
+  void main(){
+   vec4 wp=modelMatrix*vec4(position,1.0);
+   vWorld=wp.xyz;
+   vNormal=normalize(mat3(modelMatrix)*normal);
+   vec4 mv=viewMatrix*wp;vViewDist=-mv.z;
+   gl_Position=projectionMatrix*mv;
+  }`,
+ fragmentShader:`
+  uniform sampler2D uGrass,uDirt,uStone;
+  uniform vec3 uSunDir,uSunColor,uAmbient,uFogColor;
+  uniform float uFogNear,uFogFar;
+  varying vec3 vWorld;varying vec3 vNormal;varying float vViewDist;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  float fbm(vec2 p){return noise(p)*.55+noise(p*2.17)*.28+noise(p*4.63)*.17;}
+  void main(){
+   vec2 p=vWorld.xz;
+   // 噪聲扭曲座標 → 路緣不規則軟邊（天之痕式）
+   float warp=(fbm(p*.32)-.5)*2.6;
+   float warp2=(fbm(p*.32+17.3)-.5)*2.6;
+   vec2 q=p+vec2(warp,warp2);
+   // 土路權重：東西主街 + 南北街（微彎）
+   float roadEW=abs(q.y-sin(q.x*.10)*1.1);
+   float roadNS=abs(q.x-2.0-sin(q.y*.12)*.9);
+   float wDirt=max(smoothstep(2.5,1.35,roadEW),smoothstep(2.1,1.1,roadNS));
+   // 廣場石板權重
+   float plaza=length(q-vec2(0.5,0.0));
+   float wStone=smoothstep(5.6,4.7,plaza);
+   // 細噪聲破邊：過渡帶裡草/土斑駁互侵
+   float breakup=fbm(p*1.9)*.55+fbm(p*5.2)*.45;
+   wDirt=clamp(wDirt+(breakup-.5)*.85*(1.0-abs(wDirt-.5)*2.0),0.0,1.0);
+   wStone=clamp(wStone+(breakup-.5)*.6*(1.0-abs(wStone-.5)*2.0),0.0,1.0);
+   // 三材質採樣（不同平鋪尺度 + 大尺度色調變化防平鋪感）
+   vec3 grass=texture2D(uGrass,p*.24).rgb;
+   vec3 grassFar=texture2D(uGrass,p*.045+3.7).rgb;
+   grass=mix(grass,grassFar,.38);
+   grass*=0.86+fbm(p*.14)*.34;                    // 草地大色塊明暗
+   vec3 dirt=texture2D(uDirt,p*.30).rgb;
+   dirt*=0.88+fbm(p*.20+9.1)*.28;
+   // 車轍/腳步壓痕：主街中央兩條暗帶
+   float rut=exp(-pow((roadEW-0.85)*2.4,2.0))+exp(-pow((roadEW+0.85)*2.4,2.0));
+   dirt*=1.0-rut*.16;
+   vec3 stone=texture2D(uStone,p*.20).rgb;
+   stone*=0.90+fbm(p*.16+4.2)*.22;
+   vec3 col=grass;
+   col=mix(col,dirt,wDirt);
+   col=mix(col,stone,wStone);
+   // 邊緣枯草過渡色：路緣一圈黃綠
+   float edge=wDirt*(1.0-wDirt)*4.0;
+   col=mix(col,vec3(.55,.52,.30),edge*.22*(1.0-wStone));
+   // 簡單光照（地面法線近上，靠色調與霧造氛圍）
+   float ndl=max(dot(normalize(vNormal),uSunDir),0.0);
+   col*=uAmbient*.55+uSunColor*(.38+.62*ndl);
+   float fogF=smoothstep(uFogNear,uFogFar,vViewDist);
+   col=mix(col,uFogColor,fogF);
+   gl_FragColor=vec4(col,1.0);
+  }`
+});
+const groundGeo=new THREE.PlaneGeometry(64,48,96,72);
+groundGeo.rotateX(-Math.PI/2);
+{ // 微起伏（廣場與路面壓平）
+ const pos=groundGeo.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i);
+  const d=Math.hypot(x-.5,z);
+  const flat=THREE.MathUtils.smoothstep(d,6,16);
+  pos.setY(i,(Math.sin(x*.32)*Math.cos(z*.27)*.5+Math.sin(x*.11+z*.13)*.7)*flat);
+ }
+ groundGeo.computeVertexNormals();
+}
+const ground=new THREE.Mesh(groundGeo,groundMat);
+ground.receiveShadow=true;scene.add(ground);
+
+// ---- 尺度參照：簡化建築剪影 / 石燈籠 / 井 / 樹 ----
+const wallMat=new THREE.MeshStandardMaterial({color:0xe4dcc8,roughness:.95});
+const roofMat=new THREE.MeshStandardMaterial({color:0x5a6068,roughness:.9,flatShading:true});
+const woodMat=new THREE.MeshStandardMaterial({color:0x7a5a38,roughness:1});
+function house(x,z,w,d,h,ry){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat);
+ body.position.y=h/2;body.castShadow=body.receiveShadow=true;g.add(body);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)*.62,h*.55,4),roofMat);
+ roof.position.y=h+h*.27;roof.rotation.y=Math.PI/4;
+ roof.scale.set(w/Math.hypot(w,d)*1.42,1,d/Math.hypot(w,d)*1.42);
+ roof.castShadow=true;g.add(roof);
+ const door=new THREE.Mesh(new THREE.BoxGeometry(.9,1.7,.08),woodMat);
+ door.position.set(0,.85,d/2+.03);g.add(door);
+ g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+}
+house(-7,-6.5,5,4,2.8,.06);house(8.5,-6,4.4,3.8,2.6,-.05);
+house(-8,6.8,4.6,4,2.7,Math.PI);house(9.5,6.5,5.2,4.2,3.0,Math.PI+.08);
+house(-13.5,-1,4,3.6,2.5,Math.PI/2);
+const stoneMat=new THREE.MeshStandardMaterial({color:0x8f948f,roughness:.95});
+function lantern(x,z){
+ const g=new THREE.Group();
+ [[0,.18,0,.55,.36,.55],[0,.72,0,.2,.75,.2],[0,1.22,0,.46,.34,.46],[0,1.52,0,.62,.16,.62]].forEach(b=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(b[3],b[4],b[5]),stoneMat);
+  m.position.set(b[0],b[1],b[2]);m.castShadow=m.receiveShadow=true;g.add(m);
+ });
+ const glow=new THREE.Mesh(new THREE.BoxGeometry(.3,.2,.3),
+  new THREE.MeshStandardMaterial({color:0xffc478,emissive:0xff9a3c,emissiveIntensity:1.6}));
+ glow.position.y=1.22;g.add(glow);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(.5,.34,4),stoneMat);
+ cap.position.y=1.78;cap.rotation.y=Math.PI/4;cap.castShadow=true;g.add(cap);
+ g.position.set(x,0,z);scene.add(g);
+}
+lantern(-3.4,3.2);lantern(4.6,3.4);lantern(-3.2,-3.4);lantern(4.8,-3.2);lantern(2.2,8.5);
+// 井 + 大樹（廣場心）
+const well=new THREE.Group();
+const wellRing=new THREE.Mesh(new THREE.CylinderGeometry(.85,.95,.75,14,1,true),stoneMat);
+wellRing.position.y=.37;wellRing.castShadow=wellRing.receiveShadow=true;well.add(wellRing);
+const wellWater=new THREE.Mesh(new THREE.CircleGeometry(.8,14),
+ new THREE.MeshStandardMaterial({color:0x2a4e52,roughness:.25}));
+wellWater.rotation.x=-Math.PI/2;wellWater.position.y=.55;well.add(wellWater);
+well.position.set(.5,0,-.6);scene.add(well);
+const leafMat=new THREE.MeshStandardMaterial({color:0x4f7d43,roughness:1,flatShading:true});
+function tree(x,z,s){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.22*s,2.2*s,7),woodMat);
+ trunk.position.y=1.1*s;trunk.castShadow=true;g.add(trunk);
+ [[0,3.1,0,1.5],[.8,2.55,.3,1.05],[-.75,2.65,-.2,1.1],[.1,2.4,-.7,.9]].forEach(c=>{
+  const m=new THREE.Mesh(new THREE.IcosahedronGeometry(c[3]*s,1),leafMat);
+  m.position.set(c[0]*s,c[1]*s,c[2]*s);m.castShadow=true;g.add(m);
+ });
+ g.position.set(x,0,z);scene.add(g);
+}
+tree(-1.8,2.6,1.25);tree(-11,4.5,1.0);tree(13,-4,1.15);tree(6.5,10,1.05);tree(-6,-10.5,1.2);
+
+function animate(){
+ requestAnimationFrame(animate);
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>

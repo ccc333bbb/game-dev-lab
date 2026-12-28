@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水體 Shader 驗證 · 望雲村溪流</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#c8d4d8;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#26323a;pointer-events:none}
+#hud b{font-size:22px;letter-spacing:.3em}#hud span{display:block;font-size:12px;opacity:.85;margin-top:3px}</style></head><body>
+<div id="hud"><b>溪流水體</b><span>scrolling normal · 淺灘色 · 岸線泡沫 · fresnel 天空 · 晨霧</span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xc8d8dc);
+scene.fog=new THREE.Fog(0xc8d8dc,18,55);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,200);
+camera.position.set(7,5.5,11);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=1.45;
+const sun=new THREE.DirectionalLight(0xffdfae,2.6);
+sun.position.set(-8,9,6);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-14;sun.shadow.camera.right=14;
+sun.shadow.camera.top=14;sun.shadow.camera.bottom=-14;
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xc4d8ea,0x7a8a6a,.9));
+
+// 河床與兩岸：河道沿 x，半寬隨 x 彎曲
+const riverHalf=x=>3.1+Math.sin(x*.16)*.7;
+function groundH(x,z){
+ const d=Math.abs(z)-riverHalf(x);
+ if(d<0)return -0.9*(1-Math.pow(Math.abs(z)/riverHalf(x),2))-.15;
+ return Math.min(d*.55,1.6)+Math.sin(x*.5)*Math.cos(z*.4)*.12;
+}
+const gGeo=new THREE.PlaneGeometry(46,30,180,120);
+gGeo.rotateX(-Math.PI/2);
+const pos=gGeo.attributes.position;const colors=[];
+const cSand=new THREE.Color(0xcbb98e),cGrass=new THREE.Color(0x6f9455),
+ cGrass2=new THREE.Color(0x87a862),cRock=new THREE.Color(0x8a8d88),tmp=new THREE.Color();
+for(let i=0;i<pos.count;i++){
+ const x=pos.getX(i),z=pos.getZ(i),h=groundH(x,z);
+ pos.setY(i,h);
+ const n=Math.sin(x*2.1+z*1.7)*.5+Math.sin(x*.7-z*2.3)*.5;
+ if(h<0.05)tmp.copy(cSand).lerp(cRock,Math.max(0,-h)*.5);
+ else if(h<0.35)tmp.copy(cSand).lerp(cGrass,(h-0.05)/0.3);
+ else tmp.copy(cGrass).lerp(cGrass2,.5+n*.5);
+ colors.push(tmp.r,tmp.g,tmp.b);
+}
+gGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+gGeo.computeVertexNormals();
+const ground=new THREE.Mesh(gGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+ground.receiveShadow=true;scene.add(ground);
+
+// 水體 shader
+const waterUniforms={
+ uTime:{value:0},
+ uDeep:{value:new THREE.Color(0x1d4e52)},
+ uShallow:{value:new THREE.Color(0x5fa8a0)},
+ uSky:{value:new THREE.Color(0xd8e4e2)},
+ uSunDir:{value:new THREE.Vector3(-.55,.62,.42).normalize()},
+ uSunColor:{value:new THREE.Color(0xffdfae)},
+ uFogColor:{value:new THREE.Color(0xc8d8dc)},
+ uFogNear:{value:18},uFogFar:{value:55}
+};
+const waterMat=new THREE.ShaderMaterial({
+ uniforms:waterUniforms,transparent:true,
+ vertexShader:`
+  varying vec3 vWorld;varying vec3 vView;
+  void main(){
+   vec4 wp=modelMatrix*vec4(position,1.0);
+   vWorld=wp.xyz;
+   vView=cameraPosition-wp.xyz;
+   gl_Position=projectionMatrix*viewMatrix*wp;
+  }`,
+ fragmentShader:`
+  uniform float uTime;uniform vec3 uDeep,uShallow,uSky,uSunDir,uSunColor,uFogColor;
+  uniform float uFogNear,uFogFar;
+  varying vec3 vWorld;varying vec3 vView;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  float fbm(vec2 p){return noise(p)*.55+noise(p*2.13)*.28+noise(p*4.41)*.17;}
+  float riverHalf(float x){return 3.1+sin(x*.16)*.7;}
+  void main(){
+   vec2 p=vWorld.xz;
+   // 兩層反向流動的程序法線（沿河道 x 方向流）
+   vec2 flow=vec2(uTime*.55,0.0);
+   float e=.09;
+   float h1=fbm(p*1.4-flow);
+   float hx=fbm((p+vec2(e,0))*1.4-flow);
+   float hz=fbm((p+vec2(0,e))*1.4-flow);
+   float h2=fbm(p*3.7+vec2(-uTime*.8,uTime*.25));
+   float hx2=fbm((p+vec2(e,0))*3.7+vec2(-uTime*.8,uTime*.25));
+   float hz2=fbm((p+vec2(0,e))*3.7+vec2(-uTime*.8,uTime*.25));
+   vec3 N=normalize(vec3(-((hx-h1)+(hx2-h2)*.6)*1.6,1.0,-((hz-h1)+(hz2-h2)*.6)*1.6));
+   vec3 V=normalize(vView);
+   float fres=pow(1.0-max(dot(N,V),0.0),3.0);
+   // 深度近似：距岸距離
+   float shore=riverHalf(vWorld.x)-abs(vWorld.z);
+   float depth=clamp(shore/2.6,0.0,1.0);
+   vec3 col=mix(uShallow,uDeep,pow(depth,.75));
+   col=mix(col,uSky,clamp(fres*.75+.08,0.0,1.0));
+   // 陽光高光
+   vec3 H=normalize(V+uSunDir);
+   float spec=pow(max(dot(N,H),0.0),140.0);
+   col+=uSunColor*spec*1.4;
+   float glint=smoothstep(.78,.95,fbm(p*6.0+vec2(-uTime*1.6,0.0)));
+   col+=uSunColor*glint*.18;
+   // 岸線泡沫：距岸帶 + 噪聲破碎 + 呼吸動畫
+   float foamBand=smoothstep(.55,.06,shore);
+   float foamNoise=fbm(p*4.5+vec2(-uTime*.9,uTime*.3));
+   float foam=foamBand*smoothstep(.42,.72,foamNoise+foamBand*.35+sin(uTime*1.4+shore*9.0)*.08);
+   // 石頭周圍泡沫在 CPU 側用圓形 SDF 疊加（uniform 陣列省略，改噪聲斑）
+   col=mix(col,vec3(.96,.98,.97),clamp(foam,0.0,1.0)*.9);
+   float alpha=mix(.72,.94,depth);
+   alpha=max(alpha,foam*.95);
+   float fogF=smoothstep(uFogNear,uFogFar,length(vView));
+   col=mix(col,uFogColor,fogF);
+   gl_FragColor=vec4(col,alpha);
+  }`
+});
+const water=new THREE.Mesh(new THREE.PlaneGeometry(46,11,1,1),waterMat);
+water.rotation.x=-Math.PI/2;water.position.y=0.02;
+scene.add(water);
+
+// 石頭（岸邊與水中，泡沫視覺錨點）
+const rockMat=new THREE.MeshStandardMaterial({color:0x84898a,roughness:.95,flatShading:true});
+function rock(x,z,s){
+ const m=new THREE.Mesh(new THREE.IcosahedronGeometry(s,1),rockMat);
+ m.position.set(x,groundH(x,z)+s*.35,z);
+ m.scale.y=.65;m.rotation.set(x*1.3,z*2.1,x);
+ m.castShadow=true;m.receiveShadow=true;scene.add(m);
+}
+[[-9,2.6,.7],[-6.5,-3.2,.9],[-3,1.2,.55],[.5,-2.4,.8],[3.2,2.9,.65],[6,-1.4,.5],[9,3.4,1.0],[12,-3.6,.8],[-12,-2.8,.6],[1.8,.6,.4]].forEach(r=>rock(...r));
+
+// 石橋（簡化拱橋，給水面倒影錨點與尺度）
+const bridgeMat=new THREE.MeshStandardMaterial({color:0x9aa0a0,roughness:.9});
+const bridge=new THREE.Group();
+for(let i=0;i<13;i++){
+ const t=i/12,z=-4.8+t*9.6,y=Math.sin(t*Math.PI)*1.15+.55;
+ const seg=new THREE.Mesh(new THREE.BoxGeometry(1.7,.28,.85),bridgeMat);
+ seg.position.set(0,y,z);seg.rotation.x=Math.cos(t*Math.PI)*-.42;
+ seg.castShadow=true;seg.receiveShadow=true;bridge.add(seg);
+ [-0.78,0.78].forEach(x=>{
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.14,.62,.14),bridgeMat);
+  post.position.set(x,y+.42,z);post.castShadow=true;bridge.add(post);
+ });
+}
+[-0.78,0.78].forEach(x=>{
+ for(let i=0;i<12;i++){
+  const t=(i+.5)/12,z=-4.8+t*9.6,y=Math.sin(t*Math.PI)*1.15+1.28;
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(.1,.1,.85),bridgeMat);
+  rail.position.set(x,y,z);rail.rotation.x=Math.cos(t*Math.PI)*-.42;
+  rail.castShadow=true;bridge.add(rail);
+ }
+});
+bridge.position.x=-1.5;scene.add(bridge);
+
+// 岸邊草簇與樹（剪影層次佔位，植被塊再細化）
+const trunkMat=new THREE.MeshStandardMaterial({color:0x6a4c30,roughness:1});
+const leafMat=new THREE.MeshStandardMaterial({color:0x4f7d43,roughness:1,flatShading:true});
+function tree(x,z,s){
+ const g=new THREE.Group();const y=groundH(x,z);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09*s,.14*s,1.5*s,7),trunkMat);
+ trunk.position.y=.75*s;trunk.castShadow=true;g.add(trunk);
+ [[0,2.0,0,1.05],[.55,1.65,.2,.75],[-.5,1.7,-.15,.8]].forEach(c=>{
+  const m=new THREE.Mesh(new THREE.IcosahedronGeometry(c[3]*s,1),leafMat);
+  m.position.set(c[0]*s,c[1]*s,c[2]*s);m.castShadow=true;g.add(m);
+ });
+ g.position.set(x,y,z);scene.add(g);
+}
+[[-11,6.5,1.2],[-7,-6,1.0],[-4,7.5,1.35],[2,-7,1.15],[5,6.8,.95],[9,-6.5,1.3],[13,7,1.05],[-14,-7,1.25]].forEach(t=>tree(...t));
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ waterUniforms.uTime.value=clock.getElapsedTime();
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>

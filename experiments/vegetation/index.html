@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>植被層驗證 · 望雲村</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#d8e2d4;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#2c3a26;pointer-events:none;text-shadow:0 1px 8px #fff8}
+#hud b{font-size:22px;letter-spacing:.3em}#hud span{display:block;font-size:12px;opacity:.85;margin-top:3px}</style></head><body>
+<div id="hud"><b>植被層</b><span>多層樹冠 · 草簇 instancing · 灌木野花 · 前景遮擋 · 晨霧</span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+// 確定性隨機，場景可重現
+let seed=20261228;
+const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+const rr=(a,b)=>a+rnd()*(b-a);
+const pick=arr=>arr[Math.floor(rnd()*arr.length)];
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xdfe6d2);
+scene.fog=new THREE.Fog(0xdfe6d2,20,58);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,200);
+camera.position.set(9,6.5,14);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,1.2,0);controls.enableDamping=true;controls.maxPolarAngle=1.5;
+const sun=new THREE.DirectionalLight(0xffdfae,2.7);
+sun.position.set(-10,11,7);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-18;sun.shadow.camera.right=18;
+sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xd4e4ee,0x7a8a5f,.95));
+
+// 地面：草色頂點變化 + 中央土徑（給植被密度對照）
+const pathX=z=>Math.sin(z*.22)*2.2;
+const gGeo=new THREE.PlaneGeometry(52,40,130,100);gGeo.rotateX(-Math.PI/2);
+const gp=gGeo.attributes.position,gc=[];
+const cGrass=new THREE.Color(0x6f9455),cGrass2=new THREE.Color(0x8cab60),
+ cDry=new THREE.Color(0xa8a468),cPath=new THREE.Color(0xc4ab7d),tmp=new THREE.Color();
+const groundY=(x,z)=>Math.sin(x*.18)*Math.cos(z*.15)*.35+Math.max(0,(Math.hypot(x,z)-15))*.06;
+for(let i=0;i<gp.count;i++){
+ const x=gp.getX(i),z=gp.getZ(i);
+ gp.setY(i,groundY(x,z));
+ const n=Math.sin(x*1.7+z*2.3)*.5+Math.sin(x*.6-z*1.1)*.5;
+ tmp.copy(cGrass).lerp(cGrass2,.5+n*.5);
+ if(n>.55)tmp.lerp(cDry,(n-.55)*.9);
+ const dp=Math.abs(x-pathX(z));
+ if(dp<1.5)tmp.lerp(cPath,Math.min(1,(1.5-dp)/1.1));
+ gc.push(tmp.r,tmp.g,tmp.b);
+}
+gGeo.setAttribute('color',new THREE.Float32BufferAttribute(gc,3));
+gGeo.computeVertexNormals();
+const ground=new THREE.Mesh(gGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+ground.receiveShadow=true;scene.add(ground);
+
+// 色板：綠色階梯（深→亮）+ 秋色，全部 flatShading 剪影
+const GREENS=[0x3d6b38,0x4c7d40,0x5b8f49,0x6da355,0x84b364,0x9cc274];
+const AUTUMN=[0xc46a2e,0xd4853a,0xb8542c,0xe0a04a];
+const leafMats=GREENS.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+const autumnMats=AUTUMN.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+const trunkMat=new THREE.MeshStandardMaterial({color:0x6a4c30,roughness:1,flatShading:true});
+const trunkMat2=new THREE.MeshStandardMaterial({color:0x7d5c3a,roughness:1,flatShading:true});
+
+function blob(mat,r,sy=0.82){
+ const m=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),mat);
+ m.scale.y=sy;m.castShadow=true;m.receiveShadow=true;
+ m.rotation.set(rnd()*3,rnd()*3,rnd()*3);
+ return m;
+}
+// 闊葉樹：主幹分叉 + 多層樹冠球（大小/色階變化）
+function broadleaf(x,z,s,mats=leafMats){
+ const g=new THREE.Group(),y=groundY(x,z);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11*s,.2*s,1.9*s,7),pick([trunkMat,trunkMat2]));
+ trunk.position.y=.95*s;trunk.castShadow=true;g.add(trunk);
+ for(let i=0;i<3;i++){
+  const br=new THREE.Mesh(new THREE.CylinderGeometry(.05*s,.09*s,1.1*s,6),trunkMat);
+  const a=i/3*Math.PI*2+rnd();
+  br.position.set(Math.cos(a)*.35*s,2.05*s,Math.sin(a)*.35*s);
+  br.rotation.set(Math.sin(a)*.7,0,-Math.cos(a)*.7);br.castShadow=true;g.add(br);
+ }
+ const layers=[[0,3.15,0,1.25],[.85,2.65,.3,.9],[-.8,2.75,-.25,.95],[.3,2.45,-.7,.75],[-.35,3.55,.35,.8],[.55,3.5,-.4,.7]];
+ layers.forEach((c,i)=>{
+  const m=blob(mats[Math.min(mats.length-1,Math.floor(rnd()*mats.length))],c[3]*s*rr(.9,1.12));
+  m.position.set(c[0]*s,c[1]*s,c[2]*s);g.add(m);
+ });
+ g.position.set(x,y,z);g.rotation.y=rnd()*Math.PI*2;scene.add(g);
+ return g;
+}
+// 松樹：錐形分層
+function pine(x,z,s){
+ const g=new THREE.Group(),y=groundY(x,z);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09*s,.16*s,1.6*s,7),trunkMat);
+ trunk.position.y=.8*s;trunk.castShadow=true;g.add(trunk);
+ for(let i=0;i<4;i++){
+  const r=(1.35-i*.27)*s,h=1.05*s;
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r,h,9),leafMats[Math.max(0,2-i)]||leafMats[0]);
+  cone.position.y=(1.55+i*.72)*s;cone.castShadow=true;cone.receiveShadow=true;
+  cone.rotation.y=rnd()*3;g.add(cone);
+ }
+ g.position.set(x,y,z);scene.add(g);
+}
+// 垂柳：高幹 + 下垂葉簾（拉長的球）
+function willow(x,z,s){
+ const g=new THREE.Group(),y=groundY(x,z);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.14*s,.24*s,2.4*s,7),trunkMat2);
+ trunk.position.y=1.2*s;trunk.rotation.z=.08;trunk.castShadow=true;g.add(trunk);
+ const top=blob(leafMats[4],1.15*s,.7);top.position.y=3.15*s;g.add(top);
+ for(let i=0;i<9;i++){
+  const a=i/9*Math.PI*2;
+  const curtain=blob(pick(leafMats.slice(2,6)),.42*s,2.1);
+  curtain.position.set(Math.cos(a)*1.05*s,2.15*s,Math.sin(a)*1.05*s);
+  g.add(curtain);
+ }
+ g.position.set(x,y,z);scene.add(g);
+}
+
+// 樹木佈局：密度變化——林緣密、徑旁疏、遠景成排剪影
+const treeSpots=[];
+function scatterTrees(n,rMin,rMax,fn,sMin,sMax){
+ let placed=0,tries=0;
+ while(placed<n&&tries<n*30){
+  tries++;
+  const a=rnd()*Math.PI*2,r=rr(rMin,rMax);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r*.78;
+  if(Math.abs(x-pathX(z))<2.6)continue;               // 土徑留空
+  if(treeSpots.some(t=>Math.hypot(t[0]-x,t[1]-z)<2.4))continue;
+  treeSpots.push([x,z]);fn(x,z,rr(sMin,sMax));placed++;
+ }
+}
+scatterTrees(16,7,15,(x,z,s)=>broadleaf(x,z,s),.85,1.35);
+scatterTrees(7,10,17,pine,.9,1.4);
+scatterTrees(14,16,24,(x,z,s)=>rnd()<.6?broadleaf(x,z,s):pine(x,z,s),1.1,1.7); // 遠景層
+willow(-5.5,4.5,1.15);willow(6.5,-5,1.0);
+broadleaf(4.8,3.8,1.3,autumnMats);   // 秋色樹（焦點）
+broadleaf(-7.5,-3.5,1.5);            // 大樹（井邊大樹的佔位尺度）
+
+// 灌木：低矮球簇，貼徑與林緣
+function shrub(x,z,s){
+ const g=new THREE.Group();
+ for(let i=0;i<3;i++){
+  const m=blob(pick(leafMats.slice(1,5)),rr(.32,.55)*s,.75);
+  m.position.set(rr(-.35,.35)*s,rr(.25,.45)*s,rr(-.35,.35)*s);g.add(m);
+ }
+ g.position.set(x,groundY(x,z),z);scene.add(g);
+}
+for(let i=0;i<46;i++){
+ const a=rnd()*Math.PI*2,r=rr(3,19);
+ const x=Math.cos(a)*r,z=Math.sin(a)*r*.78;
+ if(Math.abs(x-pathX(z))<1.7)continue;
+ shrub(x,z,rr(.8,1.5));
+}
+
+// 草簇：canvas alpha 貼圖 + 交叉面片，InstancedMesh 大量散佈
+function grassTexture(){
+ const cv=document.createElement('canvas');cv.width=cv.height=128;
+ const cx=cv.getContext('2d');cx.clearRect(0,0,128,128);
+ for(let i=0;i<26;i++){
+  const bx=14+rnd()*100,h=55+rnd()*65,lean=rr(-16,16),w=rr(2.5,4.5);
+  const grad=cx.createLinearGradient(0,128,0,128-h);
+  grad.addColorStop(0,'#4c7d40');grad.addColorStop(1,pick(['#84b364','#9cc274','#6da355']));
+  cx.fillStyle=grad;cx.beginPath();
+  cx.moveTo(bx-w,128);cx.quadraticCurveTo(bx-w*.3,128-h*.6,bx+lean,128-h);
+  cx.quadraticCurveTo(bx+w*.3,128-h*.6,bx+w,128);cx.fill();
+ }
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+ return tex;
+}
+const grassGeo=(()=>{
+ const p1=new THREE.PlaneGeometry(.62,.5);p1.translate(0,.25,0);
+ const p2=p1.clone();p2.rotateY(Math.PI/2);
+ const merged=new THREE.BufferGeometry();
+ const pos=[],nor=[],uv=[],idx=[];let off=0;
+ [p1,p2].forEach(g=>{
+  const pa=g.attributes.position,na=g.attributes.normal,ua=g.attributes.uv,ia=g.index.array;
+  for(let i=0;i<pa.count;i++){pos.push(pa.getX(i),pa.getY(i),pa.getZ(i));nor.push(0,1,0);uv.push(ua.getX(i),ua.getY(i));}
+  for(let i=0;i<ia.length;i++)idx.push(ia[i]+off);
+  off+=pa.count;
+ });
+ merged.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ merged.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+ merged.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ merged.setIndex(idx);return merged;
+})();
+const GRASS_N=4200;
+const grass=new THREE.InstancedMesh(grassGeo,new THREE.MeshStandardMaterial({
+ map:grassTexture(),alphaTest:.42,side:THREE.DoubleSide,roughness:1}),GRASS_N);
+{
+ const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+  v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color();
+ let placed=0,tries=0;
+ while(placed<GRASS_N&&tries<GRASS_N*4){
+  tries++;
+  const a=rnd()*Math.PI*2,r=Math.pow(rnd(),.6)*21;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r*.78;
+  if(Math.abs(x-pathX(z))<1.35)continue;
+  // 密度斑塊：噪聲門檻讓草簇成片而非均勻撒
+  const patch=Math.sin(x*.55)*Math.cos(z*.5)+Math.sin(x*.23+z*.31);
+  if(patch<-0.55&&rnd()<.75)continue;
+  e.set(0,rnd()*Math.PI,0);q.setFromEuler(e);
+  const s=rr(.7,1.5);sc.set(s,s*rr(.8,1.3),s);
+  v.set(x,groundY(x,z)-.02,z);
+  m.compose(v,q,sc);grass.setMatrixAt(placed,m);
+  col.setHSL(.26+rnd()*.05,.42,.5+rnd()*.22);grass.setColorAt(placed,col);
+  placed++;
+ }
+ grass.count=placed;
+}
+grass.receiveShadow=true;scene.add(grass);
+
+// 野花：小球花頭 instancing，色點點綴（白/黃/粉/紫）
+const FLOWER_N=650;
+const flowers=new THREE.InstancedMesh(
+ new THREE.IcosahedronGeometry(.055,0),
+ new THREE.MeshStandardMaterial({roughness:.8,flatShading:true}),FLOWER_N);
+{
+ const m=new THREE.Matrix4(),v=new THREE.Vector3(),q=new THREE.Quaternion(),
+  sc=new THREE.Vector3(1,.8,1),col=new THREE.Color();
+ const palette=[0xf5f0dc,0xf2c94c,0xe8a0b8,0xb49ad8,0xf08a5a];
+ let placed=0,tries=0;
+ while(placed<FLOWER_N&&tries<FLOWER_N*5){
+  tries++;
+  const a=rnd()*Math.PI*2,r=Math.pow(rnd(),.7)*17;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r*.78;
+  if(Math.abs(x-pathX(z))<1.5)continue;
+  const patch=Math.sin(x*.8+2)*Math.cos(z*.7);
+  if(patch<.15&&rnd()<.8)continue;      // 花成叢
+  v.set(x,groundY(x,z)+rr(.14,.3),z);
+  m.compose(v,q,sc);flowers.setMatrixAt(placed,m);
+  col.set(pick(palette));flowers.setColorAt(placed,col);
+  placed++;
+ }
+ flowers.count=placed;
+}
+scene.add(flowers);
+
+// 前景遮擋層：近相機的大葉簇與垂枝（視差/框景，HD-2D 手法）
+const fg=new THREE.Group();
+[[-6.5,10.5,1.6],[7,11,1.9],[-9,7,1.3],[9.5,6.5,1.4]].forEach(([x,z,s])=>{
+ for(let i=0;i<4;i++){
+  const m=blob(pick(leafMats.slice(0,3)),rr(.8,1.3)*s,.8);
+  m.position.set(x+rr(-1,1),rr(.4,2.2),z+rr(-.8,.8));
+  fg.add(m);
+ }
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*s,.26*s,4.5,7),trunkMat);
+ trunk.position.set(x,1.6,z+.6);trunk.rotation.z=rr(-.12,.12);fg.add(trunk);
+});
+scene.add(fg);
+
+// 晨霧浮塵（光感空氣層，克制）
+const dustGeo=new THREE.BufferGeometry();
+{
+ const p=[];
+ for(let i=0;i<260;i++)p.push(rr(-16,16),rr(.3,4.5),rr(-12,12));
+ dustGeo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+}
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({
+ color:0xfff2cf,size:.055,transparent:true,opacity:.55,depthWrite:false}));
+scene.add(dust);
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime();
+ dust.rotation.y=t*.008;
+ dust.position.y=Math.sin(t*.35)*.12;
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>

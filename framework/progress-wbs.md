@@ -103,3 +103,28 @@ flowchart TD
 2. 新工作先掛到 WBS 節點，掛不上的先問是不是新分支。
 3. ⚠️ 節點要有細化計劃（拆分文件）才算 🔄，不能直接堆。
 4. 完成定義：驗證通過（截圖/試玩）+ 推 GitHub + 更新本圖狀態。
+
+> 2026-12-28 用戶定案：儀表板只是展示層，不做長期託管；
+> GitHub 的 mermaid WBS 是紀錄本體，持續更新；展示平台可換，
+> CF 匿名臨時部署維持，過期重部署即可。
+
+## L2 開源拆解（讀薄 → 讀厚，2026-12-28 第一波）
+
+> 用戶定案：像讀書先掃描讀薄（索引+覆蓋地圖），再讀厚（深拆缺口）。
+> 索引與接手順序：[open-source-games-index.md](open-source-games-index.md)；
+> 每款 case 在 `cases/<slug>.md`，與索引互連，其他 agent 可接手。
+
+```mermaid
+flowchart TD
+  OS[開源拆解 🔄] --> IDX[索引 173款/17類 ✅]
+  OS --> W1[第一波掃描 ✅ 8款已掃描]
+  OS --> W2[第二波深拆 ⏳ 覆蓋空白格]
+  W1 --> K[Kandria RPG 🔍已掃描]
+  W1 --> T[OpenTTD 模擬 🔍已掃描]
+  W1 --> CB[Citybound 微觀模擬 🔍已掃描]
+  W1 --> M[Mindustry 塔防 🔍已掃描]
+  W1 --> CD[Cataclysm DDA roguelike 🔍已掃描]
+  W1 --> MS[Minosoft 沙盒 🔍已掃描]
+  W1 --> F[Frogatto 平台 🔍已掃描]
+  W1 --> WN[Wesnoth 回合策略 🔍已掃描]
+```
