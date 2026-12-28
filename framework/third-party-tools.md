@@ -95,3 +95,34 @@ AI 生成類價格變動頻繁，訂閱前以官方定價頁為準。
 - 安全評估：MIT、開源可審、本地優先、生成經用戶自己的 CLI 帳號；
   風險在桌面 app 需 GUI 環境與 CLI 憑證，VM 無頭跑不了完整版，
   適合用戶本機安裝試用；rig 引擎思路可借用到 2D 紙娃娃。
+
+### Scenario Skills（2026-12-28 用戶提供，MIT，6159 stars）
+- scenario-labs/skills：Agent Skills 格式，經 Scenario MCP
+  聚合生成工廠——圖/影片/音訊/3D/貼圖/skybox，技能負責選
+  模型、花費前報價、角色品牌一致性；另有專家技能組驅動
+  本機 Blender/Maya/ZBrush/Unreal/Unity/Godot。
+- 與我們缺口正對：生成工廠帳號未拍板（Tripo/Meshy 二選一）
+  vs Scenario 一個 MCP 聚合 Meshy/Rodin 等多模型，技能層
+  已寫好（game-assets/sprite-animation/3d/textures/skyboxes/
+  consistency/quality-gate/refine-loop）。格式與我們 skill
+  同構，可直接安裝試用。
+- 待核：Scenario 帳號價格/額度、MCP 接入方式、生成物授權。
+  未註冊未花費，等用戶拍板。
+
+### fframes（2026-12-28 用戶提供，MIT，7951 stars）
+- dmtrKovalenko/fframes：Rust 程序化影片渲染框架，每幀
+  是 Rust 函數回傳的 SVG 樹，Skia GPU 匯出（4K 10 秒
+  4.07 秒 vs Remotion 118 秒），附 agent skill。
+- 我們可用：遊戲宣傳片/預告、UI 動效原型、sprite 動畫
+  離線渲染、過場與水墨轉場類效果的確定性產出。程序化
+  繪圖路線的一條：程式即畫面，幀可重現、可參數化。
+
+### OpenCat（2026-12-28 用戶提供，71 stars，無授權標示）
+- ZhouXiaolin/opencat：面向 agent 的 JSONL/XML 寫入→影片/
+  圖片渲染，HyperFrames 相容運行時，Rust core（Skia 2D+
+  ANGLE WebGL2+wgpu WebGPU），每幀是時間純函數 f(t)，
+  確定性輸出、亂序/並行渲染逐字節一致。
+- 可學：JSON 溝通生成——結構化數據即介面，agent 寫數據、
+  引擎確定性渲染；幀純函數與我們模擬/渲染分離同構；
+  op stream 跨邊界、常量表單源生成防協議漂移。
+- 注意：無 license 標示，只學思路不直接用碼。
