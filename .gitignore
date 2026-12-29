@@ -1,0 +1,7 @@
+.wrangler/
+node_modules/
+.DS_Store
+# 二進位資產不進 git（授權與體積，見 ASSETS.md / assets-manifest.csv）
+*.glb
+*.gltf
+*.bin

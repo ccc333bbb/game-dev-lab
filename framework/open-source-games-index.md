@@ -40,7 +40,7 @@
 
 ## 第一波代表作（2026-12-28 掃描中）
 
-- Kandria → [cases/kandria.md](cases/kandria.md)
+- Kandria → [cases/kandria.md](cases/kandria.md) · 深拆 [cases/kandria-quest.md](cases/kandria-quest.md)
 - OpenTTD → [cases/openttd.md](cases/openttd.md)
 - Citybound → [cases/citybound.md](cases/citybound.md)
 - Mindustry → [cases/mindustry.md](cases/mindustry.md)
@@ -229,7 +229,7 @@
 | ⬜ | Fallout Community Edition | [source](https://github.com/alexbatalov/fallout1-ce) | A fully working re-implementation of Fallout). |
 | ⬜ | Fallout 2 Community Edition | [source](https://github.com/alexbatalov/fallout2-ce) | A fully working re-implementation of Fallout 2. |
 | ⬜ | [GemRB](https://gemrb.org) | [source](https://en.wikipedia.org/wiki/Infinity_Engine) | A portable open-source implementation of Bioware’s Infinity Engine |
-| 🔍 | [Kandria](https://kandria.com) · [case](cases/kandria.md) | [source](https://codeberg.org/shirakumo/kandria) | An action RPG made in Common Lisp. |
+| ✅ | [Kandria](https://kandria.com) · [case](cases/kandria.md) · [深拆](cases/kandria-quest.md) | [source](https://codeberg.org/shirakumo/kandria) | An action RPG made in Common Lisp. |
 | ⬜ | [Naev](https://naev.org) | [source](https://codeberg.org/naev/naev) | A 2d action/rpg space game that combines elements from the action, rpg and simulation genres. |
 | ⬜ | [Oolite](https://www.oolite.space/) | [source](https://github.com/OoliteProject/oolite) | An open-world space opera. |
 | ⬜ | OpenEnroth | [source](https://github.com/OpenEnroth/OpenEnroth) | Might and Magic VI-VIII engine remake using original data & code. |
