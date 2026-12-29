@@ -8,14 +8,14 @@ import { lin, patch, U } from './shared.ts';
 
 const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion();
 const PALN = 16;
-export interface CharMat { mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 }; leg: { value: Float32Array }; legR: { value: Float32Array }; fwd: { value: THREE.Vector3 } }
+export interface CharMat { mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 }; leg: { value: Float32Array }; legR: { value: Float32Array }; fwd: { value: THREE.Vector3 }; sit: { value: number } }
 /** 量化座標還原：骨架靜止矩陣 × 反綁定矩陣就是頂點的還原矩陣。 */
 export function dequant(m: THREE.SkinnedMesh): THREE.Vector4 { const e = new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!).elements; return new THREE.Vector4(e[12], e[13], e[14], Math.hypot(e[0], e[1], e[2])); }
 /** 角色材質：調色盤＋種類碼；布有織紋、皮膚有透紅、頭髮有流向高光。 */
 export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
-  const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) }, leg = { value: new Float32Array(18) }, legR = { value: new Float32Array(5) }, fwd = { value: new THREE.Vector3(0, 0, 1) };
+  const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) }, leg = { value: new Float32Array(18) }, legR = { value: new Float32Array(5) }, fwd = { value: new THREE.Vector3(0, 0, 1) }, sit = { value: 0 };
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
-    key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
+    key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd, uSit: sit }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
 float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }
 float rg(float n){ n=1.-abs(2.*n-1.); return n*n; }
@@ -50,7 +50,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
     fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.)*.98+.01; totalEmissiveRadiance+=mix(vec3(.5,.75,.8),vec3(1.),.4)*smoothstep(uDis+.07,uDis,n)*.9; }`,
     fEnd: 'if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
   });
-  return { mat, pal, dis, hit, mist, dq, leg, legR, fwd };
+  return { mat, pal, dis, hit, mist, dq, leg, legR, fwd, sit };
 }
 /** 影子也要套布料遮罩：髮片與溶解。 */
 interface Chain { b: THREE.Bone[]; lq: THREE.Quaternion[]; lp: THREE.Vector3[]; len: number[]; x: THREE.Vector3[]; o: THREE.Vector3[]; parent: THREE.Object3D; p0: THREE.Vector3 }

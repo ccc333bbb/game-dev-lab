@@ -1,6 +1,6 @@
 // 導演：把核心狀態與戰鬥模擬映成畫面。只讀狀態；位置在兩個模擬幀之間內插。
 import * as THREE from 'three';
-import type { GameData } from '../data/schema.ts';
+import type { Figure, GameData } from '../data/schema.ts';
 import type { Actor, Battle, BattleEvent } from '../sim/battle.ts';
 import { rainAmount, timeOfDay } from '../sim/clock.ts';
 import type { GameCore } from '../sim/core.ts';
@@ -53,13 +53,13 @@ export class Director {
   get timeScale() { return this.slow; }
   slowmo(k: number, s: number) { this.slow = k; this.slowT = s; }
   frame(core: GameCore, o: FrameInput) {
-    const v = this.view!, s = core.state, dt = o.dt, zone = this.data.zones[v.id]!, G = v.space.height, hour = this.hourOverride ?? timeOfDay(o.clock) / 60; this.rain = rainAmount(o.clock); if (this.slowT > 0 && (this.slowT -= dt) <= 0) this.slow = 1;
-    U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, v.look);
+    const v = this.view!, s = core.state, dt = o.dt, zone = this.data.zones[v.id]!, G = v.space.height, hour = this.hourOverride ?? timeOfDay(o.clock) / 60; this.rain = this.hourOverride === null ? rainAmount(o.clock) : 0; if (this.slowT > 0 && (this.slowT -= dt) <= 0) this.slow = 1;
+    U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, this.clear ? { ...v.look, mist: (v.look.mist ?? 1) * 0.12, far: (v.look.far ?? 1) * 0.55 } : v.look);
     // 主角
     const b = o.battle; let hx = s.pos[0], hz = s.pos[1], hf = s.face; if (b) { [hx, hz, hf] = this.lerp(b.player, o.alpha); } const hy = G(hx, hz) + (this.seatOf(o) ? 0 : 0); this.heroPos.set(hx, hy, hz); this.heroVel.set(b?.player.vx ?? 0, 0, b?.player.vz ?? 0); const fight = !!b?.inCombat; this.inFightT = fight || b?.player.state === 'attack' || b?.player.state === 'guard' ? 2.6 : Math.max(0, this.inFightT - dt);
     const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live({ ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
-    U.uHero.value.copy(this.heroPos);
-    if (b) this.drawFoes(b, o, dt * (o.paused ? 0.0001 : this.slow), G); this.drawNpcs(core, o, dt, G, v); this.drawPickups(core, v); this.cr?.update(dt, this.heroPos, hour, this.rain, this.gfx.camera);
+    U.uHero.value.copy(this.heroPos); this.drawCast(dt, G);
+    if (b) this.drawFoes(b, o, dt * (o.paused ? 0.0001 : this.slow), G); this.drawNpcs(core, this.hourOverride === null ? o : { ...o, clock: Math.floor(o.clock / 1440) * 1440 + this.hourOverride * 60 }, dt, G, v); this.drawPickups(core, v); this.cr?.update(dt, this.heroPos, hour, this.rain, this.gfx.camera);
     // 劍光
     if (b && this.showHero) { this.trailOf('player', b.player, H); for (const f of b.foes) { const q = this.foes.get(f.id); if (q?.h instanceof Human) this.trailOf(f.id, f, q.h); } this.vfx.projectiles(b.projectiles, o.paused ? 0 : o.alpha); this.vfx.hazards(b.hazards, dt); } this.vfx.update(dt * (o.paused ? 0.2 : this.slow));
     for (const m of v.dummies) { const k = this.dummyT.get(m) ?? 9; if (k < 2) { this.dummyT.set(m, k + dt); m.rotation.z = Math.sin(k * 26) * 0.09 * Math.exp(-k * 4.5); m.rotation.x = Math.cos(k * 21) * 0.05 * Math.exp(-k * 4.5); } }
@@ -85,12 +85,20 @@ export class Director {
   private drawNpcs(core: GameCore, o: FrameInput, dt: number, G: (x: number, z: number) => number, v: ZoneView) {
     Beast.cap = this.gfx.spec.fur;
     for (const id of Object.keys(this.data.npcs)) {
-      const p = o.battle?.foes.some(f => f.kind === id && f.state !== 'dead') ? null : npcPose(this.data, id, core.state, o.clock); let n = this.npcs.get(id); if (!p || p.zone !== v.id) { if (n) { n.h.body.root.visible = false; n.seen = false; n.pose = p; } continue; }
+      const p = o.battle?.foes.some(f => f.kind === id && f.state !== 'dead') ? null : this.cast ? null : npcPose(this.data, id, core.state, o.clock); let n = this.npcs.get(id); if (!p || p.zone !== v.id) { if (n) { n.h.body.root.visible = false; n.seen = false; n.pose = p; } continue; }
       const dist = Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z); if (!n) { if (dist > 46) continue; const g = this.chars.have(id); if (!g) { this.want(id); continue; } const h = new Human(this.chars, id, g); armFoe(h, id, SWORD_BY_FOE[id]); n = { h, x: p.x, z: p.z, face: p.face, vx: 0, vz: 0, pose: p, seen: false }; this.npcs.set(id, n); this.gfx.scene.add(h.body.root); }
       const talk = o.talking === id; if (!n.seen || Math.hypot(n.x - p.x, n.z - p.z) > 2.5) { n.x = p.x; n.z = p.z; n.face = p.face; n.h.body.teleport(); n.seen = true; } n.pose = p; n.h.body.root.visible = dist < 46; if (!n.h.body.root.visible) { n.x = p.x; n.z = p.z; continue; } const px = n.x, pz = n.z, k = Math.min(1, dt * 10); if (!talk) { n.x += (p.x - n.x) * k; n.z += (p.z - n.z) * k; } const vx = dt > 0 ? (n.x - px) / dt : 0, vz = dt > 0 ? (n.z - pz) / dt : 0; n.vx += (vx - n.vx) * Math.min(1, dt * 8); n.vz += (vz - n.vz) * Math.min(1, dt * 8); const place = this.data.zones[p.zone]!.places[p.place.split('.').pop()!], seat = !p.moving && !!place?.seat; const want = talk && !seat ? Math.atan2(this.heroPos.x - n.x, this.heroPos.z - n.z) : p.face; n.face += angDiff(n.face, want) * Math.min(1, dt * (talk ? 6 : 8)); const y = G(n.x, n.z) + (place?.y ?? 0) * (p.moving ? 0 : 1);
       n.h.body.setLod(dist > this.gfx.spec.lod * 0.62); n.h.body.cloth = dist < 13; const near = dist < 4.2; n.h.body.look = near || talk ? this.hero.head(new THREE.Vector3()) : null; n.h.talking = talk && !o.heroTalk; const mv = p.moving && !talk; n.h.live({ x: n.x, y, z: n.z, face: n.face, vx: mv ? n.vx : 0, vz: mv ? n.vz : 0 }, talk && !['sit', 'read'].includes(p.act) ? 'talk' : actAt(p.act, p.place), dt, seat ? null : G, seat ? SEAT_Y : 0);
     }
   }
+  // ---------- 結局的演出 ----------
+  private cast: { h: Human; f: Figure; x: number; z: number }[] | null = null; /** 霧散 */ clear = false;
+  /** 擺上這一頁的人物；null 表示照平日作息。 */
+  async tableau(list: Figure[] | null) {
+    const ids = [...new Set((list ?? []).map(f => (f.who === 'hero' ? this.heroSkin : f.who)))]; await this.ensure(ids); for (const c of this.cast ?? []) c.h.dispose(); this.cast = null; if (!list) return;
+    this.cast = list.map(f => { const id = f.who === 'hero' ? this.heroSkin : f.who, h = new Human(this.chars, id, this.chars.have(id)!); if (f.who === 'hero') h.equipSword(this.hero.sword); else armFoe(h, f.who, SWORD_BY_FOE[f.who]); this.gfx.scene.add(h.body.root); return { h, f, x: f.at[0], z: f.at[1] }; });
+  }
+  private drawCast(dt: number, G: (x: number, z: number) => number) { for (const c of this.cast ?? []) { const [vx, vz] = c.f.go ?? [0, 0]; c.x += vx * dt; c.z += vz * dt; c.h.body.cloth = true; c.h.live({ x: c.x, y: G(c.x, c.z) + (c.f.up ?? 0), z: c.z, face: c.f.face, vx, vz }, c.f.act, dt, c.f.up ? null : G, 0); } }
   private drawPickups(core: GameCore, v: ZoneView) {
     const list = this.data.zones[v.id]!.pickups.filter(p => core.pickupReady(v.id, p.id)), key = list.map(p => p.id).join(); if (key !== this.pickKey) { this.pickKey = key; for (const [k, o] of this.pick) if (!list.some(p => p.id === k)) { o.removeFromParent(); this.pick.delete(k); } for (const p of list) if (!this.pick.has(p.id)) { const o = pickupMesh(p.look, this.lib, this.chars.held), y = v.space.height(p.pos[0], p.pos[1]); o.position.set(p.pos[0], y, p.pos[1]); o.rotation.y = p.pos[0] * 3.7; v.group.add(o); this.pick.set(p.id, o); } }
     for (const p of list) if (Math.random() < 0.05 && Math.hypot(p.pos[0] - this.heroPos.x, p.pos[1] - this.heroPos.z) < 16) { const o = this.pick.get(p.id)!; this.vfx.parts.emit(5, p.pos[0] + (Math.random() - 0.5) * 0.5, o.position.y + 0.15 + (o.userData.h ?? 0) + Math.random() * 0.35, p.pos[1] + (Math.random() - 0.5) * 0.5, 0, 0.28, 0, 1.1, 0.10, GOLD, 0.75); }

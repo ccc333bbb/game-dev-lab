@@ -17,12 +17,16 @@ export function tagLegs(m: THREE.SkinnedMesh): number[] {
   bins.forEach((b, i) => { if (b.length < 6) return; b.sort((x, y) => x - y); R[i] = b[Math.floor(b.length * 0.86)]!; });
   g.setAttribute('aLeg', new THREE.BufferAttribute(out, 2)); return (g.userData.legR = skirts ? R : []) as number[];
 }
-export const DRAPE_PARS = /* glsl */`attribute vec2 aLeg; uniform vec3 uLeg[6]; uniform float uLegR[5]; uniform vec3 uFwd;
+export const DRAPE_PARS = /* glsl */`attribute vec2 aLeg; uniform vec3 uLeg[6]; uniform float uLegR[5]; uniform vec3 uFwd; uniform float uSit;
 void legPush(inout vec3 wp,inout vec3 nn,vec3 N,vec3 a,vec3 b,float r0,float rm,float r1,float m,float k){
   vec3 ab=b-a; float L2=max(dot(ab,ab),1e-5),t=clamp(dot(wp-a,ab)/L2,0.,1.),R=(t<.5?mix(r0,rm,t*2.):mix(rm,r1,t*2.-1.))+m; vec3 q=wp-a-ab*t,ax=ab*inversesqrt(L2); float d=length(q); if(d>=R) return;
   vec3 e=normalize(N-ax*dot(N,ax)*.8+.45*q/max(d,1e-4)); float qe=dot(q,e),s=-qe+sqrt(max(qe*qe-d*d+R*R,0.)); if(qe<0.) s*=smoothstep(R,R*.62,d); s*=k; wp+=e*s; nn=mix(nn,normalize(q+e*s),clamp(s/.05,0.,1.)*.55); }`;
 export const DRAPE_MAIN = /* glsl */`if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,N=normalize(mat3(modelMatrix)*objectNormal); vec3 rf=aLeg.x<1.5? vec3(w.x-.5*(uLeg[0].x+uLeg[3].x),0.,w.z-.5*(uLeg[0].z+uLeg[3].z)) : uFwd; float fl=dot(N,rf)<0.? -1. : 1.; N*=fl; float fo=aLeg.x<1.5? 1. : fl; vec3 nn=N*fl*fo; float ky=aLeg.y/255.,m=aLeg.x<1.5? .012 : aLeg.x<2.5? .022 : .032;
+  if(uSit>0.){ vec3 c=.5*(uLeg[0]+uLeg[3]),kn=.5*(uLeg[1]+uLeg[4]),o=w-c,sd=normalize(vec3(uFwd.z,0.,-uFwd.x)); float s=max(c.y+.05-w.y,0.),Lt=dot(kn-c,uFwd),lat=dot(o,sd),fr=smoothstep(-.03,.10,dot(o,uFwd)+.02*(aLeg.x-1.))*smoothstep(0.,.05,s)*uSit,r=.085+.010*aLeg.x,u=s/max(Lt+.10,.01),e=.10;
+    float t=clamp((s-Lt+e*.3)/(e*1.6),0.,1.); vec3 up=vec3(0.,1.,0.),lap=c+uFwd*min(s,Lt+.02)+up*(r-.02*min(u,1.)),dr=kn+uFwd*(r+.012)-up*(max(s-Lt-.06,0.)); vec3 q=mix(lap,dr,t*t*(3.-2.*t))+sd*clamp(lat,-.24,.24)*mix(1.,.94,t); w=mix(w,q,fr); vec3 ln=normalize(mix(up,uFwd,t)+sd*lat*1.6); nn=normalize(mix(nn,ln*fl*fo*(aLeg.x<1.5? fl : 1.),fr*.8));
+    vec2 rt=w.xz-modelMatrix[3].xz; float rl=length(rt),k=(1.-fr)*uSit*smoothstep(.50,.42,w.y-modelMatrix[3].y); if(rl<.275&&k>0.) w.xz+=rt/max(rl,1e-3)*(.275-rl)*k; }
   legPush(w,nn,N,uLeg[0],uLeg[1],uLegR[0],uLegR[1],uLegR[2],m,ky); legPush(w,nn,N,uLeg[3],uLeg[4],uLegR[0],uLegR[1],uLegR[2],m,ky); legPush(w,nn,N,uLeg[1],uLeg[2],uLegR[2],uLegR[3],uLegR[4],m,ky); legPush(w,nn,N,uLeg[4],uLeg[5],uLegR[2],uLegR[3],uLegR[4],m,ky);
+  float gy=modelMatrix[3].y+.012+.010*aLeg.x; if(w.y<gy&&uLeg[0].y-modelMatrix[3].y<.68){ float dn=gy-w.y; vec3 o=vec3(rf.x,0.,rf.z); w.y=gy; w+=normalize(o+1e-4)*min(dn,.5)*.55; nn=normalize(mix(nn,vec3(0.,1.,0.),clamp(dn*9.,0.,.85))); }
   transformed=(bindMatrixInverse*vec4(w,1.)).xyz;
 #ifndef FLAT_SHADED
   vNormal=normalize(mat3(viewMatrix)*nn*fo);

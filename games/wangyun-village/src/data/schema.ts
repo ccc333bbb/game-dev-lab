@@ -227,7 +227,10 @@ export const Shop = z.strictObject({
 export type Shop = z.infer<typeof Shop>;
 
 // ---------- 結局 ----------
-export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1) })) });
+/** 結局頁上的人物：站位、朝向、動作，走動的附速度。 */
+export const Figure = z.strictObject({ who: id, at: z.tuple([z.number(), z.number()]), face: z.number(), act: z.string().default('idle'), go: z.tuple([z.number(), z.number()]).optional(), up: z.number().optional() });
+export type Figure = z.infer<typeof Figure>;
+export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1), cast: z.array(Figure).optional(), clear: z.boolean().optional(), broken: z.boolean().optional() })) });
 export type Ending = z.infer<typeof Ending>;
 
 // ---------- 區域 ----------

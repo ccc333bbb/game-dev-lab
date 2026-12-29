@@ -37,7 +37,7 @@ export class ZoneView {
     this.layout.props.forEach((p, i) => {
       const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
       if (p.k === 'dummy') { const k = new Kit(); PROPS.dummy!(k, ctx, p, i); const g = k.build(), m = new THREE.Mesh(g, lib.tile); m.castShadow = m.receiveShadow = true; m.position.set(p.x, G(p.x, p.z), p.z); m.rotation.y = p.rot ?? 0; this.group.add(m); this.own.push(g); this.dummies.push(m); return; }
-      const f = PROPS[p.k] ?? DECOR[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
+      if (p.k === 'sword_giant') this.giant = [p.x, p.z]; const f = PROPS[p.k] ?? DECOR[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
     });
     if (!this.indoor) {
       for (const m of buildGround(zone, this.layout, lib.tiles)) { this.group.add(m); this.own.push(m.geometry); }
@@ -56,8 +56,15 @@ export class ZoneView {
     } else {
       const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); const dv = doorView((zone.size?.[1] ?? 8) / 2 + 2.0, Number(zone.layout.up ?? 0)); this.own.push(dv.geometry, dv.material as THREE.Material); this.group.add(this.petals, dv);
     }
-    for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
+    this.breakSword(false); for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
     const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
+  }
+  private giant: [number, number] | null = null; private blades: Record<string, THREE.Group> = {};
+  /** 換上完整或折斷的巨劍。 */
+  breakSword(broken: boolean) {
+    if (!this.giant) return; const id = broken ? 'sword_broken' : 'sword_whole', [x, z] = this.giant; if (!this.blades[id]) { const k = new Kit(), out = newOut(), y = this.layout.terrain.ground(x, z), g = new THREE.Group(); k.in(x, y, z, 0, () => PROPS[id]!(k, { out, rocks: this.lib.rocks, ground: this.layout.terrain.ground, indoor: false }, {}, 0)); const geo = k.build(), m = new THREE.Mesh(geo, this.lib.tile); m.castShadow = m.receiveShadow = true; g.add(m); this.own.push(geo); const s = signMesh(out.signs); if (s) { g.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.group.add(g); this.blades[id] = g; }
+    for (const k in this.blades) this.blades[k]!.visible = k === id;
+    for (const l of this.lamps ?? []) if (l.c === '#7fd8d0') l.i = broken ? 0 : 9;
   }
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, force = false) { this.flora.update(cam, hero, force); this.rainM.visible = rain > 0.02; if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
   dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }
