@@ -23,7 +23,7 @@ export async function open({ width = 1280, height = 720, touch = false, scale = 
 export async function stage(page, url, tier = 'high') {
   await page.goto(`${url}/?test&tier=${tier}`); await page.waitForFunction(() => window.__wy?.game.mode === 'title'); const ev = (f, a) => page.evaluate(f, a);
   const step = (n = 1, dt = 1 / 30, render = false) => ev(([n, dt, r]) => { window.__wy.manual(true); window.__wy.step(dt, n, r); }, [n, dt, render]);
-  return { ev, step, wait: ms => page.waitForTimeout(ms), shot: async (path, n = 3) => { await step(n, 1 / 30, true); await page.screenshot({ path }); return ev(() => ({ ...window.__wy.gfx.stats })); },
+  return { ev, step, wait: ms => page.waitForTimeout(ms), shot: async (path, n = 3) => { await step(n, 1 / 30, true); if (path) await page.screenshot({ path }); return ev(() => ({ ...window.__wy.gfx.stats })); },
     fresh: async () => { await ev(async () => { const w = window.__wy, g = w.game; w.manual(true); w.ui.title(false); await g.newGame(); for (let i = 0; i < 60 && g.mode !== 'play'; i++) { g.nextPage?.(); w.step(1 / 30, 1, false); await new Promise(r => setTimeout(r, 250)); } }); await page.waitForTimeout(700); },
     goto: async (z, s) => { await ev(([z, s]) => window.__wy.game.go(z, s), [z, s]); await page.waitForTimeout(700); },
     clock: hhmm => ev(c => { window.__wy.game.core.state.clock = c; }, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))),

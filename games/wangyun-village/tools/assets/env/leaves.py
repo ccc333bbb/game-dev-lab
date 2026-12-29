@@ -115,6 +115,6 @@ if __name__ == '__main__':
         an = (np.array(ANCHOR.get(nm, (0, -.92))) - ctr) * k; ext = (hi - lo) * k / 2 if nm != 'willow' else np.array([.75, 1]); META[nm] = {'u': [round((x + .5 - ext[0] / 2 * 1.01) / N, 5), round((x + .5 + ext[0] / 2 * 1.01) / N, 5)], 'v': [round((y + .5 - ext[1] / 2 * 1.01) / N, 5), round((y + .5 + ext[1] / 2 * 1.01) / N, 5)], 'anchor': [round(float(an[0] / ext[0] / 2 + .5), 4), round(float(.5 - an[1] / ext[1] / 2), 4)], 'aspect': round(float(ext[0] / ext[1]), 4)}
         for mode in ('color', 'normal'): render(v, f, c, f'{out}/_t_{mode}.png', mode)
         t = np.asarray(Image.open(f'{out}/_t_color.png').convert('RGBA')).astype(float) / 255; q = np.asarray(Image.open(f'{out}/_t_normal.png').convert('RGBA')).astype(float) / 255; sl = np.s_[y * CELL:(y + 1) * CELL, x * CELL:(x + 1) * CELL]
-        rgb = bleed(t[..., :3], t[..., 3]); A[sl] = (np.dstack([np.clip(rgb, 0, 1) * 1.32, t[..., 3]]) * 255).astype(np.uint8); B[sl] = (bleed(q[..., :3], q[..., 3]) * 255).astype(np.uint8); print(nm, len(f), round(float((t[..., 3] > .5).mean()), 3), flush=True)
+        rgb = bleed(t[..., :3], t[..., 3]); A[sl] = (np.dstack([np.clip(rgb * {'plum': 1.04, 'flower': 1.08}.get(nm, 1.32), 0, .98), t[..., 3]]) * 255).astype(np.uint8); B[sl] = (bleed(q[..., :3], q[..., 3]) * 255).astype(np.uint8); print(nm, len(f), round(float((t[..., 3] > .5).mean()), 3), flush=True)
     import json; json.dump(META, open(f'{out}/foliage.json', 'w'))
     Image.fromarray(A).save(f'{out}/foliage_a.png'); Image.fromarray(B).save(f'{out}/foliage_n.png')

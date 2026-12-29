@@ -36,7 +36,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }
   else if(kd==9.){ float hx=vR.x*1.1+vR.z*.9; float s=vn(vec2(hx*170.,vR.y*20.))*.45+vn(vec2(hx*430.+vR.y*30.,vR.y*34.))*.55; hB=s*3.; c=base*(.50+.95*s)*(.82+.36*vn(vR.xy*9.)); }
   else c=base*(.86+.26*vn(rp*40.));
-  if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; }
+  if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ float nd=smoothstep(.65,1.65,length(vViewPosition)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
   if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); diffuseColor=vec4(c,al); }`,
     fRough: `roughnessFactor=kd<.5? .56 : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
     fNormal: /* glsl */`{ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 an=abs(vRn); float pid=kd*4.+(an.y>.75? 0. : an.x>an.z? 1. : 2.); float cut=fwidth(pid)>.01? 0. : 1.; float k=(kd==9.||kd==8.)? .0011 : (kd==1.||kd==7.)? .00075 : .0005; vec3 g=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2)*k*cut; vec3 n_=abs(dt)*normal-g*smoothstep(9.,2.,length(vViewPosition)); float l_=dot(n_,n_); if(l_>1e-24&&l_<1e24) normal=n_*inversesqrt(l_); }`,

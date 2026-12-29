@@ -12,7 +12,7 @@ export const BUFFER_FRAMES = 9;            // 輸入緩衝 150ms
 export const PARRY_FRAMES = 9;             // 精準格擋窗 150ms
 const DODGE = { frames: 27, i0: 2, i1: 15, dist: 3.5, cancelAt: 17 };
 const STAGGER = 130, STAGGER_BONUS = 1.5;
-const RUN = 4.7, WALK = 1.6;
+const RUN = 4.7, WALK = 1.6, STRAFE = 3.4;
 
 export type ActorState = 'free' | 'attack' | 'dodge' | 'guard' | 'hurt' | 'stagger' | 'drink' | 'dead' | 'yield';
 export interface PlayerInput {
@@ -155,11 +155,11 @@ export class Battle {
     this.playerActions(input);
     const mag = Math.min(1, Math.hypot(input.mx, input.mz)); p.vx = p.vz = 0;
     if (p.state === 'free' || p.state === 'guard' || p.state === 'drink') {
-      const spd = (p.state === 'free' ? (input.run && mag > 0.5 ? RUN : WALK + (RUN - WALK) * 0.55 * Math.max(0, mag - 0.5) * 2) : 1.3) * (1 + (st.spd - 10) * 0.012);
+      const foe = this.lock ? this.find(this.lock) : null, near = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 7.5;
+      const spd = (p.state === 'free' ? (input.run && mag > 0.5 ? (near ? STRAFE : RUN) : WALK + (RUN - WALK) * 0.55 * Math.max(0, mag - 0.5) * 2) : 1.3) * (1 + (st.spd - 10) * 0.012);
       if (mag > 0.05) {
-        const target = this.lock ? this.find(this.lock) : null;
         const dir = Math.atan2(input.mx, input.mz);
-        const want = target && !input.run ? Math.atan2(target.x - p.x, target.z - p.z) : dir;
+        const want = foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir; // 鎖定時面向對手側移，拉開距離才轉身跑
         p.face += angDiff(p.face, want) * Math.min(1, 14 * DT);
         this.translate(p, Math.sin(dir) * spd * mag * DT, Math.cos(dir) * spd * mag * DT);
       } else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }

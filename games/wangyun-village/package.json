@@ -17,7 +17,10 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run test && npm run build",
     "shoot": "node tools/shoot.mjs",
-    "play": "node tools/playthrough.mjs"
+    "play": "node tools/playthrough.mjs",
+    "perf": "node tools/perf.mjs",
+    "audio": "node tools/audio.mjs",
+    "clip": "node tools/clip.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

@@ -28,11 +28,11 @@ export class AnimLib {
     for (let b = 0; b < nb; b++) { const k = w * (mask ? mask[b]! : 1); if (k <= 0) continue; const i = b * 4; if (k >= 1) nlerp(out.q, i, c.q, A + i, c.q, B + i, x); else { nlerp(tmp, 0, c.q, A + i, c.q, B + i, x); nlerp(out.q, i, out.q, i, tmp, 0, k); } }
     const k = w * (mask ? mask[this.index.get(this.root)!]! : 1); for (let i = 0; i < 3; i++) { const v = c.p[f * 3 + i]! * (1 - x) + c.p[f * 3 + 3 + i]! * x; out.p[i] = out.p[i]! * (1 - k) + v * k; }
   }
-  /** 自然步速（公尺／秒，原骨架比例）。以較低那隻腳的水平後退速度取中位數。 */
+  /** 自然步速（公尺／秒，原骨架比例）。只看貼地的影格，取水平後退速度的中位數；騰空的影格不算。 */
   speed(name: string): number {
     let s = this.speeds.get(name); if (s !== undefined) return s; const c = this.clip(name), nb = this.bones.length, m = this.bones.map(() => new THREE.Matrix4()), L = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), root = this.index.get(this.root)!, F = this.feet.map(n => this.index.get(n)!), hist: THREE.Vector3[][] = [];
     for (let f = 0; f < c.n; f++) { for (let b = 0; b < nb; b++) { const d = this.bones[b]!; Q.fromArray(c.q, (f * nb + b) * 4); if (b === root) P.fromArray(c.p, f * 3); else P.copy(d.t); L.compose(P, Q, one); d.p < 0 ? m[b]!.copy(L) : m[b]!.multiplyMatrices(m[d.p]!, L); } hist.push(F.map(i => new THREE.Vector3().setFromMatrixPosition(m[i]!))); }
-    const v: number[] = [], dt = c.dur / (c.n - 1); for (let f = 1; f < c.n; f++) { let lo = 0; for (let k = 1; k < F.length; k++) if (hist[f]![k]!.y < hist[f]![lo]!.y) lo = k; const d = (hist[f - 1]![lo]!.z - hist[f]![lo]!.z) / dt; if (Math.abs(d) > 0.05) v.push(d); } v.sort((a, b) => a - b); s = Math.max(0.2, Math.abs(v[v.length >> 1] ?? 1)); this.speeds.set(name, s); let best = -9, at = 0; for (let f = 0; f < c.n; f++) { const d = hist[f]![0]!.z - hist[f]![F.length - 1]!.z; if (d > best) { best = d; at = f; } } this.ph0.set(name, at / (c.n - 1)); return s;
+    const v: number[] = [], dt = c.dur / (c.n - 1); F.forEach((_, k) => { const lo = Math.min(...hist.map(h => h[k]!.y)) + 0.06; for (let f = 1; f < c.n; f++) { const a = hist[f - 1]![k]!, q = hist[f]![k]!; if (a.y < lo && q.y < lo) { const d = (a.z - q.z) / dt; if (d > 0.05) v.push(d); } } }); v.sort((a, b) => a - b); s = Math.max(0.2, v[v.length >> 1] ?? 1); this.speeds.set(name, s); let best = -9, at = 0; for (let f = 0; f < c.n; f++) { const d = hist[f]![0]!.z - hist[f]![F.length - 1]!.z; if (d > best) { best = d; at = f; } } this.ph0.set(name, at / (c.n - 1)); return s;
   }
   private ph0 = new Map<string, number>();
   /** 左腳最前時的相位，讓走與跑可以同步混合。 */
