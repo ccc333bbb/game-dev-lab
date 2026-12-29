@@ -1,7 +1,7 @@
 """葉片圖集：每格先用 numpy 長出 3D 小枝，再以 Cycles 正交烘出顏色（含縫隙陰影）、透明度與法線。
 用法：python leaves.py <輸出資料夾>  → foliage_a.png（RGBA）、foliage_n.png（法線 XY）"""
 import sys, math, numpy as np, bpy
-ANCHOR = {'bamboo_a': (0, .55), 'bamboo_b': (0, .55), 'grass': (0, -1), 'reed': (0, -1), 'weed': (0, -1), 'flower': (0, -1), 'willow': (0, .98)}; META = {}
+ANCHOR = {'bamboo_a': (0, .95), 'bamboo_b': (0, .95), 'grass': (0, -1), 'reed': (0, -1), 'weed': (0, -1), 'flower': (0, -1), 'willow': (0, .98)}; META = {}
 N = 4; CELL = 512; rng = np.random.default_rng(7)
 CELLS = ['broad_a', 'broad_b', 'pine_a', 'pine_b', 'bamboo_a', 'bamboo_b', 'willow', 'plum', 'tea', 'fern', 'grass', 'weed', 'maple', 'reed', 'bush', 'flower']
 nz = lambda v: v / max(1e-9, np.linalg.norm(v))
@@ -52,10 +52,11 @@ def cell(name):
         def tuft(m, p, d, t):
             for q in range(46): a = rng.uniform(0, 2 * math.pi); e = rng.uniform(.25, 1.25); x = nz(np.cross(d, [0, 0, 1.])); y = np.cross(d, x); dd = nz(d * math.cos(e) + (x * math.cos(a) + y * math.sin(a)) * math.sin(e) + np.array([0, .25, .15])); m.leaf(p - d * rng.uniform(0, .10), dd, nz(rv() + [0, 0, 1.5]), rng.uniform(.20, .30), .012, hue((.17, .25, .13) if rng.random() < .65 else (.29, .36, .17), .15), fold=.1, curl=.12, peak=.3, seg=2)
         for a in ((-66, -34, -4, 28, 62) if name == 'pine_a' else (-78, -46, -14, 18, 50, 80)): twig(m, [0, -.9, 0], [math.sin(math.radians(a)), math.cos(math.radians(a)), rng.uniform(-.2, .2)], rng.uniform(1.15, 1.45), 1, tuft, (.25, .17, .12), .016, .12, -.03)
-    elif name.startswith('bamboo'):
-        def spray(m, p, d, t):
-            for q in range(3): m.leaf(p, nz(d * .5 + np.array([rng.uniform(-.8, .8), -.75 - rng.random() * .4, rng.uniform(-.3, .5)])), nz(np.array([rng.uniform(-.4, .4), .2, 1.])), rng.uniform(.34, .52), rng.uniform(.045, .062), hue((.33, .42, .17) if rng.random() < .7 else (.52, .54, .24), .14), curl=rng.uniform(.2, .6), peak=.28)
-        for a in ((-80, -48, -14, 24, 58) if name == 'bamboo_a' else (-66, -30, 8, 44, 82)): twig(m, [0, .55, 0], [math.sin(math.radians(a)), math.cos(math.radians(a)) * .35 + .05, rng.uniform(-.2, .2)], rng.uniform(.7, 1.0), 1, spray, (.42, .42, .20), .008, .10, .10)
+    elif name.startswith('bamboo'): # 水墨竹的「个」字葉：一截細枝垂下三四簇，每簇幾片長葉，縮小後仍看得出是竹
+        for a in ((-58, -8, 40) if name == 'bamboo_a' else (-44, 6, 62)):
+            P = curve([0, .95, 0], [math.sin(math.radians(a)), -math.cos(math.radians(a)) * .8, rng.uniform(-.1, .3)], rng.uniform(.30, .52), 5, .08, .06); m.stem(P, .014, .007, (.42, .42, .20))
+            for k, o in enumerate((P[-1], P[2])):
+                for w in ((-34, -6, 22, 46) if k == 0 else (-26, 30)): b = math.radians(w + a * .35 + rng.uniform(-7, 7)); m.leaf(o, [math.sin(b), -math.cos(b), rng.uniform(-.15, .30)], nz(np.array([rng.uniform(-.35, .35), .15, 1.])), rng.uniform(.80, 1.12) * (1 if k == 0 else .8), rng.uniform(.115, .150), hue((.33, .42, .17) if rng.random() < .7 else (.50, .53, .24), .14), curl=rng.uniform(.10, .30), peak=.26, seg=7)
     elif name == 'willow': # 一整條垂絲（貼圖上端是枝頭）
         for x in (-.55, -.2, .15, .5):
             P = curve([x, .98, 0], [rng.uniform(-.05, .05), -1, 0], 1.94, 22, .035); m.stem(P, .008, .003, (.36, .33, .16))

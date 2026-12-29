@@ -15,7 +15,8 @@ import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
 import type { ZoneLook } from './sky.ts';
 import { DECOR, dress } from './decor.ts';
-import { arenaWorks, interior, patches, trailWorks, villageWorks } from './structures.ts';
+import { interior } from './rooms.ts';
+import { arenaWorks, patches, trailWorks, villageWorks } from './structures.ts';
 import { tileMaterial } from './tilemat.ts';
 
 export interface Lib { tiles: { a: THREE.Texture; n: THREE.Texture }; rocks: Record<string, THREE.BufferGeometry>; species: ReturnType<typeof speciesOf>; leaf: ReturnType<typeof leafMaterials>; trunk: THREE.MeshStandardMaterial; tile: THREE.MeshStandardMaterial; tileIn: THREE.MeshStandardMaterial; shadowOnly: THREE.MeshBasicMaterial }

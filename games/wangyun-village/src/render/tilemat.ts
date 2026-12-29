@@ -20,7 +20,8 @@ export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt:
     fMap: /* glsl */`{
   float code=floor(vT.x+.5); tTri=code>=64.; code=mod(code,64.); bool band=code>=32.; tLay=mod(code,32.); vec3 nw=normalize(vNw); float hgt=vT.z/40.;
   if(tTri){ vec3 b=pow(abs(nw),vec3(6.)); b/=b.x+b.y+b.z; vec3 q=vW*.42; tCol=texture(tA,vec3(q.zy,tLay))*b.x+texture(tA,vec3(q.xz,tLay))*b.y+texture(tA,vec3(q.xy,tLay))*b.z; vec2 n1=texture(tN,vec3(q.zy,tLay)).ra*2.-1.,n2=texture(tN,vec3(q.xz,tLay)).ra*2.-1.,n3=texture(tN,vec3(q.xy,tLay)).ra*2.-1.; tTn=vec3(0.,n1.y,n1.x)*b.x+vec3(n2.x,0.,n2.y)*b.y+vec3(n3.x,n3.y,0.)*b.z; tNxy=vec2(0.); }
-  else { tCol=texture(tA,vec3(vM,tLay)); tNxy=texture(tN,vec3(vM,tLay)).ra*2.-1.; }
+  else { tCol=texture(tA,vec3(vM,tLay)); tNxy=texture(tN,vec3(vM,tLay)).ra*2.-1.;
+    if(tLay<2.5){ /* 灰泥、土牆：疊一份轉向的取樣，抹痕才不會整面牆重複 */ vec2 u2=vec2(-vM.y,vM.x)*.71+.37; float mk=smoothstep(.34,.66,vn(vec2((vW.x+vW.z)*.83,vW.y*.9)+5.)); vec2 n2=texture(tN,vec3(u2,tLay)).ra*2.-1.; tCol=mix(tCol,texture(tA,vec3(u2,tLay)),mk); tNxy=mix(tNxy,vec2(n2.y,-n2.x),mk)*${opt.interior ? '.62' : '.9'}; } }
   vec3 tint=pow(vC.rgb,vec3(2.2)); float wear=vC.a*2.; if(tLay==${L.plaster_worn}.) tCol.rgb=mix(tCol.rgb,vec3(dot(tCol.rgb,vec3(.35,.5,.15)))*vec3(1.08,1.02,.92),.62)*1.18; vec3 c=tCol.rgb*tint; float ep_=vT.w/50.; if(ep_>.5&&ep_<2.4) c*=${opt.interior ? '.7' : 'mix(.50,1.,uLamp)'};
   float big=fbm3(vW.xz*.23+vW.y*.31+11.), mid=vn(vec2(vW.x+vW.z,vW.y*1.3)*1.7);
   c*=.80+.40*big; c=mix(c,c*vec3(1.06,.99,.90),mid*.5);

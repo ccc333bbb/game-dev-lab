@@ -19,8 +19,8 @@ export function roof(k: Kit, o: RoofSpec) {
   const W = o.w, D = o.d, H = o.h, tb = o.tb ?? 1, Wg = o.wg ?? W, up = o.up ?? 0.35, t0 = o.t0 ?? 0, hip = tb < 1, tile = S('clay', o.tile ?? '#59646b', { band: true }), thatch = o.kind === 'thatch';
   const Y = (t: number) => o.y + H * (0.56 * (1 - t) + 0.44 * (1 - t) ** 2), half = (t: number) => (!hip || t <= tb ? Wg / 2 : Wg / 2 + (W - Wg) / 2 * (t - tb) / (1 - tb));
   const g = (t: number) => (hip ? Math.max(0, (t - tb * 0.8) / (1 - tb * 0.8)) ** 1.6 : t ** 2.6), lift = (q: number, t: number) => up * sm(0.42, 1, q) ** 1.7 * g(t);
-  const main = (s: number, t: number, sg: number): V3 => { const q = Math.min(1, Math.abs(s) / half(t)), l = lift(q, t); return [s, Y(t) + l, sg * (t * D / 2 + l * 0.35)]; };
-  const side = (s: number, t: number, sg: number): V3 => { const q = Math.min(1, Math.abs(s) / (t * D / 2)), l = lift(q, t); return [sg * (half(t) + l * 0.35), Y(t) + l, s]; };
+  const main = (s: number, t: number, sg: number): V3 => { const q = Math.min(1, Math.abs(s) / half(t)), l = lift(q, t); return [s + (hip && t > tb ? Math.sign(s) * l * 0.35 : 0), Y(t) + l, sg * (t * D / 2 + l * 0.35)]; }; // 翹角處兩面屋坡同時外擴，戧脊線上才接得起來
+  const side = (s: number, t: number, sg: number): V3 => { const q = Math.min(1, Math.abs(s) / (t * D / 2)), l = lift(q, t); return [sg * (half(t) + l * 0.35), Y(t) + l, s + Math.sign(s) * l * 0.35]; };
   const field = (f: (s: number, t: number, sg: number) => V3, sg: number, S0: number, start: (s: number) => number, flipX: boolean) => {
     if (thatch) return; const sp = o.pitch ?? 0.27, n = Math.max(2, Math.round(S0 * 2 / sp)), st = S0 * 2 / n, R = st * 0.27;
     for (let i = 0; i <= n; i++) { // 筒瓦

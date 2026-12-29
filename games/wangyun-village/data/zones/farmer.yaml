@@ -27,10 +27,13 @@ layout:
     - { k: rack, x: 0.2, z: -2.9, rot: 0 }
     - { k: jars, x: -3.1, z: 1.8, rot: 0.6 }
     # 陳設（不擋路，或腳印另見 sim/layout.ts）
-    - { k: hang_food, x: -1.4, y: 2.9, z: -3.25, v: 2, h: 0.9 }
-    - { k: hang_food, x: -1.1, y: 2.9, z: -3.25, v: 2, h: 0.75 }
-    - { k: hang_food, x: 1.55, y: 2.9, z: -3.25, v: 0 }
-    - { k: hang_food, x: 1.8, y: 2.9, z: -3.25, v: 1 }
+    - { k: hang_food, x: -1.42, y: 2.6, z: -2.3, v: 2, h: 0.8 }
+    - { k: hang_food, x: -1.42, y: 2.6, z: -1.85, v: 2, h: 0.65 }
+    - { k: hang_food, x: 1.42, y: 2.6, z: -2.0, v: 0, h: 0.6 }
+    - { k: hang_food, x: 1.42, y: 2.6, z: -1.6, v: 1, h: 0.6 }
+    - { k: winnow, x: -0.55, y: 2.12, z: -3.45, r: 0.4 }
+    - { k: winnow, x: 0.32, y: 2.22, z: -3.45, r: 0.33 }
+    - { k: winnow, x: 0.98, y: 1.98, z: -3.45, r: 0.27 }
     - { k: coat, x: -4.14, y: 2.25, z: 1.0, rot: 1.5708 }
     - { k: tools_lean, x: 3.9, z: 1.75, rot: -1.5708 }
     - { k: tools_lean, x: -3.95, z: 0.35, rot: 1.5708 }

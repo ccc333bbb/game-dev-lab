@@ -70,4 +70,4 @@ if (cmd === 'anims') { await anims(src + '/human/animations', 'chars/human.anim'
 if (cmd === 'plants') await plants(src);
 if (cmd === 'rocks') { const d = await io.read(src); await write(d, 'env/rocks.glb', { quantizePosition: 13 }); }
 if (cmd === 'face') await tex(src + '/face_atlas.png', 'chars/atlas.ktx2', { srgb: true, q: 200 });
-if (cmd === 'atlas') { await tex(src + '/env/foliage_a.png', 'env/foliage_a.ktx2', { srgb: true, q: 190 }); await tex(src + '/env/foliage_n.png', 'env/foliage_n.ktx2', { srgb: false, q: 90 }); await tex(src + '/face_atlas.png', 'chars/atlas.ktx2', { srgb: true, q: 200 }); await fs.copyFile(src + '/env/foliage.json', path.join(OUT, 'env/foliage.json')); }
+if (cmd === 'foliage') { await tex(src + '/foliage_a.png', 'env/foliage_a.ktx2', { srgb: true, q: 190 }); await tex(src + '/foliage_n.png', 'env/foliage_n.ktx2', { srgb: false, q: 90 }); await fs.copyFile(src + '/foliage.json', path.join(OUT, 'env/foliage.json')); }

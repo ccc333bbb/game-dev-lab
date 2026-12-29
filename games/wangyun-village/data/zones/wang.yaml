@@ -29,16 +29,17 @@ layout:
     - { k: stool, x: 0.6, z: 0.9 }
     - { k: stool, x: 2.6, z: 0.9 }
     - { k: loom, x: -3.3, z: 1.6, rot: 1.5708 }
-    - { k: cabinet, x: -0.6, z: -3.1, rot: 0 }
+    - { k: cabinet, x: -0.75, z: -3.1, rot: 0 }
     - { k: jars, x: 3.7, z: 2.4, rot: 1.4 }
     # 陳設（不擋路，或腳印另見 sim/layout.ts）
-    - { k: hang_food, x: 1.55, y: 2.9, z: -3.6, v: 0 }
-    - { k: hang_food, x: 1.25, y: 2.9, z: -3.6, v: 1, h: 0.6 }
-    - { k: hang_food, x: 0.95, y: 2.9, z: -3.6, v: 2 }
+    - { k: hang_food, x: 1.2, y: 2.72, z: -3.6, v: 0 }
+    - { k: hang_food, x: 0.95, y: 2.72, z: -3.6, v: 1, h: 0.6 }
+    - { k: hang_food, x: 0.7, y: 2.72, z: -3.6, v: 2 }
     - { k: dishes, x: 1.6, y: 0.65, z: 0.9, n: 2, v: 2, a: 1.57, s: 0.85 }
+    - { k: canopy, x: -3.4, z: -2.1, c: '#6c8796' }
     - { k: bowls, x: 3.4, y: 0.9, z: -3.1, n: 2 }
-    - { k: quilts, x: -0.95, y: 1.88, z: -3.1, n: 2 }
-    - { k: vase, x: 0.1, y: 1.88, z: -3.05, v: 1, s: 0.9 }
+    - { k: quilts, x: -1.1, y: 1.88, z: -3.1, n: 2 }
+    - { k: vase, x: -0.05, y: 1.88, z: -3.05, v: 1, s: 0.9 }
     - { k: cloth_rolls, x: -3.75, y: 0, z: 0.35, rot: 1.5708, n: 6 }
     - { k: scroll, t: 平安, x: -1.5, y: 2.35, z: 3.72, rot: 3.1416, w: 0.4, h: 0.8 }
     - { k: coat, x: 4.54, y: 2.2, z: 1.2, rot: -1.5708 }

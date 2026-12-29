@@ -82,13 +82,28 @@ def pine(seed, H, pads, lean=.25, crown=1.0, cells=('pine_a', 'pine_b'), dead=Fa
             for c in range(n): # 雲片：由中心往外平鋪、中央隆起
                 b = c * 2.4; f = math.sqrt((c + .5) / n); d = nz(np.array([math.cos(b) * f, .62 - .55 * f + q.r.uniform(-.08, .12), math.sin(b) * f])); o = e + np.array([math.cos(b) * f * r * .5, .04 - .10 * f, math.sin(b) * f * r * .5]); q.card(cells[c % len(cells)], o, d, nz(np.array([0, 1., 0]) + q.rv(.35)), size * H / 8 * q.r.uniform(.8, 1.15), .55 + .45 * (1 - f * .5) * (.7 + .3 * t), e - np.array([0, r * 1.2, 0]), .35, lo=c % 5 == 0)
     return q
-def willow(seed, H=6.6):
-    q = Plant(seed); tr = q.path([0, -.3, 0], [.25, 1, .1], H * .52, 7, .10, .05); q.limb(tr, H * .058, H * .032, 9, .14, root=.5, sway1=.05); ctr = np.array([tr[-1][0], H * .62, tr[-1][2]])
-    for i in range(9):
-        a = i * 2.4 + q.r.uniform(-.3, .3); L = H * q.r.uniform(.34, .50); P = q.path(tr[-1 - i % 3], [math.cos(a) * .75, 1.0, math.sin(a) * .75], L, 8, .08, -.16); q.limb(P, H * .018, .012, 6, .05, sway=.05, sway1=.25)
-        for j in range(3, 9):
-            for z in range(3):
-                o = P[j] + q.rv(.22) * [1, .3, 1]; b = q.r.uniform(0, 6.28); h = q.r.uniform(.42, .62) * H * (.7 + .3 * j / 8); h = min(h, o[1] - .5); d = nz(np.array([math.cos(a) * .10, -1, math.sin(a) * .10])); q.card('willow', o, -d if META['willow']['anchor'][1] > .5 else d, [math.cos(b), 0, math.sin(b)], h, .55 + .45 * q.r.uniform(), ctr, 1.0, lo=z == 0 and j % 2 == 0, seg=4)
+def willow(seed, H=7.0):
+    """垂柳：主幹在一人多高處分岔，粗枝先上揚再向外拱，柳條分四層繞冠一圈垂下，長短參差，露得出幹與枝。"""
+    q = Plant(seed); tr = q.path([0, -.3, 0], [.28, 1, .1], H * .46, 7, .11, .05); q.limb(tr, H * .064, H * .038, 10, .18, root=.6, sway1=.05); top = tr[-1]; ctr = np.array([top[0], H * .66, top[2]])
+    def strand(o, out, h, w, ao, lo): # 柳條：離枝先往外拱，再直直垂下
+        m = META['willow']; x = nz(np.array([-out[2], 0, out[0]]) + q.rv(.45) * [1, 0, 1]); tone, ph = q.r.uniform(), q.r.uniform(); seg = 5; W = w * m['aspect'] * 2.2
+        for M, sg, k in ((q.L, seg, 1.0),) + (((q.Ll, 2, 1.9),) if lo else ()):
+            ps, ns, us, cs, ix = [], [], [], [], []
+            for a in range(sg + 1):
+                t = a / sg; c = o + out * (.42 * (1 - math.exp(-3.2 * t))) + np.array([0, .10 * math.sin(math.pi * min(1, t * 3)) - h * t ** 1.12, 0])
+                for e in (0, 1): p_ = c + x * ((e - .5) * W * k); ps.append(p_); ns.append(nz(nz(p_ - ctr) * .8 + out * .5 + np.array([0, .3, 0]))); us.append([m['u'][e], m['v'][0] + (m['v'][1] - m['v'][0]) * t]); cs.append([ao, tone, ph, .25 + .75 * t])
+            for a in range(sg): b = a * 2; ix += [[b, b + 1, b + 3], [b, b + 3, b + 2]]
+            M.add(ps, ns, us, cs, ix)
+    n = 11; c = 0
+    for i in range(n):
+        a = i * 2.39996 + q.r.uniform(-.25, .25); up = i >= 7; L = H * (q.r.uniform(.36, .50) if not up else q.r.uniform(.30, .40)); P = q.path(tr[-1 - i % 3], [math.cos(a) * (.8 if not up else .4), 1.5, math.sin(a) * (.8 if not up else .4)], L, 8, .10, -.155 if not up else -.06); q.limb(P, H * .021, .012, 6, .06, sway=.04, sway1=.22)
+        for z in (3, 5): # 細枝把柳條帶開，不只掛在粗枝上
+            b = a + (1 if z == 3 else -1) * q.r.uniform(.6, 1.0); S = q.path(P[z], [math.cos(b), .45, math.sin(b)], L * q.r.uniform(.38, .55), 4, .14, -.12); q.limb(S, H * .009, .008, 4, 0, sway=.12, sway1=.28)
+            for o in S[1:]:
+                for _ in range(2): out = nz(np.array([math.cos(b), 0, math.sin(b)]) + q.rv(.5) * [1, 0, 1]); h = min(H * q.r.uniform(.16, .46), o[1] - q.r.uniform(.7, 2.6)); strand(o + q.rv(.07), out, max(.5, h), q.r.uniform(.16, .24), .6 + .4 * q.r.uniform(), c % 3 == 0); c += 1
+        for j in range(2, 9):
+            for z in range(2):
+                o = P[j] + q.rv(.10); b = a + q.r.uniform(-1.3, 1.3); out = np.array([math.cos(b), 0, math.sin(b)]); r = q.r.uniform(); h = min(H * (.14 + .46 * r ** 1.3) * (.65 + .35 * j / 8), o[1] - q.r.uniform(.55, 2.8)); strand(o, out, max(.45, h), q.r.uniform(.16, .25), .45 + .55 * q.r.uniform(), c % 3 == 0); c += 1
     return q
 def plum(seed, H=3.9, flowers=True):
     q = Plant(seed); tr = q.path([0, -.2, 0], [.45, 1, .1], H * .5, 7, .20, .05); q.limb(tr, H * .055, H * .030, 8, .16, root=.6); ctr = np.array([tr[-1][0], H * .62, tr[-1][2]])
@@ -99,7 +114,7 @@ def plum(seed, H=3.9, flowers=True):
     return q
 def bamboo(seed, H):
     q = Plant(seed); a = q.r.uniform(0, 6.28); P = []; p = np.array([0, -.2, 0.]); d = np.array([math.cos(a) * .05, 1, math.sin(a) * .05]); n = 13
-    for i in range(n + 1): P.append(p.copy()); d = nz(d + np.array([math.cos(a), 0, math.sin(a)]) * (.012 + .055 * (i / n) ** 2)); p = p + d * H / n
+    for i in range(n + 1): P.append(p.copy()); d = nz(d + np.array([math.cos(a), 0, math.sin(a)]) * (.010 + .040 * (i / n) ** 2 + .30 * (i / n) ** 7)); p = p + d * H / n
     P = np.array(P); r = .042 + H * .0016; ps, ns, us, cs, ix = [], [], [], [], []; m = 6; row = 0 # 竹節：節點處微凸
     for i in range(n + 1):
         t = i / n
@@ -110,8 +125,13 @@ def bamboo(seed, H):
     for i in range(row - 1):
         for j in range(m): a_ = i * m + j; b_ = i * m + (j + 1) % m; ix += [[a_, b_, b_ + m], [a_, b_ + m, a_ + m]]
     q.T.add(ps, ns, us, cs, ix); keep = [0, 4, 8, n]; q._limb(q.Tl, P[keep], r, r * .3, 3, 0, 0, 0, .6); ctr = P[int(n * .6)]
-    for i in range(int(n * .42), n + 1):
-        for z in range(3 if i < n else 5): b = i * 2.4 + z * 2.1 + q.r.uniform(-.4, .4); d = nz(np.array([math.cos(b), .55, math.sin(b)])); q.card(('bamboo_a', 'bamboo_b')[z % 2], P[i] + d * .10, d * [1, .6, 1], [-math.sin(b) + q.r.uniform(-.5, .5), .6, math.cos(b)], q.r.uniform(1.15, 1.7) * (1.1 - .3 * i / n), .45 + .55 * i / n, ctr - np.array([0, 1, 0]), .8, lo=z == 0, droop=.25, seg=1)
+    for i in range(int(n * .36), n + 1): # 每節錯開抽兩三根細枝，葉簇小、往下垂，竿子到梢都看得見
+        t = i / n; k = 3 if i < n else 2
+        for z in range(k):
+            b = i * 2.4 + z * 2 * math.pi / k + q.r.uniform(-.45, .45); L = (1.05 - .62 * t) * q.r.uniform(.7, 1.15); S = q.path(P[i], [math.cos(b), .85, math.sin(b)], L, 3, .10, -.22); q._limb(q.T, S[[0, -1]], .009, .004, 3, 0, 0, t ** 2 * .9, t ** 2 * .9 + .15); c = P[i] + (S[-1] - P[i]) * .5 - np.array([0, .55, 0])
+            for e, o in enumerate((S[1], S[2], S[3])):
+                if e == 0 and t > .8: continue
+                w = b + q.r.uniform(-.9, .9); d = nz(np.array([math.cos(w) * .55, -1, math.sin(w) * .55])); q.card(('bamboo_a', 'bamboo_b')[(e + z) % 2], o, d, [math.cos(w) + q.r.uniform(-.6, .6), .2, math.sin(w) + q.r.uniform(-.6, .6)], q.r.uniform(.70, 1.0) * (1.08 - .3 * t), .42 + .58 * t * q.r.uniform(.8, 1), c, .85, lo=e == 2, seg=1)
     return q
 def tuft(seed, cells, k, size, spread, flat=.25, sway=.8, lo=2):
     q = Plant(seed); ctr = np.array([0, -size * .6, 0.])

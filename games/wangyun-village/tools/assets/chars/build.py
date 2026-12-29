@@ -51,15 +51,16 @@ def skeleton(rig, hd=None):
 def finish(r, a, low, collar, inner, beltw, tails, plaque=None):
     """領緣、腰封與束腰的共同收尾。"""
     r.front = [r.tree(p.v, p.f) for p in low[:1]]; out = [a] + low + T.collars(r, collar, inner) + r.extra; b = T.belt(r, beltw, tails=tails, plaque=plaque); T.cinch(r, out, beltw * r.k); return out + b
+UNDER = dict(gather=.13, wrap=False, loose=.018, low=.05, frames=20)
 def robe(r, wide=1.7, droop=.05, hem=.10, r_hem=(.31, .27), collar=.052, beltw=.075, tails=.42, plaque=None, pleat=(9, .05), split=False, cuff=0, pal2='main', trim=.045, tc=.05, inner=True, bracer=None, pants=None):
-    a = T.top(r, flare=wide, droop=droop, loose=.016, hem=.10, trim_cuff=tc, cuff=cuff, bracer=bracer); low = []
+    a = T.top(r, flare=wide, droop=droop, loose=.016, hem=.10, trim_cuff=tc, cuff=cuff, bracer=bracer); low = []; pants = pants or UNDER # 袍底一定要有褲管：弓步、轉身時衣襬會揚起來
     if pants: p = T.trousers(r, **pants); s = T.skirt(r, y_hem=hem, r_hem=r_hem, pleat=pleat, pal=pal2, trim=trim, split=split, over=p); low = [s, p]
     else: low = [T.skirt(r, y_hem=hem, r_hem=r_hem, pleat=pleat, pal=pal2, trim=trim, split=split)]
     return finish(r, a, low, collar, inner, beltw, tails, plaque)
 def duanda(r, bracer=None, wide=.35, cuff=.85, hem=.24, sleeve=1.0, wrap=None, gather=.36, beltw=.085, tails=.26, collar=.044, r_hem=(.215, .185), loose=.03, tc=.03):
     a = T.top(r, flare=wide, cuff=0 if bracer else cuff, loose=.02, hem=.10, trim_cuff=tc, sleeve=sleeve, bracer=bracer); p = T.trousers(r, loose=loose, gather=gather, wrap=bracer is None if wrap is None else wrap); s = T.skirt(r, y_hem=(r.waist - hem) / r.k, r_hem=r_hem, pleat=(7, .04), n=8, trim=.025, frames=35, over=p); return finish(r, a, [s, p], collar, True, beltw, tails)
 def ruqun(r, wide=1.5, droop=.06, r_hem=(.36, .33), tails=.55, hem=.06, high=.10, collar=.042, lu=False):
-    w0 = r.waist; r.waist = w0 + high * r.k; a = T.top(r, flare=wide, droop=droop, loose=.008, hem=.10, trim_cuff=.055); s = T.skirt(r, y_hem=hem, r_hem=r_hem, pleat=(22, .045), pal='skirt', m=88, n=16, trim=.05); return finish(r, a, [s], collar, True, .06, tails)
+    w0 = r.waist; r.waist = w0 + high * r.k; a = T.top(r, flare=wide, droop=droop, loose=.008, hem=.10, trim_cuff=.055); p = T.trousers(r, **UNDER); s = T.skirt(r, y_hem=hem, r_hem=r_hem, pleat=(22, .045), pal='skirt', m=88, n=16, trim=.05, over=p); return finish(r, a, [s, p], collar, True, .06, tails)
 def apron(r, pal='accent', L=.42, w=.17, kind='cloth'):
     """圍裙：上緣塞在腰封底下，單層布，貼著前襟垂下。"""
     n, m = 18, 19; xs = np.linspace(-1, 1, m) * w * r.k; ys = np.linspace(r.waist - .012 * r.k, r.waist - L * r.k, n); pts = np.zeros((n, m, 3)); tuck = r.waist - .034 * r.k
@@ -146,7 +147,7 @@ COLORS = {'hero': C(skin='#dba583', main='#4f6f66', trim='#d8cfb4', pants='#3a44
  'girl': C(skin='#e6b896', main='#93ae8e', trim='#96382c', pants='#cdbfa2', shoe='#7a3b30', hair='#231c19', skirt='#cdbfa2', belt='#96382c'), 'innkeeper': C(skin='#d9a680', main='#6d3f33', trim='#c2a06c', hat='#3b2a24'), 'peddler': C(skin='#c39678', main='#4f6470', trim='#c0a064', pants='#40392f'), 'fubo': C(skin='#d2a27c', main='#77705c', trim='#4d463a', hair='#b9b4aa'),
  'doctor': C(skin='#dcae88', main='#5f6f68', trim='#d2c9ae', hair='#8d8880'), 'achui': C(skin='#b98c6e', main='#7a5236', trim='#2f2620', pants='#41362b', accent='#8a7d62'), 'smith': C(skin='#ae8268', main='#584233', trim='#2a221c', pants='#3b3128', accent='#6b4a30'), 'wang': C(skin='#d8a480', main='#8a6a58', trim='#5a4336', skirt='#6d6152', accent='#b3a488', hair='#8f8a82', belt='#5a4336'),
  'scholar': C(skin='#e4b797', main='#a7b0b4', trim='#56636b', pants='#6b6f70', belt='#56636b'), 'water': C(skin='#c89a7a', main='#6f7f55', trim='#cbbd9a', pants='#50483b', accent='#8d5a45'), 'chess': C(skin='#d6a985', main='#8b8573', trim='#544d3f', hair='#d9d6cf'), 'douzi': C(skin='#e2b08a', main='#a85f42', trim='#d8bf94', pants='#62543f', shoe='#5a3a2c'), 'farmer': C(skin='#b98663', main='#75725c', trim='#bda97e', pants='#565043', hair='#a7a297'),
- 'gu': C(skin='#d3a17b', main='#33504a', trim='#86aa9d', pants='#26332f', belt='#26332f'), 'shiliu': C(skin='#d9a47e', main='#7e4a40', trim='#3f332b', pants='#4a4038'), 'shigan': C(skin='#a07560', main='#4a3a30', trim='#7e2d22', pants='#33291f', accent='#5f4433', belt='#6e2a22'), 'lu': C(skin='#e3c4ae', main='#d9dde0', trim='#8fa3ad', skirt='#c6cdd2', hair='#cfd4d8', belt='#8fa3ad', shoe='#c6cdd2'),
+ 'gu': C(skin='#d3a17b', main='#33504a', trim='#86aa9d', pants='#26332f', belt='#26332f'), 'shiliu': C(skin='#d9a47e', main='#7e4a40', trim='#3f332b', pants='#4a4038'), 'shigan': C(skin='#a07560', main='#4a3a30', trim='#7e2d22', pants='#33291f', accent='#5f4433', belt='#6e2a22'), 'lu': C(skin='#e3c4ae', main='#d9dde0', trim='#8fa3ad', skirt='#c6cdd2', hair='#cfd4d8', belt='#8fa3ad', shoe='#c6cdd2', pants='#aeb8be'),
  'blade': C(skin='#ae8268', main='#54483a', trim='#3a3028', pants='#3a3228', accent='#6e2a22', hair='#1a1614'), 'archer': C(skin='#b68b70', main='#5b5a3e', trim='#3a3a2a', pants='#3d3a2c', accent='#4a4a34'), 'wraith': C(skin='#5a6468', main='#3c474c', trim='#5a6a70', belt='#2c3438', hair='#8a959a')}
 
 def make(name):
