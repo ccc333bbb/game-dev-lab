@@ -7,6 +7,7 @@ import { Director } from './render/director.ts';
 import { Doll } from './render/doll.ts';
 import { Gfx } from './render/gfx.ts';
 import { Sky } from './render/sky.ts';
+import { npcPose } from './sim/schedule.ts';
 import { Ui } from './ui/ui.ts';
 
 const q = new URLSearchParams(location.search);
@@ -16,6 +17,6 @@ async function start() {
   const fit = () => gfx.resize(innerWidth, innerHeight); fit(); addEventListener('resize', fit); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => audio.unlock(), { passive: true }); addEventListener('contextmenu', e => e.preventDefault());
   await dir.load(['hero', 'fubo', 'innkeeper'], k => ui.progress(0.08 + k * 0.82)); await dir.dress(game.core); dir.doll = new Doll(gfx); await game.title(); ui.progress(1); gfx.render(); let last = performance.now(); const step = (now: number) => { const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now; game.frame(now); draw(dt); }; const draw = (dt: number) => { if (dir.dollOn) { dir.doll!.sync(game.core, dir.chars); dir.doll!.render(dt); } else gfx.render(); };
   let manual = false; const loop = (now: number) => { if (!manual) step(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.suspend(true); if (game.mode === 'play') game.open('gear'); } else audio.suspend(false); });
-  if (q.has('test')) { game.freezeTier(); (window as never as Record<string, unknown>).__wy = { game, dir, gfx, ui, audio, manual(on: boolean) { manual = on; last = performance.now(); }, step(dt: number, n = 1, render = true) { for (let i = 0; i < n; i++) game.tick(dt); if (render) draw(dt); } }; }
+  if (q.has('test')) { game.freezeTier(); (window as never as Record<string, unknown>).__wy = { game, dir, gfx, ui, audio, pose: (id: string) => npcPose(DATA, id, game.core.state), manual(on: boolean) { manual = on; last = performance.now(); }, step(dt: number, n = 1, render = true) { for (let i = 0; i < n; i++) game.tick(dt); if (render) draw(dt); } }; }
 }
 if (q.has('view')) { document.getElementById('ui')!.remove(); document.getElementById('view')!.remove(); void import('./viewer.ts'); } else void start().catch(e => { console.error(e); const t = document.querySelector('.boot .tip'); if (t) t.textContent = '載入失敗，請重新整理。' + String((e as Error).message ?? e); });
