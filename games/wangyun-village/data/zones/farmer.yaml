@@ -6,7 +6,7 @@ music: village
 ambience: home
 surface: dirt
 spawns:
-  door: { pos: [0, 2.1], face: 3.14 }
+  door: { pos: [0, 1.2], face: 3.14 }
 places:
   exit: { pos: [0, 2.2] }
   mid: { pos: [-1.0, 0.7] }

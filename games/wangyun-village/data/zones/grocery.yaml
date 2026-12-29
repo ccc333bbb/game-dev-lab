@@ -6,7 +6,7 @@ music: village
 ambience: shop
 surface: wood
 spawns:
-  door: { pos: [0, 2.7], face: 3.14 }
+  door: { pos: [0, 1.8], face: 3.14 }
 places:
   exit: { pos: [0, 2.8] }
   mid: { pos: [0, 0.4] }

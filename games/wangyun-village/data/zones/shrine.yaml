@@ -6,7 +6,7 @@ music: shrine
 ambience: shrine
 surface: stone
 spawns:
-  door: { pos: [0, 3.4], face: 3.14 }
+  door: { pos: [0, 2.5], face: 3.14 }
 places:
   exit: { pos: [0, 3.5] }
   altar: { pos: [0, -1.4], face: 3.14 }

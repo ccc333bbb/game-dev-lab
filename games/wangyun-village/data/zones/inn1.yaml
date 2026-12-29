@@ -6,7 +6,7 @@ music: village
 ambience: inn
 surface: wood
 spawns:
-  door: { pos: [0, 3.9], face: 3.14 }
+  door: { pos: [0, 3], face: 3.14 }
   stairs: { pos: [4.6, -0.6], face: 0 }
 places:
   exit: { pos: [0, 4.0] }
