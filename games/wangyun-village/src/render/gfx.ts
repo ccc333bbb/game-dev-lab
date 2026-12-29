@@ -4,18 +4,18 @@ import { NOISE, U } from './shared.ts';
 import type { Sky } from './sky.ts';
 
 export type Tier = 'low' | 'mid' | 'high';
-export interface TierSpec { scale: number; samples: number; ao: number; march: number; bloom: number; shadow: number; shadowFar: number; lights: number; grass: number; aniso: number; drop: number; lod: number; pixel: number }
+export interface TierSpec { scale: number; samples: number; ao: number; march: number; bloom: number; shadow: number; shadowFar: number; lights: number; grass: number; aniso: number; drop: number; lod: number; /** 樹換簡模的距離 */ tree: number; /** 最多毛層 */ fur: number; pixel: number }
 export const TIERS: Record<Tier, TierSpec> = {
-  high: { scale: 1, samples: 4, ao: 12, march: 14, bloom: 5, shadow: 2048, shadowFar: 62, lights: 7, grass: 1, aniso: 8, drop: 0, lod: 26, pixel: 1.5 },
-  mid: { scale: 1, samples: 4, ao: 7, march: 0, bloom: 5, shadow: 1536, shadowFar: 46, lights: 5, grass: 0.55, aniso: 4, drop: 0, lod: 18, pixel: 1.15 },
-  low: { scale: 0.85, samples: 2, ao: 0, march: 0, bloom: 4, shadow: 1024, shadowFar: 34, lights: 3, grass: 0.22, aniso: 2, drop: 1, lod: 11, pixel: 1 },
+  high: { scale: 1, samples: 4, ao: 12, march: 14, bloom: 5, shadow: 2048, shadowFar: 62, lights: 7, grass: 1, aniso: 8, drop: 0, lod: 26, tree: 26, fur: 10, pixel: 1.5 },
+  mid: { scale: 1, samples: 4, ao: 7, march: 0, bloom: 5, shadow: 1536, shadowFar: 46, lights: 5, grass: 0.55, aniso: 4, drop: 0, lod: 18, tree: 21, fur: 6, pixel: 1.15 },
+  low: { scale: 0.85, samples: 2, ao: 0, march: 0, bloom: 4, shadow: 1024, shadowFar: 34, lights: 3, grass: 0.22, aniso: 2, drop: 1, lod: 7, tree: 16, fur: 3, pixel: 1 },
 };
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const DEPTH = /* glsl */`uniform sampler2D tDepth; uniform mat4 uInvP,uInvV; uniform vec2 uNF; float lz(float d){ float z=d*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); } vec3 vpos(vec2 uv,float d){ vec4 p=uInvP*vec4(uv*2.-1.,d*2.-1.,1.); return p.xyz/p.w; }`;
 export class Gfx {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.15, 420); tier: Tier = 'high'; spec: TierSpec = TIERS.high; sky!: Sky; lampPos = Array.from({ length: 8 }, () => new THREE.Vector4()); lampCol = Array.from({ length: 8 }, () => new THREE.Vector4());
   private rt!: THREE.WebGLRenderTarget; private half!: THREE.WebGLRenderTarget; private half2!: THREE.WebGLRenderTarget; private bl: THREE.WebGLRenderTarget[] = []; private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private qs = new THREE.Scene(); private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private mats: Record<string, THREE.ShaderMaterial> = {};
-  flash = 0; hurt = 0; ink = 0; /** 對話景深：對焦距離與強度 0..1 */ focus = 0; dof = 0; private rtD: THREE.WebGLRenderTarget | null = null; w = 0; h = 0; stats = { calls: 0, tris: 0 }; onRender: (() => void)[] = [];
+  private tick = 0; flash = 0; hurt = 0; ink = 0; /** 對話景深：對焦距離與強度 0..1 */ focus = 0; dof = 0; private rtD: THREE.WebGLRenderTarget | null = null; w = 0; h = 0; stats = { calls: 0, tris: 0 }; onRender: (() => void)[] = [];
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }); const r = this.renderer; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
@@ -32,7 +32,7 @@ export class Gfx {
   /** plain：影棚模式（裝備欄紙娃娃），換場景與機位、不走體積光與天色。 */
   render(plain?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; mood: Pick<Sky['mood'], 'lift' | 'gain' | 'exp' | 'sat'> }) {
     const r = this.renderer, S = this.spec, cam = plain?.camera ?? this.camera; r.info.reset(); cam.updateMatrixWorld(); U.uEye.value.setFromMatrixPosition(cam.matrixWorld);
-    r.setRenderTarget(this.rt); r.setClearColor(0x000000, 1); r.clear(); r.render(plain?.scene ?? this.scene, cam); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles;
+    const sl = this.sky.sun.shadow; sl.autoUpdate = this.tier !== 'low'; if (this.tier === 'low' && (this.tick++ & 1) === 0) sl.needsUpdate = true; r.setRenderTarget(this.rt); r.setClearColor(0x000000, 1); r.clear(); r.render(plain?.scene ?? this.scene, cam); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles;
     const D = { tDepth: this.rt.depthTexture, uInvP: cam.projectionMatrixInverse, uInvV: cam.matrixWorld, uNF: new THREE.Vector2(cam.near, cam.far) }, px = new THREE.Vector2(1 / this.rt.width, 1 / this.rt.height), sh = this.sky.sun.shadow as unknown as { map: THREE.WebGLRenderTarget | null; _matrices: THREE.Matrix4[]; _cascadeData: THREE.Vector4[] };
     if (S.ao) {
       const march = S.march && sh.map && !plain ? S.march : 0;

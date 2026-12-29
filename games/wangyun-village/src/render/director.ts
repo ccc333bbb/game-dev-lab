@@ -83,6 +83,7 @@ export class Director {
   }
   // ---------- 村民 ----------
   private drawNpcs(core: GameCore, o: FrameInput, dt: number, G: (x: number, z: number) => number, v: ZoneView) {
+    Beast.cap = this.gfx.spec.fur;
     for (const id of Object.keys(this.data.npcs)) {
       const p = o.battle?.foes.some(f => f.kind === id && f.state !== 'dead') ? null : npcPose(this.data, id, core.state, o.clock); let n = this.npcs.get(id); if (!p || p.zone !== v.id) { if (n) { n.h.body.root.visible = false; n.seen = false; n.pose = p; } continue; }
       const dist = Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z); if (!n) { if (dist > 46) continue; const g = this.chars.have(id); if (!g) { this.want(id); continue; } const h = new Human(this.chars, id, g); armFoe(h, id, SWORD_BY_FOE[id]); n = { h, x: p.x, z: p.z, face: p.face, vx: 0, vz: 0, pose: p, seen: false }; this.npcs.set(id, n); this.gfx.scene.add(h.body.root); }
