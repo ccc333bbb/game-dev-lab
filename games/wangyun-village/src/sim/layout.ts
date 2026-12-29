@@ -15,7 +15,7 @@ export const FOOTPRINT: Record<string, [number, number] | [number]> = {
   anvil: [0.5], forge: [1.9, 1.5], grindstone: [0.55], bench: [1.6, 0.45], notice: [1.5, 0.3], boat: [0, 0], rock_l: [1.3], rock_m: [0.75], stele: [1.5, 0.6],
   counter: [3.2, 0.8], table: [1.5, 1.5], table_s: [1.1, 0.8], stool: [0.26], shelf: [2.2, 0.55], shelf_tall: [1.8, 0.6], cabinet: [2.4, 0.6], herb_cabinet: [3.0, 0.6], bed: [1.5, 2.3],
   stairs: [1.5, 3.4], stove: [2.0, 1.1], screen: [2.4, 0.25], altar: [3.2, 1.1], incense: [0.6], pillar: [0.24], loom: [1.5, 1.6], chest: [0.9, 0.6],
-  sword_l: [0.45], sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], dead_pine: [0.7], pine: [0.45], campfire: [0.7], crate: [0.8, 0.8], jar_rack: [2.2, 0.55], brazier: [0.42], washstand: [0.3], orchid: [0.2], candle_row: [1.5, 0.4], tools_lean: [1.0, 0.42], umbrella_stand: [0.17], bamboo_pole: [0.16], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
+  sword_l: [0.45], sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], dead_pine: [0.7], pine: [0.45], campfire: [0.7], crate: [0.8, 0.8], jar_rack: [2.2, 0.55], brazier: [0.42], log: [2.0, 0.45], stump: [0.34], cairn: [0.42], signpost: [0.12], washstand: [0.3], orchid: [0.2], candle_row: [1.5, 0.4], tools_lean: [1.0, 0.42], umbrella_stand: [0.17], bamboo_pole: [0.16], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
 };
 /** 亭子四柱離中心的距離。 */
 const TALL = new Set(['jar_rack', 'stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'rock_l', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'dead_pine', 'pine']);

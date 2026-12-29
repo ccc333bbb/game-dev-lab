@@ -157,10 +157,14 @@ def collars(r, width=0.05, inner=True, pal='trim'):
         p, d = lapel(r, side); p, n = project(r, p, d, lift); p, n = refine(p[:cut]), refine(n[:cut]); v, f = G.ribbon(p, n, width * r.k, .004); v = hug(r, v, np.tile(np.array([.001, .005, .006, .005, .001]) + lift, len(p))); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); uv = np.stack([np.repeat(L, 5), np.tile([0, .04, .5, .96, 1], len(p))], 1)
         out.append(Part(v, f, cloth_W(r, v), pal, 'trim', uv, name='collar'))
         if inner: # 內領：白邊露在外領內側
-            m = len(q := p.copy()); sg = -np.sign(q[:, 0] + 1e-6); S = np.stack([sg * .012, np.full(m, .016), np.zeros(m)], 1) * r.k; h = 34; S[h:] *= np.linspace(1, 0, m - h)[:, None]; e = min(m, 49); q = q + S - n * .004
-            v, f = G.ribbon(q[:e], n[:e], 0.036 * r.k, .003); out.append(Part(v, f, cloth_W(r, v), 'under', 'cloth', name='inner'))
+            m = len(q := p.copy()); sg = -np.sign(q[:, 0] + 1e-6); S = np.stack([sg * .012, np.full(m, .016), np.zeros(m)], 1) * r.k; h = 34; S[h:] *= np.linspace(1, 0, m - h)[:, None]; e = min(m, 49); q = q + S - n * .004; ww = .036 * r.k * np.interp(np.arange(e), [0, h - 6, e - 1], [1, 1, .15])
+            v, f = G.ribbon(q[:e], n[:e], ww, .003); out.append(Part(v, f, cloth_W(r, v), 'under', 'cloth', name='inner'))
     return out
-def skirt_weights(r, v, y_top, y_hem):
+def outward(v, f, ref):
+    """整片的面朝向與 ref（逐頂點參考方向）一致；朝內的布在陰影貼圖會自己遮自己。"""
+    return f if (G.normals(v, f) * ref).sum() >= 0 else [q[::-1] for q in f]
+def skirt_weights(r, v, y_top=None, y_hem=None):
+    y_top, y_hem = getattr(r, 'chain', (y_top, y_hem))
     W = np.zeros((len(v), len(ALLJ)), np.float32); a = (np.arctan2(v[:, 0], v[:, 2] + .01) / (2 * np.pi) * SK_N) % SK_N; k0 = np.floor(a).astype(int) % SK_N; fr = a - np.floor(a); fr = fr * fr * (3 - 2 * fr); t = np.clip((y_top - v[:, 1]) / (y_top - y_hem), 0, 1)
     g = t * SK_S; hip = np.clip(1 - t / .16, 0, 1); W[:, J['pelvis']] = hip; s0 = np.clip(np.floor(g - .5), 0, SK_S - 1).astype(int); s1 = np.minimum(s0 + 1, SK_S - 1); fs = np.clip(g - .5 - s0, 0, 1)
     for kk, wk in ((k0, 1 - fr), ((k0 + 1) % SK_N, fr)):
@@ -172,11 +176,13 @@ def skirt(r, y_hem=0.10, r_hem=(.32, .28), pleat=(9, .05), m=56, n=16, pal='main
     pals = [('trim' if (i // m) >= n - 1 - max(1, round(trim / ((yt - y_hem) / n))) and trim else pal) for i in range(len(f))]
     if split: # 前後開衩：拿掉正前方與正後方的一條，走路露出褲子
         a = np.degrees(np.arctan2(s[:, 0], s[:, 2])); keep = [not ((i // m) > 1 and abs(a[q]).mean() < split) for i, q in enumerate(f)]; f = [q for q, z in zip(f, keep) if z]; pals = [q for q, z in zip(pals, keep) if z]
+    f = outward(s, f, s * [1, 0, 1] + [0, 0, .01])
     if bones and not r.skirt_pos:
+        yc = max(.06 * k, min(y_hem, yt - .54 * k)); r.chain = (yt, yc); rings = s.reshape(n, m, 3)
         for kk in range(SK_N):
             an = kk / SK_N * 2 * np.pi
             for i in range(SK_S + 1):
-                y = yt + (y_hem - yt) * i / SK_S; ring = s.reshape(n, m, 3)[min(n - 1, round(i / SK_S * (n - 1)))]; q = ring[int(round(kk / SK_N * m)) % m]; r.skirt_pos[(kk, i)] = np.array([q[0], y, q[2]])
+                y = yt + (yc - yt) * i / SK_S; z = (yt - y) / (yt - y_hem) * (n - 1); j = int(round(kk / SK_N * m)) % m; q = rings[min(n - 1, round(z)), j]; r.skirt_pos[(kk, i)] = np.array([q[0], y, q[2]])
     return Part(s, f, skirt_weights(r, s, yt, y_hem) if bones else near_W(r, s), pals, 'cloth', sway=np.clip((yt - s[:, 1]) / (yt - y_hem), 0, 1) * .6, name='skirt')
 def _tors(r):
     if not hasattr(r, '_t'):
@@ -187,8 +193,8 @@ def cinch(r, parts, band):
     y = r.waist + .005; R = np.array(r.belt_r)
     for p in parts:
         if p.name not in ('top', 'skirt', 'pants', 'collar', 'inner'): continue
-        d = p.v - [0, 0, -.01]; rr = np.hypot(d[:, 0], d[:, 2]); a = (np.arctan2(d[:, 0], d[:, 2]) / (2 * np.pi) * len(R)) % len(R); i = np.floor(a).astype(int) % len(R); lim = R[i] * (1 - a % 1) + R[(i + 1) % len(R)] * (a % 1) - {'collar': -.001, 'pants': .010}.get(p.name, .003); arm = p.W[:, [J[f'{x}_{q}'] for x in ('upperarm', 'lowerarm', 'hand') for q in 'lr']].sum(1)
-        k = np.clip(1.6 - abs(p.v[:, 1] - y) / (band * .5), 0, 1) * (arm < .3); t = np.where(rr > lim, 1 + (lim / np.maximum(rr, 1e-6) - 1) * k, 1); p.v[:, 0] = d[:, 0] * t; p.v[:, 2] = d[:, 2] * t - .01
+        d = p.v - [0, 0, -.01]; rr = np.hypot(d[:, 0], d[:, 2]); a = (np.arctan2(d[:, 0], d[:, 2]) / (2 * np.pi) * len(R)) % len(R); i = np.floor(a).astype(int) % len(R); lim = R[i] * (1 - a % 1) + R[(i + 1) % len(R)] * (a % 1) - {'collar': -.001, 'pants': .010, 'top': .008}.get(p.name, .003); arm = p.W[:, [J[f'{x}_{q}'] for x in ('upperarm', 'lowerarm', 'hand') for q in 'lr']].sum(1)
+        k = np.clip(1.6 - abs(p.v[:, 1] - y) / (band * .5), 0, 1) * (arm < .3); k = np.where((p.v[:, 1] < y) & (arm < .3), 1, k) if p.name == 'top' else k; t = np.where(rr > lim, 1 + (lim / np.maximum(rr, 1e-6) - 1) * k, 1); p.v[:, 0] = d[:, 0] * t; p.v[:, 2] = d[:, 2] * t - .01
 def belt(r, width=0.075, pal='belt', lift=.017, knot=True, plaque=None, tails=.42):
     k = r.k; y = r.waist + .005; m = 48; a = np.linspace(0, 2 * np.pi, m, endpoint=False); d = np.stack([np.sin(a), 0 * a, np.cos(a)], 1); rings = []
     base = np.maximum.reduce([G.ring_radius(r.cv, _tors(r), np.array([0, y + o, -.01]), d) for o in (-width * .5 * k, 0, width * .5 * k)])
@@ -202,6 +208,11 @@ def belt(r, width=0.075, pal='belt', lift=.017, knot=True, plaque=None, tails=.4
         for sx, ln in ((-.012, tails), (.02, tails * .82)):
             x0 = -.055 * k; n = 8; yy = np.linspace(y, y - ln * k, n); zz = [_front_z(r, x0 + sx, yv, fz) + .012 for yv in yy]; p = np.stack([x0 + sx + np.sin(np.linspace(0, 2, n)) * .012, yy, zz], 1); v, f = G.ribbon(p, np.tile([0, 0, 1.], (n, 1)), .034 * k, .0025); out.append(Part(v, f, skirt_weights(r, v, r.waist, .1), pal, 'cloth', sway=np.clip((y - v[:, 1]) / (ln * k), 0, 1), name='tail'))
         if knot: v, f = sphere(12, 8); v = v * [.024, .02, .016] * k + [-.05 * k, y, _front_z(r, -.05 * k, y, fz) + .012]; out.append(Part(v, f, np.tile(W[0], (len(v), 1)), pal, 'cloth'))
+    def belt_z(x):
+        R = float(base[0])
+        for _ in range(3): q = math.asin(max(-.95, min(.95, x / R))) / (2 * math.pi) * m; i0 = math.floor(q); R = float(base[i0 % m] * (1 - q + i0) + base[(i0 + 1) % m] * (q - i0))
+        return math.sqrt(max(R * R - x * x, 1e-6)) - .01
+    r.belt_z = belt_z
     return out
 def _front_z(r, x, y, d):
     z = d
@@ -219,7 +230,7 @@ def trousers(r, loose=.03, gather=.34, wrap=True, low=.12, frames=35, pal='pants
     s, f, _, (w,) = cut(s, f, s[:, 1] - g, (w,))
     return Part(s, f, w, ['belt' if wrap and s[q, 1].mean() < g else pal for q in f], 'cloth', nrm=None, name='pants')
 def shoes(r, kind='cloth', top_y=.13):
-    k = r.k; sel = [f for f in r.tights if r.leg[f].min() > .6 and r.v[f, 1].min() < top_y * k]; v, f, w, _ = G.compact(r.v, sel, r.b.W); v, f, w = G.subdivide(v, f, w); n = G.normals(v, f); o = v + n * (.009 if kind != 'sandal' else .006); lo = o[:, 1] < .035 * k
+    k = r.k; sel = [f for f in r.tights if r.leg[f].min() > .6 and r.v[f, 1].min() < top_y * k]; v, f, w, _ = G.compact(r.v, sel, r.b.W); v, f, w = G.subdivide(v, f, w); n = G.normals(v, f); o = v + n * (.009 if kind != 'sandal' else .006) + (n * (.009 * np.clip((v[:, 1] / k - top_y + .12) / .06, 0, 1))[:, None] if kind == 'boot' else 0); lo = o[:, 1] < .035 * k
     # 趾頭撫平：鞋面取外包
     for sg in (1, -1):
         m = o[:, 0] * sg > 0; foot = m & (o[:, 1] < .07 * k); c = o[foot].mean(0); fx = o[foot]; t = (fx[:, 2] - fx[:, 2].min()) / np.ptp(fx[:, 2]); toe = np.clip((t - .72) / .28, 0, 1); x = fx[:, 0] - c[0]; lim = .045 * k * np.sqrt(np.clip(1 - toe ** 2.4 * .75, 0, 1)); fx[:, 0] = c[0] + np.clip(x, -lim, lim); fx[:, 1] += toe * .004; o[foot] = fx

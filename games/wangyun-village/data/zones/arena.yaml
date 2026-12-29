@@ -27,6 +27,10 @@ layout:
     - { k: sword_l, x: -8.4, z: 11.4, rot: 1.9 }
     - { k: sword_l, x: 9.4, z: 11.0, rot: 0.2 }
     - { k: dead_pine, x: 14.4, z: -9.4, rot: 2.0, s: 1.2 }
+    - { k: brazier, x: -5.8, z: -12.8, s: 1.5, fire: true }
+    - { k: brazier, x: 5.8, z: -12.8, s: 1.5, fire: true }
+    - { k: brazier, x: -14.4, z: 6.8, s: 1.4, fire: true }
+    - { k: brazier, x: 14.4, z: 7.2, s: 1.4, fire: true }
     - { k: stone_lantern, x: -3.8, z: 15.2 }
     - { k: stone_lantern, x: 3.8, z: 15.2 }
 shots:

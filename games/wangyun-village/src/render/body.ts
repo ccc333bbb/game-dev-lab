@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { AnimLib, nlerp, Pose } from './anim.ts';
+import { DRAPE_MAIN, DRAPE_PARS, DRAPE_POST, tagLegs } from './drape.ts';
 import { lin, patch, U } from './shared.ts';
 
 const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion();
 const PALN = 16;
-export interface CharMat { mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 } }
+export interface CharMat { mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 }; leg: { value: Float32Array }; legR: { value: Float32Array }; fwd: { value: THREE.Vector3 } }
 /** 量化座標還原：骨架靜止矩陣 × 反綁定矩陣就是頂點的還原矩陣。 */
 export function dequant(m: THREE.SkinnedMesh): THREE.Vector4 { const e = new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!).elements; return new THREE.Vector4(e[12], e[13], e[14], Math.hypot(e[0], e[1], e[2])); }
 /** 角色材質：調色盤＋種類碼；布有織紋、皮膚有透紅、頭髮有流向高光。 */
 export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
-  const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) };
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide }), {
-    key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq }, vPars: 'attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq;', vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
+  const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) }, leg = { value: new Float32Array(18) }, legR = { value: new Float32Array(5) }, fwd = { value: new THREE.Vector3(0, 0, 1) };
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
+    key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
 float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }`,
     fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? texture2D(tAtlas,vec2(vU2.x,vU2.y)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
@@ -26,7 +27,7 @@ float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),lengt
   else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
   else if(kd==4.){ c=base*(.8+.4*vn(rp*60.)); hB=vn(rp*90.)*.6; }
   else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }
-  else if(kd==9.){ float s=vn(vec2(vR.x*170.+vR.z*170.,vR.y*22.)); hB=s*4.; c=base*(.45+1.0*s); }
+  else if(kd==9.){ float hx=vR.x*1.1+vR.z*.9; float s=vn(vec2(hx*170.,vR.y*20.))*.45+vn(vec2(hx*430.+vR.y*30.,vR.y*34.))*.55; hB=s*3.; c=base*(.50+.95*s)*(.82+.36*vn(vR.xy*9.)); }
   else c=base*(.86+.26*vn(rp*40.));
   if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; }
   if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); diffuseColor=vec4(c,al); }`,
@@ -39,7 +40,7 @@ float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),lengt
     fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.)*.98+.01; totalEmissiveRadiance+=mix(vec3(.5,.75,.8),vec3(1.),.4)*smoothstep(uDis+.07,uDis,n)*.9; }`,
     fEnd: 'if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
   });
-  return { mat, pal, dis, hit, mist, dq };
+  return { mat, pal, dis, hit, mist, dq, leg, legR, fwd };
 }
 /** 影子也要套布料遮罩：髮片與溶解。 */
 interface Chain { b: THREE.Bone[]; lq: THREE.Quaternion[]; lp: THREE.Vector3[]; len: number[]; x: THREE.Vector3[]; o: THREE.Vector3[]; parent: THREE.Object3D; p0: THREE.Vector3 }
@@ -50,7 +51,7 @@ export class Body {
   look: THREE.Vector3 | null = null; private lookK = 0; private yaw = 0; private pitch = 0; talk = 0; private blinkT = 2; private t0 = Math.random() * 100; private rest: Record<string, THREE.Quaternion> = {}; lean = 0; leanF = 0; kick = V(); private kickV = V(); breath = 1; footIK = true; plant = 0; private sink = 0; seat = 0; pelvisY = 0; cloth = true; extra: THREE.SkinnedMesh[] = []; eyesShut = false; private feetY = [0, 0]; private pivot = 0; time = 0; private acc = 0;
   constructor(gltf: GLTF, public lib: AnimLib, atlas: THREE.Texture, colors: string[]) {
     const sc = SkeletonUtils.clone(gltf.scene); this.inner = sc; this.root.add(sc); const u = (gltf.scene.userData ?? {}) as { pelvisScale?: number; height?: number }; this.ps = u.pelvisScale ?? 1; this.height = u.height ?? 1.7; this.cm = charMaterial(atlas, colors); let a: THREE.SkinnedMesh | null = null, b: THREE.SkinnedMesh | null = null;
-    sc.traverse(o => { this.by.set(o.name, o); const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { m.material = this.cm.mat; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (/lo$/.test(m.name)) b = m; else a = m; } }); this.lod0 = a!; this.lod1 = b; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !/lo$/.test(m.name)) this.cm.dq.value.copy(dequant(m)); }); if (b) (b as THREE.SkinnedMesh).visible = false;
+    sc.traverse(o => { this.by.set(o.name, o); const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { m.material = this.cm.mat; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (/lo$/.test(m.name)) b = m; else a = m; } }); this.lod0 = a!; this.lod1 = b; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !/lo$/.test(m.name)) this.cm.dq.value.copy(dequant(m)); }); for (const m of [a, b] as (THREE.SkinnedMesh | null)[]) if (m) { const r = tagLegs(m); if (m === a && r.length) this.cm.legR.value.set(r); } if (b) (b as THREE.SkinnedMesh).visible = false;
     this.bones = lib.bones.map(d => (this.by.get(d.n) as THREE.Bone) ?? null); this.pose = new Pose(lib.bones.length); this.pose.copy(lib.rest); this.snap = new Pose(lib.bones.length);
     for (const n of ['eye_l', 'eye_r', 'lid_l', 'lid_r', 'jaw']) { const o = this.by.get(n); if (o) this.rest[n] = o.quaternion.clone(); }
     const chain = (names: string[]): Chain | null => { const bs = names.map(n => this.by.get(n) as THREE.Bone); if (bs.some(x => !x)) return null; const lp = bs.map(x => x.position.clone()), len = bs.map((_, i) => (i + 1 < bs.length ? lp[i + 1]!.length() : lp[i]!.length())); return len[0]! < 0.02 ? null : { b: bs, lq: bs.map(x => x.quaternion.clone()), lp, len, x: bs.map(V), o: bs.map(V), parent: bs[0]!.parent!, p0: V() }; };
@@ -78,7 +79,7 @@ export class Body {
     if (sp && s3) { tq.setFromAxisAngle(right, -br + this.leanF * 0.5 + this.kick.dot(fwd) * 0.5); tq3.setFromAxisAngle(fwd, -this.lean * 0.5 - this.kick.dot(right) * 0.5); this.rotW(sp, tq.multiply(tq3)); tq.setFromAxisAngle(right, -br * 1.4 + this.leanF * 0.3 + this.kick.dot(fwd) * 0.5); this.rotW(s3, tq); for (const [n, s] of [['clavicle_l', 1], ['clavicle_r', -1]] as const) { const c = this.by.get(n); if (c) { tq.setFromAxisAngle(fwd, s * br * 1.1); this.rotW(c, tq); } } pv.updateMatrixWorld(true); }
     if (this.plant > 0) { const lo = Math.min(...['foot_l', 'foot_r', 'ball_l', 'ball_r', 'calf_l', 'calf_r'].map(n => this.world(n, tv).y - (n[0] === 'f' ? 0.085 : n[0] === 'c' ? 0.055 : 0.025))) - this.root.position.y; this.sink += (lo * this.plant - this.sink) * Math.min(1, dt * 24); pv.position.y -= this.sink; pv.updateMatrixWorld(true); } else this.sink = 0; if (ground && this.footIK) this.feet(dt, ground, pv); this.gaze(dt, T);
     if (this.cloth) { this.acc = Math.min(0.05, this.acc + dt); if (!this.inited) { this.initCloth(); this.inited = true; } let n = 0; while (this.acc >= 1 / 60 && n < 3) { this.simCloth(1 / 60); this.acc -= 1 / 60; n++; } this.applyCloth(); } else this.restCloth();
-    this.root.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true); if (this.cm.legR.value[0]! > 0) { const L = this.cm.leg.value; ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].forEach((n, i) => this.world(n, tv).toArray(L, i * 3)); this.cm.fwd.value.set(0, 0, 1).applyQuaternion(this.root.quaternion); }
   }
   private feet(dt: number, ground: GroundFn, pv: THREE.Object3D) {
     const y0 = this.root.position.y, a = this.world('foot_l', V()), b = this.world('foot_r', V()), H = 0.085; const lift = [a, b].map(p => { const g = ground(p.x, p.z) - y0; return Math.max(-0.38, Math.min(0.38, g)) * Math.max(0, 1 - Math.max(0, p.y - y0 - H - 0.02) * 3.2); }); const k = Math.min(1, dt * 14); this.feetY[0]! += (lift[0]! - this.feetY[0]!) * k; this.feetY[1]! += (lift[1]! - this.feetY[1]!) * k; const drop = Math.min(this.feetY[0]!, this.feetY[1]!, 0); this.pivot += (drop - this.pivot) * Math.min(1, dt * 10); if (Math.abs(this.feetY[0]!) + Math.abs(this.feetY[1]!) + Math.abs(this.pivot) < 0.006) return;
@@ -102,7 +103,7 @@ export class Body {
   private initCloth() { this.each(c => { c.b.forEach((b, i) => b.quaternion.copy(c.lq[i]!)); c.b[0]!.updateMatrixWorld(true); c.p0.setFromMatrixPosition(c.b[0]!.matrixWorld); c.b.forEach((b, i) => { const nx = c.b[i + 1]; if (nx) c.x[i]!.setFromMatrixPosition(nx.matrixWorld); else c.x[i]!.copy(c.lp[i]!).applyMatrix4(b.matrixWorld); c.o[i]!.copy(c.x[i]!); }); }); }
   private caps: [THREE.Vector3, THREE.Vector3, number][] = Array.from({ length: 6 }, () => [V(), V(), 0]);
   private simCloth(h: number) {
-    const w = U.uWind.value, T = this.time + this.t0, sk = this.height / 1.7; let n = 0; const cap = (a: string, b: string, r: number) => { const c = this.caps[n++]!; this.world(a, c[0]); this.world(b, c[1]); c[2] = r * sk; }; cap('thigh_l', 'calf_l', 0.092); cap('thigh_r', 'calf_r', 0.092); cap('calf_l', 'foot_l', 0.066); cap('calf_r', 'foot_r', 0.066); cap('spine_03', 'neck_01', 0.135); { const c = this.caps[n++]!; this.world('neck_01', c[0]); this.world('head', c[1]); tv.copy(c[1]).sub(c[0]).normalize(); c[0].copy(c[1]).addScaledVector(tv, 0.045 * sk); c[1].addScaledVector(tv, 0.115 * sk); c[2] = 0.092 * sk; }
+    const w = U.uWind.value, T = this.time + this.t0, sk = this.height / 1.7; let n = 0; const cap = (a: string, b: string, r: number) => { const c = this.caps[n++]!; this.world(a, c[0]); this.world(b, c[1]); c[2] = r * sk; }; cap('thigh_l', 'calf_l', 0.092); cap('thigh_r', 'calf_r', 0.092); cap('calf_l', 'foot_l', 0.066); cap('calf_r', 'foot_r', 0.066); cap('spine_03', 'neck_01', 0.105); { const c = this.caps[n++]!; this.world('neck_01', c[0]); this.world('head', c[1]); tv.copy(c[1]).sub(c[0]).normalize(); c[0].copy(c[1]).addScaledVector(tv, 0.045 * sk); c[1].addScaledVector(tv, 0.115 * sk); c[2] = 0.092 * sk; }
     const rf = tq.identity(); this.by.get('pelvis')!.getWorldQuaternion(rf); const pq = Qn(), gx = (0.7 + 0.5 * Math.sin(T * 1.7)) * w.z;
     this.each((c, tail) => {
       c.parent.getWorldQuaternion(pq); const p0 = tv.copy(c.lp[0]!).applyMatrix4(c.parent.matrixWorld).clone(); const mvx = (p0.x - c.p0.x) * (tail ? 0.6 : 0.5), mvy = (p0.y - c.p0.y) * 0.8, mvz = (p0.z - c.p0.z) * (tail ? 0.6 : 0.5); c.p0.copy(p0); let prev = p0, wq = pq.multiply(c.lq[0]!); const stiff = tail ? 0.035 : 0.10;

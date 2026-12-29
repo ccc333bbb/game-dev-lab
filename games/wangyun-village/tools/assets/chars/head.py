@@ -63,6 +63,7 @@ class Head:
             out.append(Part(np.concatenate(V), F, np.concatenate(WW), 'hair', 'hair', cell(np.concatenate(U), 'hair'), sway=np.concatenate(Q), nrm=np.concatenate(NN), name=name))
         s.S = []; return out
     def combed(s, target, n=46, layers=2, w=.030, lift=.006, bulge=.010, az=(-180, 180), up=1.0, part=None):
+        if s.flat: lift, bulge, layers = .003, .001, 1
         """由髮際往 target 方向梳攏。part：中分／側分時前額先往兩側。"""
         T = np.asarray(target, float); T = T / np.linalg.norm(T)
         for L in range(layers):
@@ -75,15 +76,19 @@ class Head:
                     if part and abs(a) < 80: d = d + np.array([np.sign(a or 1) * part * math.sin(math.pi * t) * (1 - abs(a) / 80), 0, 0]); d /= np.linalg.norm(d)
                     pts.append(s.surf(d, lift * min(1, .15 + t * 4) + L * .0025 + bulge * math.sin(math.pi * min(1, t * 1.1)) * up)); ns.append(d)
                 s.strand(pts, w * s.k * s.rng.uniform(.85, 1.2), ns, taper=(.55, .55), v0=.0)
-    def loose(s, start, dirs, length, w, sway=.8, n=8, W=None, nrm=None, curl=.12): # 由起點依方向場往下垂
+        if part: # 補滿中分線，免得頭頂露出凹槽
+            for i in range(7):
+                a = (i / 6 * 2 - 1) * 9; d0 = s.az_dir(a, s.hairline(a)); om = math.acos(np.clip(d0 @ T, -1, 1)); ds = [(math.sin((1 - t) * om) * d0 + math.sin(t * om) * T) / math.sin(om) for t in np.linspace(0, 1, 9)]; s.strand([s.surf(d, lift * min(1, .15 + t * 4) + bulge * .72 * math.sin(math.pi * min(1, t * 1.1))) for d, t in zip(ds, np.linspace(0, 1, 9))], w * s.k, ds, taper=(.55, .55))
+    def loose(s, start, dirs, length, w, sway=.8, n=8, W=None, nrm=None, curl=.12, taper=(.7, .25), xlim=None): # 由起點依方向場往下垂
         p = np.asarray(start, float); pts = [p.copy()]
         for i in range(1, n):
             d = np.array([np.interp(i / (n - 1), np.linspace(0, 1, len(dirs)), [q[k] for q in dirs]) for k in range(3)]); d /= np.linalg.norm(d); p = p + d * length / (n - 1)
             for tr in (s.tree, getattr(s.r, 'top_tree', None)):
                 q = tr.find_nearest(Vector(p)) if tr else (None,)
                 if q[0] is not None and (Vector(p) - q[0]).dot(q[1]) < .012 and q[3] < .09: p = np.array(q[0] + q[1] * (.012 + s.rng.uniform(0, .006)))
+            if xlim is not None: x = xlim[0] + (xlim[1] - xlim[0]) * i / (n - 1); p[0] = np.clip(p[0], -x, x)
             pts.append(p.copy())
-        N = np.tile(nrm if nrm is not None else [0, 0, 1.], (n, 1)); s.strand(pts, w, N, sway=sway, W=W, curl=curl); return np.array(pts)
+        N = np.tile(nrm if nrm is not None else [0, 0, 1.], (n, 1)); s.strand(pts, w, N, sway=sway, W=W, curl=curl, taper=taper); return np.array(pts)
     def side_locks(s, length=.19, w=.0105, both=True):
         for q in (1, -1) if both else (1,):
             for j in range(2): p = s.surf(s.az_dir(q * (66 + j * 6), s.hairline(66) + .012), .006); s.loose(p, [[q * .25, -.7, .25], [q * .05, -1, .12], [-q * .08, -1, -.02]], (length - j * .03) * s.k, w * s.k, nrm=[q, 0, .5], sway=1.0)
@@ -101,8 +106,9 @@ class Head:
             p = np.array(h[0]) + np.array(h[1]) * .002; L = length * s.k * (1 - .55 * abs(q) ** 1.5) * s.rng.uniform(.8, 1.1); s.loose(p, [[q * .15, -.7, .45], [q * .02, -1, .08], [-q * .15, -1, -.05]], L, .016 * s.k, n=6, nrm=[q * .8, .1, 1], sway=.5)
         if must:
             for q in (-1, 1):
-                for j in range(4): h = T.ray_cast(Vector((q * (.004 + j * .0055) * s.k, s.mouth[1] + (.0105 - j * .0006) * s.k, .5)), Vector((0, 0, -1))); p = np.array(h[0]) + [0, 0, .0015]; s.loose(p, [[q * .75, -.5, .2], [q * .4, -.9, 0], [q * .05, -1, 0]], (.026 + .009 * j) * s.k, .009 * s.k, n=5, nrm=[q * .4, 0, 1], sway=.2)
-    def style(s, kind, seed=3, band='belt', pin=True):
+                for j in range(7): h = T.ray_cast(Vector((q * (.002 + j * .0036) * s.k, s.mouth[1] + (.0125 - j * .0007) * s.k, .5)), Vector((0, 0, -1))); p = np.array(h[0]) + [0, 0, .001]; s.loose(p, [[q * .95, -.35, .1], [q * .8, -.7, -.1], [q * .35, -1, -.1]], (.021 + .0035 * j) * s.k, .0085 * s.k, n=6, nrm=[q * .4, .2, 1], sway=.2, taper=(.6, .10), curl=.05)
+    def style(s, kind, seed=3, band='belt', pin=True, flat=False):
+        s.flat = flat
         s.rng = rnd(seed); s.S = []; out = [s.cap()]; k = s.k; up = np.array([0, .86, -.52]); crown = s.surf(up, .004)
         if kind in ('topknot', 'hero', 'gu'):
             s.combed(up, n=60, w=.030); c = crown + up / np.linalg.norm(up) * (.029 if kind == 'topknot' else .031) * k; out += s.bun(c, (.036, .037, .035), pin=pin, band=band, tilt=-28)
@@ -115,13 +121,13 @@ class Head:
                     W[:, J['head']] = np.clip(1 - W.sum(1), 0, 1); W /= W.sum(1, keepdims=True); s.loose(st, [[a * .3, -.2, -1], [a * .25, -1, -.35], [a * .05, -1, .10], [-a * .1, -1, .12]], L, .026 * k, n=n, nrm=[a * .5, .1, -1], sway=.5, W=W)
                 s.tail0 = c + np.array([0, -.012, -.03]) * k; s.tailL = (.36 if kind == 'hero' else .46) * k
         elif kind in ('long', 'lu'):
-            s.combed(np.array([0, .55, -.84]), n=48, w=.032, part=.35, bulge=.012); c = s.surf(np.array([0, .8, -.6]), .012); out += s.bun(c, (.030, .024, .028), pin='jade', band=None, tilt=-35) if kind == 'long' else s.bun(c + np.array([0, .02, 0]), (.022, .030, .022), pin='jade', band='metal', tilt=-20)
+            s.combed(np.array([0, .55, -.84]), n=48, w=.032, part=.22, bulge=.012); c = s.surf(np.array([0, .8, -.6]), .012); out += s.bun(c, (.030, .024, .028), pin='jade', band=None, tilt=-35) if kind == 'long' else s.bun(c + np.array([0, .02, 0]), (.022, .030, .022), pin='jade', band='metal', tilt=-20)
             n = 10; s.side_locks(.24 if kind == 'long' else .30, .012); sp = s.r
             for L in range(2):
                 for i in range(18):
-                    q = (i + .5 * L) / 17 * 2 - 1; az = 180 + q * 50; d = s.az_dir(az if az < 180 else az - 360, s.eye[1] + (.02 - .06 * (1 - abs(q)) - L * .02)); p = s.surf(d, .010 + L * .003); ln = (.46 if kind == 'long' else .62) * k * s.rng.uniform(.88, 1.05); W = np.zeros((n * 3, len(ALLJ)), np.float32); t = np.repeat(np.linspace(0, 1, n), 3) * 4 - .5
+                    q = (i + .5 * L) / 17 * 2 - 1; az = 180 + q * 44; d = s.az_dir(az if az < 180 else az - 360, s.eye[1] + (.02 - .06 * (1 - abs(q)) - L * .02)); p = s.surf(d, .010 + L * .003); ln = (.46 if kind == 'long' else .62) * k * s.rng.uniform(.88, 1.05); W = np.zeros((n * 3, len(ALLJ)), np.float32); t = np.repeat(np.linspace(0, 1, n), 3) * 4 - .5
                     for m in range(4): W[:, J[TAIL[m]]] = np.clip(1 - abs(t - m - .2), 0, 1)
-                    W[:, J['head']] = np.clip(1 - W.sum(1), 0, 1); W /= W.sum(1, keepdims=True); sx = d[0]; s.loose(p, [[sx * .2, -1, -.25], [sx * .12, -1, -.18], [-sx * .10, -1, -.06], [-sx * .15, -1, .05]], ln, .034 * k, n=n, nrm=[sx * .8, 0, -1], sway=.5, W=W)
+                    W[:, J['head']] = np.clip(1 - W.sum(1), 0, 1); W /= W.sum(1, keepdims=True); sx = d[0]; s.loose(p, [[sx * .1, -1, -.30], [-sx * .35, -1, -.30], [-sx * .45, -1, -.10], [-sx * .12, -1, .04], [0, -1, .04]], ln, .034 * k, n=n, nrm=[sx * .8, 0, -1], sway=.5, W=W, xlim=(.085 * k, .045 * k))
             s.tail0 = s.surf(np.array([0, -.1, -1]), .01); s.tailL = (.40 if kind == 'long' else .55) * k
         elif kind == 'buns':
             s.combed(np.array([.75, .55, -.35]), n=22, az=(0, 180), w=.032); s.combed(np.array([-.75, .55, -.35]), n=22, az=(-180, 0), w=.032)
@@ -137,7 +143,7 @@ class Head:
         a = np.linspace(0, 360, 36, endpoint=False); rg = []
         for t in np.linspace(0, 1, 9):
             row = []
-            for x in a: az = x if x <= 180 else x - 360; y0 = max(s.hairline(az), s.eye[1] + .10 * s.H) + .012; d0 = s.az_dir(az, y0); d = d0 * (1 - t) + np.array([0, 1, -.12]) * t; row.append(s.surf(d, .010 + .004 * math.sin(math.radians(x) * 7 + t * 5) * (1 - t) + .008 * math.sin(math.pi * t) + (.004 if t < .13 else 0)))
+            for x in a: az = x if x <= 180 else x - 360; y0 = max(s.hairline(az), s.eye[1] + .10 * s.H) + .012; d0 = s.az_dir(az, y0); d = d0 * (1 - t) + np.array([0, 1, -.12]) * t; row.append(s.surf(d, .013 + .003 * math.sin(math.radians(x) * 7 + t * 5) * (1 - t) + .008 * math.sin(math.pi * t) + (.004 if t < .13 else 0)))
             rg.append(row)
         v, f = G.tube(np.array(rg)); out = [Part(v, f, None, pal, 'cloth', bone='head', name='scarf')]
         if knot:

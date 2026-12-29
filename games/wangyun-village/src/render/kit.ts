@@ -58,6 +58,7 @@ export class Kit {
     for (const sx of [1, -1]) for (const sz of [1, -1]) { const A: V3 = [sx * xi, -yi, sz * Z], C: V3 = [sx * X, -yi, sz * zi], D: V3 = [sx * X, yi, sz * zi], F: V3 = [sx * xi, yi, sz * Z]; E((sx > 0 ? 'X' : 'x') + (sz > 0 ? 'Z' : 'z'), sx * sz > 0 ? [A, C, D, F] : [C, A, F, D], 'z'); }
     for (const sy of [1, -1]) for (const sz of [1, -1]) { const A: V3 = [-xi, sy * yi, sz * Z], C: V3 = [xi, sy * yi, sz * Z], D: V3 = [xi, sy * Y, sz * zi], F: V3 = [-xi, sy * Y, sz * zi]; E((sy > 0 ? 'Y' : 'y') + (sz > 0 ? 'Z' : 'z'), sy * sz > 0 ? [A, C, D, F] : [C, A, F, D], 'x'); }
     for (const sy of [1, -1]) for (const sx of [1, -1]) { const A: V3 = [sx * X, sy * yi, zi], C: V3 = [sx * X, sy * yi, -zi], D: V3 = [sx * xi, sy * Y, -zi], F: V3 = [sx * xi, sy * Y, zi]; E((sy > 0 ? 'Y' : 'y') + (sx > 0 ? 'X' : 'x'), sy * sx > 0 ? [A, C, D, F] : [C, A, F, D], 'z'); }
+    if (b > 0.03) for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) { const A: V3 = [sx * X, sy * yi, sz * zi], C: V3 = [sx * xi, sy * Y, sz * zi], D: V3 = [sx * xi, sy * yi, sz * Z]; E((sx > 0 ? 'X' : 'x') + (sy > 0 ? 'Y' : 'y') + (sz > 0 ? 'Z' : 'z'), sx * sy * sz > 0 ? [A, C, D, D] : [C, A, D, D], 'x'); }
   }
   /** 兩點間的方樑。 */
   beam(a: V3, b: V3, w: number, h: number, s: Surf, o: { bevel?: number; skip?: string; ao?: number } = {}) {

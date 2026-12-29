@@ -4,12 +4,12 @@ import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
 export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; flick?: number }
-export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label'; tilt?: number }
+export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label' | 'ink'; tilt?: number }
 export interface Smoke { x: number; y: number; z: number; k: number }
-export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string }[]; peeks: Peek[] }
+export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; flames: { x: number; y: number; z: number; s: number }[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string }[]; peeks: Peek[] }
 /** 敞開的門窗：看得進屋裡。fy 為屋內地板高。 */
 export interface Peek { x: number; y: number; z: number; rot: number; w: number; h: number; fy: number }
-export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], cloths: [], peeks: [] });
+export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], flames: [], cloths: [], peeks: [] });
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WOOD = '#6b4a35', DARK = '#4b362a';
 
