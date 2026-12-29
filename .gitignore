@@ -5,3 +5,4 @@ node_modules/
 *.glb
 *.gltf
 *.bin
+.cache/

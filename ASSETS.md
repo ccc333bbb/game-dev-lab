@@ -6,6 +6,62 @@ Repo 原創程式與文件採 MIT（見 LICENSE，草稿可改）。
 授權並補登記。二進位資產多數不進 git（連接器只能推
 文字檔），重建方式見 manifest 的 notes 欄。
 
+## ⚠ clone 後第一步（不做就是空村）
+
+二進位資產不進 git，所以 fresh clone 直接開
+`experiments/shushan-village/village-v13.html` 會看到
+空村：植被 0/24、主角與村民載入失敗、只剩房子地面。
+先跑資產抓取腳本（Node ≥ 18，解 zip 需 python3 或 unzip）：
+
+```bash
+node scripts/fetch-assets.mjs           # 抓缺的資產並校驗（53 件）
+node scripts/fetch-assets.mjs --check   # 只校驗清單
+```
+
+它從原始來源重抓 CC0 資產到正確路徑：Poly Pizza 逐件
+GLB（植被 24 款 + 狗/貓/雞 → `assets/perf/`）、Quaternius
+itch.io 免費 Standard 包三套（基底/動畫/服裝，免登入，
+zip 快取 `.cache/assets/`，抽 gltf/bin/貼圖 →
+`assets/villagers/`）。注意抓回的是**原版**資產：本地
+`assets/perf/` 曾做貼圖壓縮（≤512px）、村民貼圖曾降
+512px 並剝法線貼圖，原版較大但功能等價（壓縮流程見
+`framework/perf-optimization.md`）。原版 gltf 引用法線/
+ORM 貼圖且有 `_png` 後綴 bug，腳本已自動補齊與別名。
+
+網路受限環境需放行：`static.poly.pizza`、
+`quaternius.itch.io`（及其簽名 CDN）。放行不了就手動
+下載 Standard 包，把檔案放進對應目錄再跑 `--check`。
+
+### slashfx 劍光重建（無下載點）
+
+四元素劍光是 slashfx（MIT）依 `experiments/slashfx/*.toml`
+參數自產的 flipbook，png 不進 git。重建：
+
+```bash
+git clone https://github.com/KanghyuckMoon/slashfx
+cd slashfx && cargo build --release
+for e in swordcyan fire water lightning; do
+  ./target/release/slashfx flipbook --element \
+    ../game-dev-lab/experiments/slashfx/$e.toml \
+    --path sweep --out /tmp/slash-$e
+done
+# 把產出的 *_sweep.png 放到 experiments/slashfx/，
+# 再跑 node scripts/fetch-assets.mjs 複製到村莊 assets/
+```
+
+技能圖示 `assets/ui/skill_*.png` 是 sweep 幀裁切；
+缺時腳本以 sweep 圖代替（可用，僅較大）。
+
+### 基準圖 benchmark-dawn.webp
+
+`experiments/shushan-village/benchmark-dawn.webp` 是
+2026-12-27 用戶批准的清晨氛圍基準，來源是初版村莊
+`village.html` 的場景截圖（相機 34,30,50、目標 2,1,3、
+晨光 0xffe2b0、霧 55–150，參數寫在該檔場景段）。
+webp 不進 git；重建：起本地 server 開 `village.html`，
+等載入完成截圖存回同路徑，或直接以 v13 村莊全景
+截圖作新基準（須用戶重新批准才可換基準）。
+
 ## 🟢 可商用、免署名（CC0 / MIT / 公有領域）
 | 資產 | 來源 | 授權 | 用途 |
 |---|---|---|---|

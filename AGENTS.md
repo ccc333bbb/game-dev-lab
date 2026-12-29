@@ -5,6 +5,28 @@
 原型，單 HTML + Three.js）。動手前先讀完下面順序，不要
 跳過驗收標準自行放寬。
 
+## 環境與啟動（clone 後先做，否則是空村）
+
+二進位資產（GLB/gltf/bin/png/webp）不進 git。fresh
+clone 直接開村莊會是空村（植被 0/24、無主角村民）——
+這不是程式壞了，是資產還沒抓。順序：
+
+1. **同步**：fork 落後上游時先 Sync fork 再讀文件；
+   AGENTS.md / 最新 village 版本可能只在上游新 commit。
+2. **抓資產**：`node scripts/fetch-assets.mjs`
+   （Node ≥ 18；從 Poly Pizza + Quaternius itch.io 重抓
+   CC0 資產並校驗 53 件，詳見 ASSETS.md「clone 後第一步」。
+   網路受限需放行 static.poly.pizza、quaternius.itch.io。）
+3. **起 server**：`python3 -m http.server 8000`（repo 根目錄；
+   不能用 file://，ES module 與資產 fetch 會被擋）。
+4. **驗證**：開 `http://localhost:8000/experiments/shushan-village/village-v13.html`，
+   狀態列應顯示植被 24/24、村民 9、主角出現；按 Tab
+   開人物面板、空格揮劍、E 對話。對照
+   `benchmark-dawn.webp`（重建見 ASSETS.md）看氛圍。
+5. 劍光 flipbook 是自產資產、無下載點，缺時照 ASSETS.md
+   「slashfx 重建」用 cargo 重產；其餘缺件跑
+   `node scripts/fetch-assets.mjs --check` 看清單。
+
 ## 先讀順序
 1. `framework/goal-charter.md` — 大目標與驗收標準（用戶拍板）
 2. `framework/handover.md` — 架構地圖、接手指南、未完成清單
@@ -58,6 +80,6 @@
 - `framework/` 知識樹、拆解案例（cases/）、WBS
 - `skills/` 遊戲開發技能
 - `experiments/` 原型與試稿台；望雲村在
-  `experiments/shushan-village/`（最新 v11/v12，舊版在 archive/）
+  `experiments/shushan-village/`（最新 v13（v11/v12 保留），舊版在 archive/）
 - `games/` 遊戲正式版位置說明（見 games/README.md）
 - `templates/` 共用模板
