@@ -1,0 +1,25 @@
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { raining: true }, node: rain }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 河南岸的田，今年雨水足。種田和練劍一樣，急不得。 ]
+    options: &hub
+      - { label: 山上的霧……, when: { and: [{ quest: main, stage: ask }, { not: { var: npc.farmer_fog, value: true } }] }, next: fog }
+      - { label: 掌櫃想要茶青，能讓我摘一些嗎？, when: { and: [{ quest: tea, stage: active }, { not: { var: npc.farmer_ok, value: true } }] }, next: tea }
+      - { label: 告辭 }
+  rain: { lines: [ 進來躲躲。茶樹喝飽了，人也歇一歇。 ], options: *hub }
+  fog:
+    lines: [ 別人罵霧，我不罵。望雲的茶，靠的就是這口霧。, 我爹說過，山頂壓著東西。壓得住，霧是茶；壓不住，霧就是霧。, 這兩年，茶淡了。你明白我的意思？ ]
+    onEnter: [ { set_var: npc.farmer_fog, value: true }, { set_var: global.hint_tea, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
+  tea:
+    lines: [ 摘，三把。一芽兩葉，掐，別扯。, 亮著露水的那幾叢正好。扯壞一棵，我記你三年。 ]
+    onEnter: [ { set_var: npc.farmer_ok, value: true } ]
+  after:
+    lines: [ （他捻起一片葉子，嚼了嚼，望著山。） ]
+    options:
+      - { label: 今年的茶怎麼樣？, when: { var: global.ending, value: broken }, next: tea_gone }
+      - { label: 今年的茶怎麼樣？, when: { not: { var: global.ending, value: broken } }, next: tea_good }
+  tea_gone: { lines: [ 沒那個味了。……也好。, 茶沒味，人還在。我種點別的。 ] }
+  tea_good: { lines: [ 還是那口霧，不多不少。, 替我謝謝山上的人。就說，頭一茬給他們留著。 ] }

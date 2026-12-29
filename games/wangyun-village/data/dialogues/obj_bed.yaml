@@ -1,0 +1,10 @@
+entries: [ { node: bed } ]
+nodes:
+  bed:
+    speaker: —
+    lines: [ 床板硬，被子曬過。枕頭底下壓著一張舊酒帳：三罈，沈。 ]
+    options:
+      - { label: 歇到清晨, effects: [{ wait_until: '05:40' }, { full_restore: true }, { signal: cutscene, arg: sleep }] }
+      - { label: 歇到黃昏, effects: [{ wait_until: '17:20' }, { full_restore: true }, { signal: cutscene, arg: sleep }] }
+      - { label: 歇到入夜, effects: [{ wait_until: '19:40' }, { full_restore: true }, { signal: cutscene, arg: sleep }] }
+      - { label: 不睡 }

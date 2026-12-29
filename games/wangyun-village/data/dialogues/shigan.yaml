@@ -1,0 +1,43 @@
+entries:
+  - { when: { var: npc.shigan, value: yield }, node: verdict }
+  - { when: { var: npc.shigan, value: friend }, node: friend }
+  - { when: { var: npc.shigan, value: spared }, node: spared }
+  - { node: stop }
+nodes:
+  stop:
+    lines: [ 站住。這條路，往上是死路，往下是活路。你挑一條。 ]
+    options:
+      - { label: 我挑往上的, ink: red, next: fight }
+      - { label: 石榴讓我帶句話：她沒餓著, ink: red, when: { var: npc.shiliu, value: friend }, next: daughter }
+      - { label: 我見過你女兒, ink: red, when: { and: [{ var: npc.shiliu_met, value: true }, { not: { var: npc.shiliu, value: friend } }] }, next: doubt }
+      - { label: 山上有什麼，讓你守在這兒？, next: why }
+      - { label: （退開）}
+  why: { lines: [ 霧。它吃了我一個村子，三十二戶。, 我不守著，下一個上去的，就是下一個穿著人衣裳往下走的東西。你懂不懂？ ], next: stop }
+  fight:
+    lines: [ 好。那就別怪我的刀沒長眼。 ]
+    onEnter: [ { set_var: global.shigan_fight, value: true }, { signal: duel, arg: shigan1 } ]
+  doubt:
+    lines: [ （他的刀抖了一下。）, 你把她怎麼了？ ]
+    options:
+      - { label: 福伯追出去送饅頭，她跑了, when: { var: npc.shiliu, value: gone }, next: fight_angry }
+      - { label: 她在村裡，還躲著, when: { not: { var: npc.shiliu, value: gone } }, next: fight_angry }
+  fight_angry:
+    lines: [ 我不信你。山上下來的，嘴裡都是霧。 ]
+    onEnter: [ { set_var: global.shigan_fight, value: true }, { signal: duel, arg: shigan1 } ]
+  daughter:
+    lines:
+      - （刀尖慢慢垂到地上。）
+      - ……她娘的胭脂盒，還在不在？
+      - 在。福伯家後門不上栓，鍋裡有粥。她說她會刻獅子了，像貓。
+      - （他背過身去，肩膀動了很久。）
+      - 弟兄們，把路讓開。……你上去，我不攔。這個你帶著，劍塚門口撿的。該是你們的東西。
+    onEnter: [ { set_var: npc.shigan, value: friend }, { add_item: half_jade }, { xp: 90 }, { chronicle: 石敢放下了刀。他問的是一個胭脂盒。 } ]
+  verdict:
+    lines: [ （他跪在地上，刀落在一邊。）, 動手吧。我擋了你的路，沒什麼好說的。……山下村西有間空屋。你要是路過，別嚇著裡頭的人。 ]
+    options:
+      - { label: 路我走，命你留著, ink: red, effects: [{ set_var: npc.shigan, value: spared }, { xp: 40 }, { chronicle: 饒了石敢。他說山下空屋裡有人。 }], next: spare }
+      - { label: （出劍）, ink: red, effects: [{ set_var: npc.shigan, value: slain }, { gold: 60 }, { add_item: iron_ore, count: 2 }, { chronicle: 殺了石敢。山道上安靜得很。 }], next: slay }
+  spare: { lines: [ ……你跟十年前那個人，說話一個樣。, 劍塚門口撿的，拿去。上頭那位要是認出這塊牌子，或許手會慢半分。 ], onEnter: [ { add_item: half_jade } ] }
+  slay: { speaker: —, lines: [ 篝火塌下去一塊。剩下的人不見了。, 他懷裡掉出一隻石刻的小獅子，還沒刻完，像貓。 ] }
+  friend: { lines: [ 我把火添旺一點。你下山的時候，看得見。 ] }
+  spared: { lines: [ 路給你讓開了。……往上走，別跟霧裡的人搭話。 ] }

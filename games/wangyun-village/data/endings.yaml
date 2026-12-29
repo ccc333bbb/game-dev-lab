@@ -1,0 +1,38 @@
+# 結局的字幕。每頁一段，條件成立才出現；scene 是渲染層的機位名。
+broken:
+  name: 晴
+  pages:
+    - { scene: arena, text: 劍斷的聲音很輕，像冰裂。霧從山頂散開，散了整整一夜。 }
+    - { scene: village_dawn, text: 第二天早上，望雲村的人推開窗，頭一回看清山的樣子。 }
+    - { scene: tea, text: 茶樹還綠著，只是再也沒有那股味道。老農把最好的幾棵移走，改種了桑。 }
+    - { scene: bridge, text: 顧長亭在橋上站到半夜，才想起不必站了。他坐下來，把鞋脫了，把腳伸進水裡。 }
+    - { scene: village_dawn, when: { quest: herb, stage: cured }, text: 王大娘不咳了。她把霧裡穿過的衣裳都洗了一遍，晾滿了整個院子。 }
+    - { scene: gate, text: 陸聽雪跟著貨郎往北走。她說想看看，沒有霧的地方，雪是什麼聲音。 }
+guard:
+  name: 守
+  pages:
+    - { scene: arena, text: 你把手搭上劍柄。霧沉下去，像一頭獸，認了新的主人。 }
+    - { scene: gate, text: 陸聽雪下山那天，走得很慢。每走幾步，就回頭看一眼。 }
+    - { scene: bridge, text: 橋頭的劍聲停了。如今，劍聲從山頂傳下來，二更起，五更歇。 }
+    - { scene: village_dawn, text: 每月初一，有人把一包茶、兩個饅頭放在柴門邊。有時候，還有一只紙鳶掛在門上。 }
+    - { scene: arena, text: 第三年春天，你發現自己想了很久，才想起掌櫃姓什麼。 }
+    - { scene: arena, text: 不要緊。你把那個字刻在石頭上。許。 }
+oath:
+  name: 同守
+  pages:
+    - { scene: arena, text: 三個人，一把劍。一人守，二人醒。誰累了，就換誰。 }
+    - { scene: inn, text: 客棧角落那張桌子，擺了四個杯子。空的那個，掌櫃每天都擦。 }
+    - { scene: tea, text: 那年的雲霧茶，是二十年來最好的一茬。老農把頭一斤封好，送上了山。 }
+    - { scene: village_dawn, when: { quest: herb, stage: cured }, text: 王大娘不咳了。她開始攔著小豆子，不許她天天往山上跑。攔不住。 }
+    - { scene: bridge, text: 橋上再沒有人整夜站著。偶爾有，是顧長亭喝多了，在跟橋下的水說話。 }
+    - { scene: gate, text: 祠堂第三塊牌位，還是空白的。陸聽雪說，不急，慢慢想個好聽的名字。 }
+common:
+  name: 眾人
+  pages:
+    - { scene: gate, when: { var: npc.shigan, value: friend }, text: 石敢下山那天，懷裡揣著一隻石獅子。石榴說像貓。他說，本來就是貓。 }
+    - { scene: gate, when: { and: [{ var: npc.shigan, value: spared }, { not: { quest: thief, stage: reported } }] }, text: 石敢在村西空屋門口站了一夜，天亮才敢敲門。 }
+    - { scene: gate, when: { and: [{ var: npc.shigan, value: spared }, { quest: thief, stage: reported }] }, text: 石敢沿著山道找了很久。後來有人看見，他牽著一個孩子，往南去了。 }
+    - { scene: gate, when: { var: npc.shigan, value: slain }, text: 村西空屋的窗紙，一直沒有補。有人說夜裡聽見裡頭在刻石頭。刻了一個冬天，就沒聲音了。 }
+    - { scene: village_dawn, when: { quest: kite, stage: remade }, text: 有一只紙鳶越過祠堂，肚皮上寫著半句詩。書生追著它跑出了村口，那年他考上了。 }
+    - { scene: village_dawn, when: { quest: chess, stage: solved }, text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
+    - { scene: village_dawn, when: { quest: tea, stage: swindled }, text: 許掌櫃始終沒提那包粗茶的事。只是後來每回給你倒的，都是白水。 }

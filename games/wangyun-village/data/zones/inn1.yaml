@@ -1,0 +1,75 @@
+name: 望雲客棧
+kind: interior
+size: [14, 10]
+bounds: [-7, -5, 7, 5]
+music: village
+ambience: inn
+surface: wood
+spawns:
+  door: { pos: [0, 3.9], face: 3.14 }
+  stairs: { pos: [4.6, -0.6], face: 0 }
+places:
+  exit: { pos: [0, 4.0] }
+  mid: { pos: [-0.2, 1.4] }
+  counter: { pos: [-4.4, -3.75], face: 0 }
+  stairs_foot: { pos: [5.6, -0.9], face: 3.14 }
+  aw: { pos: [-3.9, 0.5] }
+  aw2: { pos: [-5.5, 0.7] }
+  ae: { pos: [3.8, 0.5] }
+  ae2: { pos: [5.4, 0.7] }
+  ce1: { pos: [-2.1, -2.0] }
+  ce2: { pos: [-2.2, -3.75] }
+  hn: { pos: [1.65, -3.2] }
+  counter_front: { pos: [-4.4, -1.9], face: 3.14 }
+  seat_w: { pos: [-5.2, 1.9], face: 1.571, seat: true }
+  seat_w2: { pos: [-2.8, 1.9], face: -1.571, seat: true }
+  seat_e: { pos: [2.6, 1.9], face: 1.571, seat: true }
+  seat_e2: { pos: [5.0, 1.9], face: -1.571, seat: true }
+  seat_n: { pos: [0.6, -3.4], face: 0, seat: true }
+  hearth: { pos: [1.9, -1.6], face: 3.14 }
+links:
+  - [exit, mid]
+  - [mid, aw]
+  - [aw, counter_front]
+  - [aw, aw2]
+  - [aw2, seat_w]
+  - [mid, seat_w2]
+  - [mid, ce1]
+  - [ce1, ce2]
+  - [ce2, counter]
+  - [ce1, counter_front]
+  - [mid, ae]
+  - [ae, ae2]
+  - [ae2, seat_e2]
+  - [hearth, stairs_foot]
+  - [mid, seat_e]
+  - [mid, hearth]
+  - [hearth, hn]
+  - [hn, seat_n]
+portals:
+  - { id: out, pos: [0, 4.9], r: 1.2, label: 出門, to: [village, inn1] }
+  - { id: up, pos: [5.6, -1.2], r: 1.2, label: 上樓, to: [inn2, stairs] }
+layout:
+  style: inn
+  props:
+    - { k: counter, x: -4.4, z: -2.8, rot: 0 }
+    - { k: shelf_tall, x: -5.6, z: -4.6, rot: 0 }
+    - { k: shelf_tall, x: -3.4, z: -4.6, rot: 0 }
+    - { k: stairs, x: 5.8, z: -3.2, rot: 0 }
+    - { k: table, x: -4.0, z: 1.9 }
+    - { k: stool, x: -5.2, z: 1.9 }
+    - { k: stool, x: -2.8, z: 1.9 }
+    - { k: stool, x: -4.0, z: 3.1 }
+    - { k: table, x: 3.8, z: 1.9 }
+    - { k: stool, x: 2.6, z: 1.9 }
+    - { k: stool, x: 5.0, z: 1.9 }
+    - { k: stool, x: 3.8, z: 3.1 }
+    - { k: table_s, x: 0.6, z: -2.6 }
+    - { k: stool, x: 0.6, z: -3.4 }
+    - { k: jars, x: -1.4, z: -4.5, rot: 0 }
+    - { k: pillar, x: -2.2, z: -0.4 }
+    - { k: pillar, x: 2.6, z: -0.4 }
+    - { k: screen, x: 3.2, z: -3.9, rot: 0.2 }
+shots:
+  hall: { eye: [5.6, 3.3, 4.6], look: [-3.0, 0.9, -2.6], fov: 58, player: [-0.4, 1.0, 3.5] }
+  counter: { eye: [-1.4, 1.8, 0.6], look: [-4.8, 1.2, -4.2], fov: 50 }

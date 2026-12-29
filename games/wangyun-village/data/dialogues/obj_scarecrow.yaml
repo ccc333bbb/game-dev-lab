@@ -1,0 +1,6 @@
+entries:
+  - { when: { var: global.scarecrow, value: true }, node: empty }
+  - { node: bag }
+nodes:
+  bag: { speaker: —, lines: [ 稻草人腰間別著個布包，不像是老農的針腳。, 裡頭十五文，一張字條：「借了三棵菜。錢先放這兒。石」 ], onEnter: [ { set_var: global.scarecrow, value: true }, { gold: 15 }, { xp: 10 } ] }
+  empty: { speaker: —, lines: [ 稻草人張著手，像要抱誰。 ] }

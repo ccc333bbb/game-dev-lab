@@ -1,0 +1,51 @@
+entries:
+  - { when: { var: global.boss_down, value: true }, node: wake }
+  - { node: meet }
+nodes:
+  meet:
+    speaker: 陸聽雪
+    lines:
+      - （白衣人背對著你，手搭在巨劍上。霧從她袖口流出來。）
+      - 又來一個。這回，穿的是誰的衣裳？
+    options:
+      - { label: 沈孤鴻的徒弟，沈雲歸, next: name }
+      - { label: （舉起合在一起的劍穗）, next: name }
+      - { label: 小豆子讓我謝謝你, when: { var: global.hint_lu, value: true }, next: child }
+  child: { speaker: 陸聽雪, lines: [ （霧停了一瞬。）, ……她長高了嗎。 ], next: name }
+  name:
+    speaker: 陸聽雪
+    lines: [ 師兄說去去就回。每一個上來的，都說自己是他。, 我分不清了。劍分得清。, 拔劍吧。 ]
+    options:
+      - { label: 得罪了, ink: red, effects: [{ set_var: global.boss_ready, value: true }, { set_var: global.boss_active, value: true }, { signal: duel, arg: lu }] }
+      - { label: 我再想想 }
+  wake:
+    speaker: 陸聽雪
+    lines:
+      - （她靠著劍坐下來，像一個走了很遠的人。眼睛裡的白，退了。）
+      - ……是你啊。不是霧。師兄的流光，你使得比他好看。
+      - 我記得這十年，像記得一場很長的雪。
+      - 劍不能沒有人。我守不動了。你說，怎麼辦？
+    options:
+      - { label: 斷劍。讓霧散了，誰也不用再守, ink: red, next: broken_ask }
+      - { label: 我來守。您下山去看看, ink: red, next: guard_ask }
+      - { label: 三個人一起守。這是您自己寫的, ink: red, when: { var: npc.gu_told, value: true }, next: oath }
+      - { label: 誓書在這裡……可是還少一個人, when: { and: [{ has_item: oath_scroll }, { not: { var: npc.gu_told, value: true } }] }, next: alone }
+      - { label: 讓我想一想 }
+  alone: { speaker: 陸聽雪, lines: [ （她看著那三個名字，笑了一下。）, 傻子，誓書要三個人在，才算數。長亭知道嗎？, 你去告訴他。我還撐得住一會兒。碑那裡，他多半在。 ] }
+  broken_ask:
+    speaker: 陸聽雪
+    lines: [ 斷了，霧會散，散得乾乾淨淨。望雲的茶也就只是茶了，村裡人要換個活法。, 你想好了？ ]
+    options:
+      - { label: 人比茶要緊, ink: red, effects: [{ set_var: global.ending, value: broken }, { quest_stage: [main, complete] }, { signal: ending, arg: broken }] }
+      - { label: 再想想, next: wake }
+  guard_ask:
+    speaker: 陸聽雪
+    lines: [ 一個人守，十年就是我這樣。你還沒看過幾回春天。, 你想好了？ ]
+    options:
+      - { label: 師父欠的，我來還, ink: red, effects: [{ set_var: global.ending, value: guard }, { quest_stage: [main, complete] }, { signal: ending, arg: guard }] }
+      - { label: 再想想, next: wake }
+  oath:
+    speaker: 陸聽雪
+    lines: [ （石階上有腳步聲。顧長亭站在霧裡，沒有拔劍。）, ……長亭。你頭髮白了。, 你也是。, （三個人的手，先後搭上劍柄。霧低下去，低到腳踝，像一隻聽話的老狗。） ]
+    options:
+      - { label: 一人守，二人醒, ink: red, effects: [{ set_var: global.ending, value: oath }, { quest_stage: [main, complete] }, { signal: ending, arg: oath }] }

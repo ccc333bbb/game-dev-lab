@@ -1,0 +1,127 @@
+// 地形高度與可走範圍。純函數，模擬（腳底高度、碰撞）與渲染（地面網格、水、橋）共用。
+export const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const fract = (v: number) => v - Math.floor(v);
+const h2 = (x: number, z: number) => fract(Math.sin(x * 127.1 + z * 311.7) * 43758.5453);
+export function noise2(x: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v;
+}
+export const fbm = (x: number, z: number) => noise2(x, z) * 0.55 + noise2(x * 2.17, z * 2.17) * 0.28 + noise2(x * 4.63, z * 4.63) * 0.17;
+
+export interface Terrain {
+  height(x: number, z: number): number;        // 腳底高度（含橋面、台階）
+  ground(x: number, z: number): number;        // 地面網格高度（不含橋）
+  walkable(x: number, z: number): boolean;
+  surface(x: number, z: number): 'grass' | 'dirt' | 'stone' | 'wood' | 'mud' | 'snow';
+}
+
+// ---------- 望雲村 ----------
+export const riverC = (x: number) => 17.5 + Math.sin(x * 0.11) * 1.8;
+export const RIVER_HALF = 3.1;
+export const roadEW = (x: number) => Math.sin(x * 0.10) * 1.1;
+export const roadNS = (z: number) => 1.5 + Math.sin(z * 0.12) * 0.9;
+export const BRIDGE = { x: roadNS(17.5), z: riverC(roadNS(17.5)), len: 11, w: 2.8 };
+export const PIER = { x: 31, z0: 12.2, z1: 17.0, w: 2.4 };
+export const STEPS = { x: 0.4, w: 4.4, z0: -12.6, z1: -17.4, h: 2.6 };
+/** 往山道的小徑中心線（村西北）。 */
+export const trailX = (z: number) => -21.5 + Math.sin(z * 0.16) * 1.4;
+
+function villageGround(x: number, z: number): number {
+  const plaza = Math.hypot(x, z), flat = smooth(8, 20, plaza);
+  let y = (Math.sin(x * 0.3) * Math.cos(z * 0.26) * 0.28 + Math.sin(x * 0.11 + z * 0.13) * 0.4) * flat;
+  // 主街壓平
+  y *= 1 - 0.75 * (1 - smooth(2, 5, Math.abs(z - roadEW(x))));
+  // 北側祠堂台地：中段是擋土牆，兩翼是緩坡
+  const wing = smooth(16, 20, Math.abs(x)), wall = smooth(-17.1, -17.7, z), slope = smooth(-9, -25, z);
+  y = y * (1 - smooth(-14, -18, z) * 0.7) + STEPS.h * (wall * (1 - wing) + slope * wing);
+  const rd = Math.abs(z - riverC(x));
+  if (rd < 5.4) y = y * smooth(2.4, 5.4, rd) - 1.45 * (1 - smooth(1.7, 4.6, rd));
+  // 南岸茶壟梯田
+  if (z > 24) { const t = (z - 25) / 3.1, step = Math.floor(t) + smooth(0.72, 1, fract(t)); y += Math.max(0, step + 0.5) * 0.62 * smooth(24, 26, z) * smooth(4, 9, Math.hypot(x - 17, z - 29)); }
+  // 四周山勢
+  const out = Math.max(smooth(41, 70, Math.abs(x)), smooth(-35, -66, z), smooth(42, 72, z));
+  y += out * (13 + fbm(x * 0.05 + 7, z * 0.05) * 17);
+  return y;
+}
+const onBridge = (x: number, z: number) => Math.abs(x - BRIDGE.x) < BRIDGE.w / 2 && Math.abs(z - BRIDGE.z) < BRIDGE.len / 2 + 0.4;
+export const bridgeY = (z: number) => { const t = Math.max(0, Math.min(1, (z - BRIDGE.z + BRIDGE.len / 2) / BRIDGE.len)); return Math.sin(t * Math.PI) * 1.35 + 0.12; };
+const onPier = (x: number, z: number) => Math.abs(x - PIER.x) < PIER.w / 2 && z > PIER.z0 && z < PIER.z1;
+const village: Terrain = {
+  ground: villageGround,
+  height(x, z) {
+    if (onBridge(x, z)) return Math.max(bridgeY(z), villageGround(x, z));
+    if (onPier(x, z)) return 0.22;
+    if (Math.abs(x - STEPS.x) < STEPS.w / 2 && z < STEPS.z0 && z > STEPS.z1 - 0.4) return STEPS.h * Math.min(1, (STEPS.z0 - z) / (STEPS.z0 - STEPS.z1));
+    return villageGround(x, z);
+  },
+  walkable(x, z) {
+    if (x < -40 || x > 37 || z < -33.5 || z > 38) return false;
+    if (Math.abs(z - riverC(x)) < RIVER_HALF - 0.1) return onBridge(x, z) || onPier(x, z);
+    return true;
+  },
+  surface(x, z) {
+    if (onBridge(x, z) || (Math.abs(x - STEPS.x) < 2.4 && z < -12 && z > -19)) return 'stone';
+    if (onPier(x, z)) return 'wood';
+    if (Math.hypot(x, z) < 6.6) return 'stone';
+    if (Math.abs(z - riverC(x)) < 5) return 'mud';
+    if (Math.abs(z - roadEW(x)) < 2.2 || (z > 0 && Math.abs(x - roadNS(z)) < 1.8)) return 'dirt';
+    return 'grass';
+  },
+};
+
+// ---------- 望雲山道 ----------
+export const TRAIL: [number, number, number][] = [ // x z y
+  [0, 64, 0], [2, 50, 1.2], [-6, 36, 2.8], [-2, 21, 4.8], [10, 11, 6.6], [15, -4, 8.2], [6, -19, 10.2], [-8, -28, 11.6], [-17, -42, 13.8], [-7, -56, 15.8], [3, -69, 17.8], [3, -84, 19.6]];
+export const CLEARINGS: { id: string; x: number; z: number; r: number; y: number }[] = [
+  { id: 'bamboo', x: -6, z: 36, r: 8.5, y: 2.8 }, { id: 'cliff', x: 14, z: -3, r: 8.5, y: 8.2 },
+  { id: 'camp', x: -8, z: -28, r: 10.5, y: 11.6 }, { id: 'stele', x: -7, z: -56, r: 9.5, y: 15.8 },
+  { id: 'spring', x: -15, z: 19, r: 4.6, y: 5.0 }, { id: 'pine', x: 19, z: -21, r: 4.0, y: 10.4 }, { id: 'gate', x: 3, z: -82, r: 5.5, y: 19.6 }];
+const NOOKS: [number, number, number, number, number, number][] = [[-2, 21, 4.8, -15, 19, 5.0], [6, -19, 10.2, 19, -21, 10.4]];
+export const TRAIL_HALF = 2.5;
+export function trailNearest(x: number, z: number): { d: number; y: number } {
+  let d = Infinity, y = 0;
+  const seg = (ax: number, az: number, ay: number, bx: number, bz: number, by: number, slack: number) => {
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const q = Math.hypot(x - ax - dx * t, z - az - dz * t) + slack; if (q < d) { d = q; y = ay + (by - ay) * t; }
+  };
+  for (let i = 1; i < TRAIL.length; i++) { const a = TRAIL[i - 1]!, b = TRAIL[i]!; seg(...a, ...b, 0); }
+  for (const n of NOOKS) seg(...n, 1.1);
+  for (const c of CLEARINGS) { const q = Math.max(0, Math.hypot(x - c.x, z - c.z) - c.r + TRAIL_HALF); if (q < d) { d = q; y = c.y; } }
+  return { d, y };
+}
+const trail: Terrain = {
+  ground(x, z) {
+    const n = trailNearest(x, z), w = TRAIL_HALF;
+    const base = 8.6 - z * 0.145 - x * 0.62 + (fbm(x * 0.09, z * 0.09) - 0.5) * 9;
+    const k = smooth(w * 0.9, w + 6.5, n.d);
+    const bank = n.d > w ? Math.min(3.2, (n.d - w) * 0.8) * (x < 6 - z * 0.05 ? 1 : -0.6) : 0;
+    return n.y + (fbm(x * 0.5, z * 0.5) - 0.5) * 0.35 + bank * (1 - k) * smooth(w, w + 1.5, n.d) + (base - n.y) * k;
+  },
+  height(x, z) { return trail.ground(x, z); },
+  walkable: (x, z) => trailNearest(x, z).d < TRAIL_HALF + 0.2 && z < 63.5 && z > -86,
+  surface: (x, z) => (z < -48 ? 'stone' : trailNearest(x, z).d < 1.8 ? 'dirt' : 'grass'),
+};
+
+// ---------- 劍塚 ----------
+export const ARENA = { r: 17, steps: { z0: 16, z1: 27, w: 3.2, drop: 3.4 } };
+const arena: Terrain = {
+  ground(x, z) {
+    const r = Math.hypot(x, z), s = ARENA.steps;
+    let y = (fbm(x * 0.35, z * 0.35) - 0.5) * 0.16 - smooth(ARENA.r + 1.6, ARENA.r + 9, r + (fbm(x * 0.2, z * 0.2) - 0.5) * 5) * 26;
+    if (Math.abs(x) < s.w + 1.5 && z > s.z0) { const t = Math.max(0, Math.min(1, (z - s.z0) / (s.z1 - s.z0))); const k = smooth(s.w + 1.5, s.w - 0.2, Math.abs(x)); y = y * (1 - k) - s.drop * t * k; }
+    if (z < -ARENA.r) y += smooth(-ARENA.r, -ARENA.r - 12, z) * 34 * smooth(26, 8, Math.abs(x)); // 北面山壁
+    return y;
+  },
+  height(x, z) { return arena.ground(x, z); },
+  walkable: (x, z) => Math.hypot(x, z) < ARENA.r || (Math.abs(x) < ARENA.steps.w - 0.5 && z > 0 && z < ARENA.steps.z1 - 0.5),
+  surface: () => 'stone',
+};
+
+const interior = (w: number, d: number): Terrain => ({
+  ground: () => 0, height: () => 0, surface: () => 'wood',
+  walkable: (x, z) => Math.abs(x) < w / 2 && Math.abs(z) < d / 2,
+});
+export function terrainOf(kind: string, size?: [number, number]): Terrain {
+  if (kind === 'village') return village; if (kind === 'trail') return trail; if (kind === 'arena') return arena;
+  return interior(size?.[0] ?? 10, size?.[1] ?? 8);
+}

@@ -1,0 +1,40 @@
+name: 回春堂
+kind: interior
+size: [10, 8]
+bounds: [-5, -4, 5, 4]
+music: village
+ambience: shop
+surface: wood
+spawns:
+  door: { pos: [0, 2.9], face: 3.14 }
+places:
+  exit: { pos: [0, 3.0] }
+  desk: { pos: [-1.6, -2.8], face: 0 }
+  desk_front: { pos: [-0.9, -0.9], face: 3.14 }
+  c1: { pos: [0.6, -0.8] }
+  c2: { pos: [0.6, -2.8] }
+  mortar: { pos: [2.8, -1.0], face: 2.2 }
+  bed_side: { pos: [2.4, 1.2], face: 1.571 }
+links:
+  - [exit, c1]
+  - [c1, desk_front]
+  - [c1, c2]
+  - [c2, desk]
+  - [exit, mortar]
+  - [exit, bed_side]
+portals:
+  - { id: out, pos: [0, 3.9], r: 1.2, label: 出門, to: [village, clinic] }
+layout:
+  style: clinic
+  props:
+    - { k: counter, x: -1.6, z: -1.9, rot: 0 }
+    - { k: herb_cabinet, x: -2.4, z: -3.6, rot: 0 }
+    - { k: herb_cabinet, x: 0.2, z: -3.6, rot: 0 }
+    - { k: table_s, x: 3.4, z: -1.6, rot: 0.2 }
+    - { k: bed, x: 4.0, z: 1.4, rot: 0 }
+    - { k: rack, x: -4.4, z: 0.2, rot: 1.5708 }
+    - { k: stove, x: 3.6, z: -3.4, rot: 0, s: 0.7 }
+    - { k: stool, x: -2.4, z: -0.8 }
+    - { k: jars, x: -4.2, z: 2.6, rot: 0.4 }
+shots:
+  room: { eye: [4.2, 2.9, 3.6], look: [-2.2, 1.0, -2.8], fov: 56 }

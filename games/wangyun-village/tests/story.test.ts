@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { GameCore } from '../src/sim/core.ts';
+import { stateHash } from '../src/sim/state.ts';
+import { npcPose } from '../src/sim/schedule.ts';
+import { baseStats } from '../src/sim/stats.ts';
+import { DATA, newGame, talk } from './helpers.ts';
+
+const quest = (c: GameCore, q: string) => c.state.quests[q];
+const where = (c: GameCore, n: string) => npcPose(DATA, n, c.state);
+function toBridge(c: GameCore): void {
+  talk(c, 'innkeeper', ['我師父'], 'innkeeper'); expect(quest(c, 'main')).toBe('ask');
+  talk(c, 'water', ['霧'], 'water'); talk(c, 'farmer', ['霧'], 'farmer'); expect(quest(c, 'main')).toBe('ask'); talk(c, 'chess', ['霧'], 'chess'); expect(quest(c, 'main')).toBe('night');
+  c.dispatch({ type: 'enter', zone: 'inn2', spawn: 'stairs' }); talk(c, 'obj_bed', ['歇到入夜']);
+  expect(where(c, 'gu')).toMatchObject({ zone: 'village', place: 'bm' });
+  talk(c, 'gu', ['解下', '請'], 'gu'); expect(where(c, 'gu')).toBeNull(); expect(c.enemyAlive(DATA.zones.village!.enemies.find(e => e.id === 'gu1')!)).toBe(true);
+}
+function toStele(c: GameCore, won = true): void {
+  toBridge(c); c.dispatch({ type: 'event', name: won ? 'gu_yield' : 'gu_win' });
+  expect(where(c, 'gu')!.place).toBe('bm'); talk(c, 'gu', won ? [] : ['請前輩'], 'gu');
+  expect(quest(c, 'main')).toBe('climb'); expect(c.state.skills.tingxi).toBe(1);
+  c.dispatch({ type: 'enter', zone: 'trail', spawn: 'village' });
+}
+function toBoss(c: GameCore): void {
+  talk(c, 'obj_stele'); expect(quest(c, 'main')).toBe('tomb'); expect(c.state.skills.jingzhe).toBe(1); expect(where(c, 'gu')).toMatchObject({ zone: 'trail' });
+}
+function boss(c: GameCore): void {
+  c.dispatch({ type: 'enter', zone: 'arena', spawn: 'gate' }); expect(where(c, 'lu')).toMatchObject({ zone: 'arena' });
+  talk(c, 'lu', ['沈孤鴻', '得罪'], 'lu'); expect(where(c, 'lu')).toBeNull(); expect(c.state.vars.global.boss_active).toBe(true);
+  expect(c.enemyAlive(DATA.zones.arena!.enemies[0]!)).toBe(true);
+  c.dispatch({ type: 'slay', zone: 'arena', spawn: 'lu', kind: 'lu' }); expect(c.state.vars.global.boss_active).toBe(false); expect(where(c, 'lu')).toMatchObject({ act: 'sit' });
+}
+const replayOk = (c: GameCore) => expect(GameCore.replay(DATA, JSON.parse(JSON.stringify(c.save())))).toMatchObject({ ok: true, hash: stateHash(c.state) });
+
+describe('主線', () => {
+  it('斷劍結局：最短路線走得完，重播一致', () => { const c = newGame(); toStele(c); toBoss(c); boss(c); talk(c, 'lu', ['斷劍', '人比茶'], 'lu'); expect(quest(c, 'main')).toBe('complete'); expect(c.state.vars.global.ending).toBe('broken'); replayOk(c); });
+  it('守劍結局：橋上比輸也能往下走', () => { const c = newGame(); toStele(c, false); toBoss(c); boss(c); talk(c, 'lu', ['我來守', '師父欠的'], 'lu'); expect(c.state.vars.global.ending).toBe('guard'); replayOk(c); });
+  it('同守結局：要先找到誓書並告訴顧長亭；打完頭目再補也行', () => {
+    const c = newGame(); toStele(c); toBoss(c); boss(c); expect(() => talk(c, 'lu', ['三個人'], 'lu')).toThrow('沒有選項');
+    talk(c, 'obj_plaque'); expect(c.state.inventory.oath_scroll).toBe(1); talk(c, 'lu', ['還少一個人'], 'lu');
+    c.dispatch({ type: 'enter', zone: 'trail', spawn: 'arena' }); talk(c, 'gu', ['三劍誓書'], 'gu'); expect(where(c, 'gu')).toMatchObject({ zone: 'arena' });
+    talk(c, 'lu', ['三個人', '一人守'], 'lu'); expect(c.state.vars.global.ending).toBe('oath'); replayOk(c);
+  });
+  it('頭目戰倒下後可重來：出口解鎖、頭目滿血等著', () => {
+    const c = newGame(); toStele(c); toBoss(c); c.dispatch({ type: 'enter', zone: 'arena', spawn: 'gate' }); talk(c, 'lu', ['沈孤鴻', '得罪'], 'lu');
+    c.dispatch({ type: 'hurt', amount: 9999, by: 'lu' }); c.dispatch({ type: 'revive', zone: 'trail', spawn: 'arena' }); expect(c.state.vars.global.boss_active).toBe(false); expect(c.state.hp).toBeGreaterThan(50);
+    c.dispatch({ type: 'enter', zone: 'arena', spawn: 'gate' }); expect(c.state.vars.global.boss_active).toBe(true); expect(c.enemyAlive(DATA.zones.arena!.enemies[0]!)).toBe(true);
+  });
+  it('石敢三種結果：打贏後饒或殺、或替石榴帶話不必打', () => {
+    const a = newGame(); toStele(a); expect(where(a, 'shigan')).not.toBeNull(); talk(a, 'shigan', ['往上'], 'shigan'); expect(where(a, 'shigan')).toBeNull();
+    a.dispatch({ type: 'event', name: 'shigan_yield' }); talk(a, 'shigan', ['命你留著'], 'shigan'); expect(a.state.vars.npc.shigan).toBe('spared'); expect(a.state.inventory.half_jade).toBe(1);
+    const b = newGame(); toStele(b); talk(b, 'shigan', ['往上'], 'shigan'); b.dispatch({ type: 'event', name: 'shigan_yield' }); talk(b, 'shigan', ['出劍'], 'shigan'); expect(where(b, 'shigan')).toBeNull();
+    const c = newGame(); c.state.gold = 60; talk(c, 'fubo', ['臉色', '替您找'], 'fubo'); talk(c, 'shiliu', ['蹲下來', '你爹'], 'shiliu'); talk(c, 'fubo', ['買下'], 'fubo'); toStele(c);
+    talk(c, 'shigan', ['沒餓著'], 'shigan'); expect(c.state.vars.npc.shigan).toBe('friend');
+    for (const e of DATA.zones.trail!.enemies.filter(e => e.group === 'camp')) { expect(c.enemyAlive(e), e.id).toBe(false); expect(a.enemyAlive(e), e.id).toBe(false); }
+  });
+});
+
+describe('支線：每條至少兩種結果', () => {
+  it('雲霧茶：買、摘、充數', () => {
+    const go = () => { const c = newGame(); talk(c, 'innkeeper', ['撿來的', '店裡缺', '我去弄'], 'innkeeper'); return c; };
+    const a = go(); a.dispatch({ type: 'buy', shop: 'peddler', item: 'cloud_tea' }); talk(a, 'innkeeper', ['貨郎的'], 'innkeeper'); expect(quest(a, 'tea')).toBe('bought'); expect(a.state.gold).toBe(35);
+    const b = go(); expect(b.pickupReady('village', 'tea_p1')).toBe(false); talk(b, 'farmer', ['摘一些'], 'farmer'); for (const p of ['tea_p1', 'tea_p2', 'tea_p3']) b.dispatch({ type: 'pickup', zone: 'village', id: p }); talk(b, 'innkeeper', ['自己摘'], 'innkeeper'); expect(quest(b, 'tea')).toBe('picked');
+    const d = go(); d.dispatch({ type: 'buy', shop: 'grocery', item: 'coarse_tea' }); talk(d, 'innkeeper', ['不作聲'], 'innkeeper'); expect(quest(d, 'tea')).toBe('swindled');
+    const e = go(); talk(e, 'peddler', ['扁擔', '買一包'], 'peddler'); expect(e.state.gold).toBe(10);
+  });
+  it('藥：鮮藥草根治、止血草緩解，兩條路互斥', () => {
+    const a = newGame(); talk(a, 'doctor', ['能幫', '想辦法'], 'doctor'); for (const p of ['herb_v1', 'herb_v2', 'herb_v3']) a.dispatch({ type: 'pickup', zone: 'village', id: p }); talk(a, 'doctor', ['三株鮮'], 'doctor'); talk(a, 'wang', ['趁熱'], 'wang');
+    expect(quest(a, 'herb')).toBe('cured'); expect(a.state.inventory.mianpao).toBe(1); expect(a.pickupReady('village', 'herb_v1')).toBe(false);
+    const b = newGame(); talk(b, 'doctor', ['能幫', '想辦法'], 'doctor'); talk(b, 'doctor', ['兩株止血草'], 'doctor'); talk(b, 'wang', ['換過'], 'wang'); expect(quest(b, 'herb')).toBe('eased');
+  });
+  it('試劍：三式都要使過；獎勵開鋒或換劍', () => {
+    const go = () => { const c = newGame(); talk(c, 'achui', ['看看我', '試試'], 'achui'); c.dispatch({ type: 'event', name: 'trial_light4' }); c.dispatch({ type: 'event', name: 'trial_heavy' }); expect(quest(c, 'trial')).toBe('active'); c.dispatch({ type: 'event', name: 'trial_skill' }); expect(quest(c, 'trial')).toBe('report'); return c; };
+    const weapon = (c: GameCore) => c.stats.atk - baseStats(c.state.level).atk;
+    const a = go(); expect(weapon(a)).toBe(12); talk(a, 'achui', ['開個新鋒'], 'achui'); expect(weapon(a)).toBe(20); expect(a.state.skills.liaoyuan).toBe(1);
+    const b = go(); talk(b, 'achui', ['以舊換新'], 'achui'); expect(b.state.equipment.hand).toBe('tiexian'); expect(b.state.inventory.qingfeng).toBeUndefined(); expect(weapon(b)).toBe(21);
+  });
+  it('紙鳶、殘局、胭脂盒', () => {
+    const a = newGame(); talk(a, 'douzi', ['看什麼', '替你拿'], 'douzi'); a.dispatch({ type: 'pickup', zone: 'trail', id: 'kite_t' }); talk(a, 'douzi', ['想回來'], 'douzi'); expect(quest(a, 'kite')).toBe('returned');
+    const b = newGame(); talk(b, 'douzi', ['看什麼', '重做'], 'douzi'); talk(b, 'scholar', ['糊紙'], 'scholar'); b.dispatch({ type: 'pickup', zone: 'village', id: 'strip_v' }); talk(b, 'scholar', [], 'scholar'); talk(b, 'douzi', ['新的'], 'douzi'); expect(quest(b, 'kite')).toBe('remade');
+    for (const [pick, end] of [['長驅', 'lost'], ['退一步', 'solved'], ['把茶喝完', 'yielded']] as const) { const c = newGame(); talk(c, 'chess', ['這盤棋', '想想', pick], 'chess'); expect(quest(c, 'chess')).toBe(end); }
+    const d = newGame(); talk(d, 'fubo', ['臉色', '替您找'], 'fubo'); expect(where(d, 'shiliu')).toBeNull(); d.dispatch({ type: 'time', m: 14 * 60 }); expect(where(d, 'shiliu')).not.toBeNull(); talk(d, 'shiliu', ['還來', '在這兒'], 'shiliu'); talk(d, 'fubo', ['逃來的'], 'fubo'); expect(quest(d, 'thief')).toBe('reported'); expect(where(d, 'shiliu')).toBeNull();
+  });
+  it('雨天柳樹下的聽雨劍只拿得到一次，平日什麼也沒有', () => {
+    const c = newGame(); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBeUndefined(); c.dispatch({ type: 'time', m: 8 * 60 + 30 }); talk(c, 'obj_willow'); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBe(1);
+  });
+});

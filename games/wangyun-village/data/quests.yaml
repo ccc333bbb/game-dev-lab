@@ -1,0 +1,67 @@
+main:
+  name: 望雲
+  main: true
+  giver: —
+  summary: 師父臨終說：望雲村若再起劍聲，替我去看一眼。
+  stages:
+    arrive: { text: 進村，找間客棧落腳, hint: 沿大路往西，掛「望雲客棧」幌子的就是 }
+    ask: { text: 向村裡人打聽山上的霧（三個人）, hint: 書生、挑水嫂、棋翁、王大娘、老農都是久住的人 }
+    night: { text: 入夜後，到橋頭看看, hint: 客棧二樓的床可以歇到天黑 }
+    climb: { text: 上望雲山道，找到斷劍碑, hint: 村子西北，柴門後面那條路 }
+    tomb: { text: 上劍塚，見守劍人, hint: 祠堂裡供著三把劍的牌位，也許該先去看看 }
+    complete: { text: 霧有了著落, end: complete }
+tea:
+  name: 一包雲霧茶
+  giver: 許掌櫃
+  summary: 客棧斷了雲霧茶。貨郎有賣，南岸茶壟也有。
+  stages:
+    active: { text: 替掌櫃弄一包雲霧茶, hint: 向貨郎買，或跟老農說一聲，自己去南岸摘三把茶青 }
+    bought: { text: 茶送到了，今晚房錢免了, end: complete }
+    picked: { text: 掌櫃說，這才是望雲的味道, end: complete }
+    swindled: { text: 拿粗茶充了數，掌櫃什麼也沒說, end: failed }
+herb:
+  name: 王大娘的咳嗽
+  giver: 沈大夫
+  summary: 缺一味鮮藥草。採得到最好，採不到，止血草也能頂。
+  stages:
+    gather: { text: 採三株鮮藥草，或弄兩株止血草頂替, hint: 鮮藥草長在竹林邊，村西兩處、上山小徑旁一處 }
+    deliver_fresh: { text: 把藥送去給王大娘 }
+    deliver_sub: { text: 把藥送去給王大娘 }
+    cured: { text: 王大娘的咳嗽好了, end: complete }
+    eased: { text: 咳嗽緩了些，斷不了根, end: complete }
+trial:
+  name: 試劍
+  giver: 阿錘
+  summary: 阿錘想看你的劍。木人樁在他鋪子東邊。
+  stages:
+    active: { text: 在木人樁上使完：四連斬、一記重劈、一式劍意 }
+    report: { text: 回去找阿錘 }
+    edged: { text: 阿錘替舊劍開了新鋒, end: complete }
+    forged: { text: 換了一把鐵線劍, end: complete }
+kite:
+  name: 斷線的燕子
+  giver: 小豆子
+  summary: 紙鳶掛在山道的枯松上。取回來，或者重做一只。
+  stages:
+    active: { text: 替小豆子找回紙鳶，或做一只新的, hint: 枯松在山道岔口往東；竹篾得去竹林削，書生會糊紙 }
+    strips: { text: 帶竹篾去找書生 }
+    returned: { text: 舊燕子回來了, end: complete }
+    remade: { text: 新燕子肚皮上有半句詩, end: complete }
+chess:
+  name: 殘局
+  giver: 棋翁
+  summary: 樹下一盤四十年沒下完的棋。
+  stages:
+    active: { text: 想一想棋翁的殘局, hint: 祠堂匾額底下的對聯，跟這盤棋有點關係 }
+    solved: { text: 這一手，他等了四十年, end: complete }
+    yielded: { text: 你沒落子，陪他把茶喝完了, end: complete }
+    lost: { text: 落子無悔, end: failed }
+thief:
+  name: 胭脂盒
+  giver: 福伯
+  summary: 鋪子裡少了一盒胭脂，兩個饅頭。
+  stages:
+    active: { text: 找出是誰拿了福伯的東西, hint: 空屋的窗紙是新破的。白天沒人，夜裡再去 }
+    found: { text: 告訴福伯，或者替她瞞下來 }
+    reported: { text: 東西還了，人也走了, end: complete }
+    covered: { text: 你付了錢，福伯多找了你兩文, end: complete }

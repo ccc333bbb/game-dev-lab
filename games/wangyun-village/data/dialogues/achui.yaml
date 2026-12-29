@@ -1,0 +1,28 @@
+entries:
+  - { when: { quest: trial, stage: report }, node: report }
+  - { when: { quest: main, stage: complete }, node: after }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 師父教的，淬火聽聲，聲脆則鋼好。你聽——這聲是啞的，得重來。 ]
+    options: &hub
+      - { label: 看看我這把劍, when: { quest: trial, stage: inactive }, next: offer }
+      - { label: 試劍的事, when: { quest: trial, stage: active }, next: remind }
+      - { label: 淬鍊兵器, when: { quest: trial, stage: [edged, forged] }, effects: [{ signal: refine }] }
+      - { label: 買些鐵石, effects: [{ signal: shop, arg: smithy }] }
+      - { label: 告辭 }
+  offer:
+    lines: [ 青鋒？這是我師父年輕時打的！賣到外地二十年，又跟著你回來了。, 劍是好劍，人怎麼樣，得看手。外頭那個木人樁，你去試三樣：四連斬、一記重劈、一式劍意。 ]
+    options:
+      - { label: 我去試試, effects: [{ quest_stage: [trial, active] }, { signal: tutorial, arg: trial }], next: remind }
+      - { label: 改日 }
+  remind: { lines: [ 木人樁就在鋪子東邊。四連斬要一氣呵成，斷了重來。 ] }
+  report:
+    lines: [ 我在裡頭聽著呢。四下都是脆的，最後一下，爐子裡竄了一道火——青裡帶紅，我從沒見過。, 你站近點看看，它認得你。, （你伸手，那道火繞著劍脊走了一圈，沒有燙。） ]
+    onEnter: [ { learn_skill: liaoyuan } ]
+    options:
+      - { label: 替這把青鋒開個新鋒, ink: red, effects: [{ quest_stage: [trial, edged] }, { refine: qingfeng, by: 2 }, { xp: 40 }], next: edged }
+      - { label: 有更好的劍嗎？（以舊換新）, ink: red, when: { has_item: qingfeng }, effects: [{ remove_item: qingfeng }, { add_item: tiexian }, { equip: tiexian }, { quest_stage: [trial, forged] }, { xp: 40 }], next: forged }
+  edged: { lines: [ 好。師父要是知道它還在用，嘴上不說，晚上會多喝一碗。, 往後要再淬，帶鐵石來。河邊能撿著帶紋的。 ] }
+  forged: { lines: [ 鐵線劍，我打的第一把能賣的。劍脊那條線，是水紋。, 青鋒留在這兒，我替你掛牆上。你什麼時候想它了，來看看。 ] }
+  after: { lines: [ 師父今天讓我掌大錘了！, 他說山上的鐵，如今挖得動了。你下回來，我給你打一把有名字的。 ], options: *hub }

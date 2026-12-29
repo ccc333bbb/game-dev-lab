@@ -1,0 +1,32 @@
+entries:
+  - { when: { and: [{ quest: kite, stage: strips }, { has_item: bamboo_strip }] }, node: paste }
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { time: ['19:15', '05:30'] }, node: night }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 在下趕考路過。……路過了三年。 ]
+    options: &hub
+      - { label: 山上的霧……, when: { and: [{ quest: main, stage: ask }, { not: { var: npc.scholar_fog, value: true } }] }, next: fog }
+      - { label: 會糊紙鳶嗎？, when: { and: [{ quest: kite, stage: active }, { not: { var: npc.scholar_kite, value: true } }] }, next: kite }
+      - { label: 還差幾句詩？, next: poem }
+      - { label: 告辭 }
+  night: { lines: [ 噓。你聽，劍聲。, 二更起，五更歇。我寫詩是押著他的拍子寫的。 ], options: *hub }
+  fog:
+    lines: [ 我記了三年。霧線一年比一年低：頭一年在柴門，去年在祠堂後牆，今年，在橋頭。, 照這個走法，明年清明，在下就得在霧裡讀書了。, 有件怪事。每回橋頭劍聲一停，第二天霧就近一步。 ]
+    onEnter: [ { set_var: npc.scholar_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
+  kite: { lines: [ 糊紙，在下是內行。寫壞的卷子多得是。, 缺一副骨架。村西竹林裡有細竹，削成篾，越薄越好。 ], onEnter: [ { set_var: npc.scholar_kite, value: true } ] }
+  paste:
+    lines: [ 這篾削得好，彎得過來，又不肯斷。, （他抽出一張寫滿字的紙，看了看，糊了上去。）, 只差半句沒想出來。……就讓它飛著想吧。 ]
+    onEnter: [ { remove_item: bamboo_strip }, { add_item: new_kite }, { xp: 15 } ]
+    options: *hub
+  poem:
+    lines: [ 「霧鎖江樓人不寐」。下一句，三年了。 ]
+    options:
+      - { label: 「橋頭劍冷月三更」, effects: [{ set_var: npc.scholar_line, value: sword }], next: poem_a }
+      - { label: 「隔岸茶煙是早晴」, effects: [{ set_var: npc.scholar_line, value: tea }], next: poem_b }
+      - { label: 你該去考試了, next: poem_c }
+  poem_a: { lines: [ ……冷。好冷。, 我記下了。但願用不上。 ] }
+  poem_b: { lines: [ 早晴……早晴！, 我怎麼老盯著霧看，忘了對岸有人在炒茶。 ] }
+  poem_c: { lines: [ 你這人，說話像我娘。 ] }
+  after: { lines: [ 在下明日啟程。, 詩寫完了。寫完才發現，我等的不是下半句，是天晴。 ] }

@@ -1,0 +1,30 @@
+name: 老農家
+kind: interior
+size: [7.8, 6.4]
+bounds: [-3.9, -3.2, 3.9, 3.2]
+music: village
+ambience: home
+surface: dirt
+spawns:
+  door: { pos: [0, 2.1], face: 3.14 }
+places:
+  exit: { pos: [0, 2.2] }
+  mid: { pos: [-1.0, 0.7] }
+  table: { pos: [-1.0, -0.7], face: 1.571, seat: true }
+links:
+  - [exit, mid]
+  - [mid, table]
+portals:
+  - { id: out, pos: [0, 3.1], r: 1.2, label: 出門, to: [village, farmer] }
+layout:
+  style: farm
+  props:
+    - { k: table_s, x: 0.0, z: -0.8, rot: 0 }
+    - { k: stool, x: -1.0, z: -0.7 }
+    - { k: bed, x: -3.0, z: -1.8, rot: 0 }
+    - { k: stove, x: 2.5, z: -2.5, rot: 0, s: 0.85 }
+    - { k: sacks, x: 3.1, z: 0.6, rot: 0.3 }
+    - { k: rack, x: 0.2, z: -2.9, rot: 0 }
+    - { k: jars, x: -3.1, z: 1.8, rot: 0.6 }
+shots:
+  room: { eye: [3.3, 2.6, 2.8], look: [-1.4, 0.8, -2.0], fov: 58 }
