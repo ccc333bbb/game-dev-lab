@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>遊戲開發進度儀表板 · 2026-12-28</title>
+<title>遊戲開發進度儀表板 · 2026-12-29</title>
 <style>
 :root{
   --bg:#101418; --panel:#171d24; --panel2:#1d252f; --line:#2b3644;
@@ -81,13 +81,13 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:0 16px 30px}
 <body>
 <header>
   <h1>🎮 遊戲開發進度儀表板</h1>
-  <div class="sub">WBS 全局 · 待辦清單 · 總結評價 · 遊戲索引 — 更新於 2026-12-28 晚（數據：progress-wbs / village-v2-priority / asset-production-methods）</div>
+<div class="sub">望雲村 v8 集大成 · 室內系統 v9 進行中 — 更新於 2026-12-29 晚</div>
 </header>
 <main>
 
 <section>
   <h2>一、WBS 分支樹</h2>
-  <p class="hint">由粗到細，避免一路走到底不回頭補分支。⚠️ 節點要有細化計劃才算 🔄；完成 = 驗證通過 + 推 GitHub + 更新本圖。</p>
+  <p class="hint">完成 = 驗證通過 + 推 GitHub + 更新本圖。村莊從 v2 場景走到 v8 可玩原型。</p>
   <div class="legend">
     <span><i class="dot d-done"></i>✅ 完成</span>
     <span><i class="dot d-doing"></i>🔄 進行中</span>
@@ -95,146 +95,99 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:0 16px 30px}
     <span><i class="dot d-warn"></i>⚠️ 粗糙待細化</span>
   </div>
   <div class="tree"><ul>
-    <li><span class="node branch"><b>遊戲開發實驗與品質升級</b></span><ul>
-      <li><span class="node doing"><b>🔄 RPG 底層架構</b><span class="note">世界先於系統，村莊站穩再接</span></span><ul>
-        <li><span class="node done"><b>✅ 操作/鏡頭模板</b><span class="note">實機手感待試玩</span></span></li>
-        <li><span class="node done"><b>✅ 對話規則</b><span class="note">按壓推進、無計時器</span></span></li>
-        <li><span class="node doing"><b>🔄 世界層</b><span class="note">村莊數據先行</span></span></li>
-        <li><span class="node warn"><b>⚠️ 表現層 3D / 2.5D</b><span class="note">同數據換表現已驗證；2D ⏳</span></span></li>
-        <li><span class="node"><b>⏳ 劇本層</b></span></li>
-        <li><span class="node"><b>⏳ 戰鬥 / 成長經濟 / 日程模擬</b></span></li>
-        <li><span class="node"><b>⏳ 事件日誌 / 存檔</b></span></li>
-      </ul></li>
-      <li><span class="node doing"><b>🔄 蜀山村莊 · 望雲村</b><span class="note">當前主戰場</span></span><ul>
-        <li><span class="node done"><b>✅ 地面 splat</b><span class="note">路網/廣場/軟邊，P0 已修</span></span></li>
-        <li><span class="node done"><b>✅ 水體 shader</b><span class="note">溪流/石橋/泡沫噪聲化</span></span></li>
-        <li><span class="node doing"><b>🔄 植被</b><span class="note">P1 真素材對比完成第一輪，MegaKit 本體待下</span></span></li>
-        <li><span class="node warn"><b>⚠️ 建築生成器</b><span class="note">參數化骨架有，細化缺（背面窗/斗拱）</span></span></li>
-        <li><span class="node doing"><b>🔄 紙娃娃</b><span class="note">3D 契約驗證通過，中式部件工單中</span></span><ul>
-          <li><span class="node warn"><b>⚠️ 2D 分層 v1</b><span class="note">醜</span></span></li>
-          <li><span class="node doing"><b>🔄 3D 契約 + UAL 動畫</b><span class="note">Quaternius 同骨架</span></span></li>
-          <li><span class="node"><b>⏳ 中式部件 B 檔衣物</b><span class="note">長袍/短打/襦裙/圍裙，路線未拍板</span></span></li>
-        </ul></li>
-        <li><span class="node done"><b>✅ 道具密度</b><span class="note">SimReady CC BY</span></span></li>
-        <li><span class="node warn"><b>⚠️ 生活層 / 交通 / 環境邊界</b><span class="note">牛車粗糙；天空邊界是獨立工單</span></span></li>
-        <li><span class="node"><b>⏳ 動物 / 室內</b><span class="note">室內 2.5D 先行</span></span></li>
-      </ul></li>
-      <li><span class="node warn"><b>⚠️ 既有遊戲</b></span><ul>
-        <li><span class="node warn"><b>⚠️ 金毛小島 · 星星燈籠祭典</b><span class="note">最新版先不發 BH</span></span></li>
-        <li><span class="node warn"><b>⚠️ 長安星圖 HD-2D</b><span class="note">待實機反饋</span></span></li>
-        <li><span class="node"><b>⏳ 齒輪與咒文 · 霧都騎士</b><span class="note">重做未選</span></span></li>
-        <li><span class="node"><b>⏳ 曼谷午餐保衛戰（塔防）</b></span></li>
-      </ul></li>
-      <li><span class="node doing"><b>🔄 知識與技能</b></span><ul>
-        <li><span class="node done"><b>✅ 素材庫盤點 / 製作規範</b><span class="note">授權分級、選擇器內化</span></span></li>
-        <li><span class="node doing"><b>🔄 素材製作方法庫</b><span class="note">按種類收數據，持續補</span></span></li>
-        <li><span class="node doing"><b>🔄 外部案例調研</b><span class="note">天之痕 / Small Gravity / 晶蝕深淵 / 斷尾模組</span></span></li>
-        <li><span class="node done"><b>✅ sprite-maker 收錄</b><span class="note">MIT，rig 思路可借</span></span></li>
-      </ul></li>
-      <li><span class="node done"><b>✅ 基礎設施</b><span class="note">GitHub / Cloudflare 預覽</span></span><ul>
-        <li><span class="node"><b>⏳ 多 AI 協作組織落地</b><span class="note">AGENTS.md + PR 模板先行</span></span></li>
-        <li><span class="node"><b>⏳ 生成工廠帳號</b><span class="note">Tripo / Meshy 二選一，待拍板</span></span></li>
-        <li><span class="node"><b>⏳ itch.io / 素材站帳號</b><span class="note">不急著發布</span></span></li>
-      </ul></li>
+    <li><span class="node branch"><b>望雲村 RPG 原型</b></span><ul>
+      <li><span class="node done"><b>✅ v3 紙娃娃村民</b><span class="note">8 村民作息生活層、避讓、滑步校準</span></span></li>
+      <li><span class="node done"><b>✅ v4 MegaKit 植被</b><span class="note">24 款分層、晨霧調色、LOD 三級</span></span></li>
+      <li><span class="node done"><b>✅ v5 集大成場景</b><span class="note">斗栱建築、竹林、天空邊界、劍光</span></span></li>
+      <li><span class="node done"><b>✅ v6 玩家接入</b><span class="note">操控/相機/碰撞/對話硬規則</span></span></li>
+      <li><span class="node done"><b>✅ v7 任務系統</b><span class="note">命令日誌、存讀檔、編年史</span></span></li>
+      <li><span class="node done"><b>✅ v8 大整合</b><span class="note">中式換裝、金毛跟隨、環境音、揮劍、進室內</span></span></li>
+      <li><span class="node done"><b>✅ v9 室內地圖系統</b><span class="note">六間室內、fade 進出門</span></span></li>
+      <li><span class="node done"><b>✅ v10 UI 四欄</b><span class="note">人物/物品/裝備/技能接進村莊生效</span></span></li>
+      <li><span class="node done"><b>✅ v11 商店與第二條任務鏈</b><span class="note">目前最新落地版</span></span></li>
+      <li><span class="node doing"><b>🔄 v12 全驗收整合</b><span class="note">對照 goal-charter 逐項勾驗收表</span></span></li>
+      <li><span class="node warn"><b>⚠️ 中式衣物 B 檔</b><span class="note">程序化蒙皮成立，肩頸/裙襬待修</span></span></li>
+      <li><span class="node warn"><b>⚠️ 戰鬥</b><span class="note">三式連段+木人樁，敵人 AI 未做</span></span></li>
+      <li><span class="node warn"><b>⚠️ UI 四面板視覺</b><span class="note">結構完成，視覺 5/10 待修到素材拼湊標準</span></span></li>
+    </ul></li>
+    <li><span class="node branch"><b>知識與技能</b></span><ul>
+      <li><span class="node done"><b>✅ 深拆 Wesnoth</b><span class="note">存檔/重播/事件</span></span></li>
+      <li><span class="node done"><b>✅ 深拆 CDDA</b><span class="note">數據管線/EOC</span></span></li>
+      <li><span class="node done"><b>✅ 深拆 Kandria</b><span class="note">任務五態機</span></span></li>
+      <li><span class="node done"><b>✅ slashfx 收錄試跑</b><span class="note">參數刀光 flipbook</span></span></li>
+      <li><span class="node doing"><b>🔄 開源拆解第二波</b><span class="note">索引互連，持續深拆</span></span></li>
+    </ul></li>
+    <li><span class="node branch"><b>基礎設施</b></span><ul>
+      <li><span class="node done"><b>✅ GitHub game-dev-lab</b><span class="note">README+WBS 為紀錄本體</span></span></li>
+      <li><span class="node doing"><b>🔄 推 GitHub</b><span class="note">v5-v11 等一批待收錄（等批准）</span></span></li>
+      <li><span class="node"><b>⏳ 生成工廠</b><span class="note">先不花錢，免費路線</span></span></li>
     </ul></li>
   </ul></div>
 </section>
 
 <section>
-  <h2>二、待辦清單</h2>
-  <p class="hint">勾選狀態存在這台裝置的瀏覽器（localStorage）。拍板原則：先修一眼假 → 再換真素材量差距 → 最後補細節密度。</p>
+  <h2>二、任務清單</h2>
+  <p class="hint">勾選存 localStorage。</p>
   <div class="progress"><i id="bar"></i></div>
   <div class="hint" id="count"></div>
 
-  <div class="pgroup"><h3><span class="tag p0">P0</span>一眼假（參數/擺放級）— 村莊 v2</h3>
-    <label class="task"><input type="checkbox" data-id="p0-1"><span class="t">秋色樹插屋頂、屋頂互插<span class="meta">擺放避讓，最便宜最傷</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p0-2"><span class="t">廣場石板格子太整齊、邊緣生硬<span class="meta">splat 軟邊擴到廣場、石板錯縫加大</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p0-3"><span class="t">岸線偏硬、泡沫帶太均勻<span class="meta">泡沫寬度噪聲化、沙岸過渡加寬</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p0-4"><span class="t">幌子不醒目<span class="meta">加大幌子、豎排店名、燈籠放大一號</span></span></label>
+  <div class="pgroup"><h3><span class="tag p0">進行中</span>當前</h3>
+    <label class="task"><input type="checkbox" data-id="n-1" checked><span class="t">室內地圖系統 v9<span class="meta">客棧二樓/雜貨鋪/回春堂/鐵匠鋪/民宅，統一進出門</span></span></label>
+    <label class="task"><input type="checkbox" data-id="n-2"><span class="t">v8 收尾修<span class="meta">金毛偏棕偏大、跟隨延遲、幌子鏡像字、前景大葉、井水面</span></span></label>
+    <label class="task"><input type="checkbox" data-id="n-3"><span class="t">推 GitHub 一批<span class="meta">v5-v11、衣物、戰鬥、室內、動物、RPG core、深拆、交接文件</span></span></label>
   </div>
 
-  <div class="pgroup"><h3><span class="tag p1">P1</span>真素材對比（量差距再決定換不換）</h3>
-    <label class="task"><input type="checkbox" data-id="p1-1"><span class="t">Quaternius 植被替換一區並排對比<span class="meta">第一輪完成：同作者 CC0 樹 ×4，豐富但仍醜</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p1-2"><span class="t">CC0 地面貼圖替換一區對比<span class="meta">Poly Haven 草地；傾向地面保留程序化 splat</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p1-3"><span class="t">下載 MegaKit 本體再量第二輪<span class="meta">itch.io 免費版需瀏覽器 session，99.3MB 精選子集</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p1-4"><span class="t">拍板：全換 / 混用 / 保留程序化<span class="meta">預判混用——植被換真素材，地面保留 splat</span></span></label>
+  <div class="pgroup"><h3><span class="tag p1">UI 系統</span>參考仙劍奇俠傳一代規劃</h3>
+    <label class="task"><input type="checkbox" data-id="ui-1" checked><span class="t">人物儀表板（狀態）<span class="meta">仙劍一代：修行/體力/真氣/武術/靈力/防禦/身法/吉運，左右切換隊員，快捷鍵 S</span></span></label>
+    <label class="task"><input type="checkbox" data-id="ui-2" checked><span class="t">裝備欄<span class="meta">仙劍一代六槽：手持/頭戴/披掛/身穿/腳穿/配戴，物品選單內「裝備」，快捷鍵 W</span></span></label>
+    <label class="task"><input type="checkbox" data-id="ui-3" checked><span class="t">道具欄（物品）<span class="meta">使用/裝備/投擲，快捷鍵 E；與任務物品、銀錢共用數據層</span></span></label>
+    <label class="task"><input type="checkbox" data-id="ui-4" checked><span class="t">技能欄（仙術）<span class="meta">五靈/劍術/療傷等分類，真氣消耗，快捷鍵 F；接 slashfx 元素</span></span></label>
+    <label class="task"><input type="checkbox" data-id="ui-5"><span class="t">系統選單<span class="meta">仙劍一代 Esc 選單：狀態/仙術/物品/系統（存檔/讀檔/音樂/音效/結束）</span></span></label>
   </div>
 
-  <div class="pgroup"><h3><span class="tag p2">P2</span>細節密度（工單級）</h3>
-    <label class="task"><input type="checkbox" data-id="p2-1"><span class="t">村民換紙娃娃 3D 契約版接入場景<span class="meta">組裝器已有；B 檔中式衣物是前置</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p2-2"><span class="t">建築背面窗、山牆窗、斗拱簡化件</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p2-3"><span class="t">竹林參數化自製<span class="meta">素材庫缺口</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p2-4"><span class="t">天空邊界獨立工單<span class="meta">遠山/雲海層次，邊界風格先定</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p2-5"><span class="t">動物素材 / 室內（2.5D 先行）</span></span></label>
-    <label class="task"><input type="checkbox" data-id="p2-6"><span class="t">前景屋頂太 dominant、廣場輪廓偏矩形、泡沫絲帶感</span></span></label>
-  </div>
-
-  <div class="pgroup"><h3><span class="tag px">分支</span>其他分支待辦</h3>
-    <label class="task"><input type="checkbox" data-id="x-1"><span class="t">今晚沉澱推 GitHub<span class="meta">sprite-maker、斷尾模組定義、P1 結論、方法庫</span></span></label>
-    <label class="task"><input type="checkbox" data-id="x-2"><span class="t">B 檔中式衣物生產路線拍板<span class="meta">長袍/短打/襦裙/圍裙</span></span></label>
-    <label class="task"><input type="checkbox" data-id="x-3"><span class="t">生成工廠帳號拍板<span class="meta">Tripo / Meshy 約 $20/月，未經批准不註冊不花費</span></span></label>
-    <label class="task"><input type="checkbox" data-id="x-4"><span class="t">多 AI 組織落地<span class="meta">AGENTS.md + PR 模板 → 第一個雲端 agent 全流程測試</span></span></label>
-    <label class="task"><input type="checkbox" data-id="x-5"><span class="t">實機試玩反饋<span class="meta">操作鏡頭模板、長安星圖、村莊 3D/2.5D、紙娃娃</span></span></label>
-    <label class="task"><input type="checkbox" data-id="x-6"><span class="t">齒輪與咒文重做 / 塔防深化<span class="meta">等村莊世界站穩，RPG 底層再接戰鬥/存檔</span></span></label>
+  <div class="pgroup"><h3><span class="tag p2">內容</span>下一批</h3>
+    <label class="task"><input type="checkbox" data-id="c-1" checked><span class="t">第二條任務鏈</span></label>
+    <label class="task"><input type="checkbox" data-id="c-2"><span class="t">敵人 AI + 受擊/格擋</span></label>
+    <label class="task"><input type="checkbox" data-id="c-3"><span class="t">性能優化<span class="meta">約 620k 三角，手機目標</span></span></label>
+    <label class="task"><input type="checkbox" data-id="c-4"><span class="t">BH 試玩回饋處理<span class="meta">v8 已發 BH 的 Muse</span></span></label>
   </div>
 </section>
 
 <section>
-  <h2>三、總結與評價（2026-12-28）</h2>
-  <div class="verdict"><b>三原型評價：勉強 GTA1 水平</b>
-    <p>水體 / 地面 / 植被 demo 主體不錯，搭配物敷衍、沒有細節（房子、樹），整體被拉低。結論：細緻素材不是一瞬間弄好的，不同種類素材有不同表現與製作方法，都需要數據——開了素材製作方法庫按種類收集，搭配物與主體同標準驗收。</p></div>
-  <div class="verdict"><b>望雲村 v2 合併成立</b>
-    <p>地面路網+廣場、村南溪流+石橋、植被避讓、7 棟參數化中式建築、牌坊井亭、村民佔位，色板與太陽方向全場統一；晨霧長影暖窗成立，動線可讀，不再是平面感。剩程序化痕跡：樹冠球簇重複、廣場格子、岸線硬、秋色樹插屋頂、村民粗糙、幌子不醒目。</p></div>
-  <div class="verdict"><b>P0 一眼假修復驗證通過</b>
-    <p>秋色樹移出屋簷、建築拉開間距、廣場軟邊加錯縫、泡沫帶噪聲化、幌子燈籠放大。剩前景屋頂 dominant、廣場輪廓偏矩形、泡沫絲帶感，進 P2。</p></div>
-  <div class="verdict"><b>P1 真素材：豐富了，但還是醜</b>
-    <p>Quaternius 樹 + Poly Haven 草地換一區並排：密度與剪影上來了，風格統一和細節還得靠後面的方式（色板調校、生成工廠、逐類方法數據）。預判混用：植被換真素材，地面保留程序化 splat。MegaKit 本體待下載量第二輪。</p></div>
-  <div class="verdict"><b>斷尾是效果模組，不是素材</b>
-    <p>斷尾掉落是各遊戲特色，通用設計包含不了，收集為特例、開發時點名加入。定義：戰鬥系統載入的素材（效果）模組 = 素材 + 邏輯 + 渲染，經介面掛載宿主系統，上下文切不掉。分類：素材（可獨立）/ 效果模組（需宿主介面）/ 系統特色（整款設計決策）。</p></div>
-  <div class="verdict"><b>sprite-maker 收錄</b>
-    <p>JohnKinyanjui/sprite-maker，MIT、503 stars、本地優先桌面 app，AI 生成走自己的 Codex/Cursor/Antigravity CLI。角色 master 身份契約、strip-first 動畫、size contract、Rust 原生 rig（關節點+膠囊骨、雙骨 IK 釘腳）與紙娃娃知識同構；完整版需 GUI 適合本機試，rig 思路可借到 2D 紙娃娃。</p></div>
+  <h2>三、總結（2026-12-29）</h2>
+  <div class="verdict"><b>一天從場景走到可玩原型</b>
+    <p>v3 村民生活層 → v4 真植被調色 → v5 集大成場景 → v6 玩家接入 → v7 任務存檔 → v8 中式換裝+金毛+戰鬥+室內入口。離目標約一半：世界層與遊戲層骨架成立，缺室內全圖、UI 四欄、敵人與內容量。</p></div>
+  <div class="verdict"><b>服裝時代感靠程序化 B 檔解決</b>
+    <p>西式 Peasant 底子換程序化交領長袍/短打/襦裙/圍裙真蒙皮，剪影讀得出時代，近看肩頸裙襬待修。免費路線成立，不必生成工廠。</p></div>
+  <div class="verdict"><b>仙劍一代 UI 規劃（已核實）</b>
+    <p>Esc 選單四項：狀態（修行/體力/真氣/武術/靈力/防禦/身法/吉運）/仙術/物品（使用·裝備）/系統（存讀/音樂/音效/結束）；裝備六槽手持·頭戴·披掛·身穿·腳穿·配戴；快捷鍵 S 狀態、F 仙術、E 物品、W 裝備。我們的四欄照此結構做，數據走 RPG core。</p></div>
 </section>
 
 <section>
   <h2>四、遊戲 / 原型索引</h2>
-  <p class="hint">⚠️ 皆為 Cloudflare 臨時連結，可能過期；過期時從 experiments/ 目錄重新部署。</p>
+  <p class="hint">⚠️ Cloudflare 臨時連結，可能過期。</p>
   <div class="cards">
-    <a class="card" href="https://shushan-village-v2.productive-seahorse.workers.dev"><div class="name">🏮 望雲村 v2</div><div class="desc">合併版：地面+溪流+植被+建築+P0 修復</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://p1-compare.vintage-wanderer.workers.dev"><div class="name">🌲 P1 真素材對比</div><div class="desc">西程序化 vs 東 Quaternius 樹 + Poly Haven 草地</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://water-shader.productive-seahorse.workers.dev"><div class="name">💧 水體 shader</div><div class="desc">流動法線、淺灘色、岸線泡沫、fresnel</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://ground-splat.productive-seahorse.workers.dev"><div class="name">🛤️ 地面 splat</div><div class="desc">三貼圖 SDF 混合、路網、石板廣場</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://vegetation.productive-seahorse.workers.dev"><div class="name">🌿 植被原型</div><div class="desc">三樹型、4200 草簇 instancing、野花</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://paper-doll-3d.flash-porch.workers.dev"><div class="name">🧍 紙娃娃 3D</div><div class="desc">Quaternius 同骨架組裝 8 村民（載入約 30 秒）</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-village.good-nightingale.workers.dev"><div class="name">🏯 蜀山村莊 3D</div><div class="desc">參數化建築 + SimReady 道具 + 生活層</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-village-2d5.good-nightingale.workers.dev"><div class="name">🖼️ 蜀山村莊 2.5D</div><div class="desc">同數據換表現層驗證</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-village-v8.dent-message.workers.dev"><div class="name">🏮 望雲村 v8</div><div class="desc">集大成：換裝/金毛/任務/揮劍/室內</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-village-v7.little-manchego.workers.dev"><div class="name">📜 望雲村 v7</div><div class="desc">任務系統接進村莊</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-chinese-clothing.little-manchego.workers.dev"><div class="name">👘 中式衣物試稿台</div><div class="desc">西式 vs 程序化 B 檔對比</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-combat.little-manchego.workers.dev"><div class="name">⚔️ 戰鬥試稿台</div><div class="desc">三式連段、四元素劍光、木人樁</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-interior.little-manchego.workers.dev"><div class="name">🏠 室內試稿台</div><div class="desc">客棧一樓 2.5D</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-animals.little-manchego.workers.dev"><div class="name">🐕 動物音效</div><div class="desc">金毛跟隨、雞貓鴨、環境音合成</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-rpg-core.little-manchego.workers.dev"><div class="name">🧠 RPG 底層</div><div class="desc">命令日誌/事件/對話試玩</div><div class="go">打開 →</div></a>
+    <a class="card" href="https://shushan-slashfx.crimson-dessert-970.workers.dev"><div class="name">🗡️ slashfx 劍光</div><div class="desc">四元素 flipbook 試播</div><div class="go">打開 →</div></a>
   </div>
 </section>
 </main>
-<footer>game-dev-lab · 儀表板為靜態快照，進度以 framework/ 文件與 GitHub 為準</footer>
+<footer>game-dev-lab · 儀表板為展示層，紀錄本體在 GitHub WBS</footer>
 <script>
-var KEY='game-dev-dashboard-todos-v1';
+var KEY='game-dev-dashboard-todos-v2';
 var saved={}; try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
-// 預設已完成：P0 四項、P1 第一輪兩項（2026-12-28 已驗證）
-var defaults={'p0-1':1,'p0-2':1,'p0-3':1,'p0-4':1,'p1-1':1,'p1-2':1};
 var boxes=[].slice.call(document.querySelectorAll('input[type=checkbox][data-id]'));
-function render(){
-  var done=0;
-  boxes.forEach(function(b){
-    b.closest('label').classList.toggle('checked',b.checked);
-    if(b.checked)done++;
-  });
-  document.getElementById('bar').style.width=(boxes.length?done/boxes.length*100:0)+'%';
-  document.getElementById('count').textContent='已完成 '+done+' / '+boxes.length+' 項';
-}
-boxes.forEach(function(b){
-  var id=b.dataset.id;
-  b.checked = (id in saved) ? !!saved[id] : !!defaults[id];
-  b.addEventListener('change',function(){
-    saved[id]=b.checked?1:0;
-    try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}
-    render();
-  });
-});
+function render(){var done=0;boxes.forEach(function(b){b.closest('label').classList.toggle('checked',b.checked);if(b.checked)done++});
+document.getElementById('bar').style.width=(boxes.length?done/boxes.length*100:0)+'%';
+document.getElementById('count').textContent='已完成 '+done+' / '+boxes.length+' 項';}
+boxes.forEach(function(b){var id=b.dataset.id;b.checked=!!saved[id];
+b.addEventListener('change',function(){saved[id]=b.checked?1:0;try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}render();});});
 render();
 </script>
 </body>

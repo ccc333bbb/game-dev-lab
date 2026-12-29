@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>望雲村 · 人物狀態</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;
+ font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;color:#2e2a24}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+#frame{position:fixed;inset:14px;border:2px solid rgba(62,52,38,.55);border-radius:6px;
+ box-shadow:inset 0 0 0 5px rgba(246,240,222,.5),inset 0 0 60px rgba(120,100,64,.25);
+ pointer-events:none;z-index:5}
+#frame:before,#frame:after{content:"";position:absolute;width:34px;height:34px;
+ border:3px solid #8a6a3c}
+#frame:before{top:-2px;left:-2px;border-right:0;border-bottom:0;border-radius:6px 0 0 0}
+#frame:after{bottom:-2px;right:-2px;border-left:0;border-top:0;border-radius:0 0 6px 0}
+#wrap{position:fixed;inset:0;display:flex;padding:34px 40px;gap:18px;z-index:2}
+/* 左：豎排選單 */
+#menu{display:flex;flex-direction:column;gap:14px;padding-top:118px;width:64px}
+#menu button{writing-mode:vertical-rl;font-family:inherit;font-size:21px;letter-spacing:.45em;
+ padding:18px 10px 14px;background:linear-gradient(180deg,rgba(250,245,228,.92),rgba(238,228,200,.92));
+ border:1px solid #8a7a58;border-radius:4px;color:#4a3f2c;cursor:pointer;
+ box-shadow:2px 3px 8px rgba(80,64,36,.25);transition:all .18s}
+#menu button:hover{transform:translateX(3px)}
+#menu button.on{background:linear-gradient(180deg,#a03a2e,#7e2c22);color:#f6ecd4;
+ border-color:#6e241b;box-shadow:2px 3px 10px rgba(120,40,28,.4)}
+#title{position:fixed;top:30px;left:52px;z-index:3}
+#title b{font-size:30px;letter-spacing:.5em;color:#33302a;text-shadow:0 1px 0 #fff8}
+#title span{display:block;font-size:13px;letter-spacing:.35em;color:#6e6250;margin-top:4px}
+#seal{position:fixed;top:34px;right:52px;width:52px;height:52px;background:#a03a2e;color:#f8efdc;
+ display:grid;place-items:center;font-size:17px;line-height:1.15;letter-spacing:.1em;
+ border-radius:5px;transform:rotate(3deg);box-shadow:2px 3px 8px rgba(120,40,28,.35);z-index:3;
+ text-align:center;padding:4px}
+/* 中：人物展示 */
+#stage{position:relative;flex:0 0 44%;min-width:340px}
+#charCv{position:absolute;inset:0;width:100%;height:100%}
+#nameplate{position:absolute;top:64px;left:50%;transform:translateX(-50%);text-align:center;z-index:3}
+#nameplate b{font-size:26px;letter-spacing:.4em;color:#2e3a34}
+#nameplate span{display:block;font-size:13px;letter-spacing:.3em;color:#7a6a4e;margin-top:2px}
+.slot{position:absolute;width:132px;display:flex;gap:8px;align-items:center;padding:8px 10px;z-index:3;cursor:pointer;
+ background:linear-gradient(160deg,rgba(252,248,234,.94),rgba(240,230,204,.9));
+ border:1px solid #9a8663;border-radius:5px;box-shadow:2px 3px 9px rgba(80,64,36,.28);
+ transition:transform .15s,border-color .15s}
+.slot:hover{transform:scale(1.05);border-color:#a03a2e}
+.slot canvas{width:40px;height:40px;flex:0 0 40px;background:radial-gradient(circle at 50% 40%,#fdf8e8,#e8dcbc);border:1px solid #b3a077;border-radius:50%}
+.slot i{display:block;font-style:normal;font-size:11px;letter-spacing:.4em;color:#96835e}
+.slot b{display:block;font-size:16px;letter-spacing:.12em;color:#3c3428;margin-top:2px}
+.slot em{display:block;font-style:normal;font-size:11px;color:#7d8a6a;margin-top:1px}
+.slot.sel{border-color:#a03a2e;box-shadow:0 0 0 2px rgba(160,58,46,.35),2px 3px 9px rgba(80,64,36,.3)}
+#hpmp{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:78%;z-index:3}
+.bar{height:15px;border:1px solid #7a6a4e;border-radius:8px;background:rgba(60,52,38,.28);
+ overflow:hidden;margin-top:6px;position:relative}
+.bar i{display:block;height:100%;border-radius:8px;transition:width .4s}
+.bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;
+ letter-spacing:.25em;color:#fff;text-shadow:0 1px 2px #0009}
+#hp i{background:linear-gradient(90deg,#7e2c22,#c4523e)}
+#mp i{background:linear-gradient(90deg,#2c4e5e,#4e8aa0)}
+/* 右：面板 */
+#panel{flex:1;min-width:300px;margin-top:56px;padding:22px 26px;overflow:auto;
+ background:linear-gradient(165deg,rgba(252,248,234,.88),rgba(242,233,210,.82));
+ border:1px solid #9a8663;border-radius:6px;box-shadow:3px 4px 14px rgba(80,64,36,.25)}
+#panel h2{margin:0 0 4px;font-size:22px;letter-spacing:.45em;color:#3c3428}
+#panel h2:after{content:"";display:block;height:2px;margin-top:8px;
+ background:linear-gradient(90deg,#a03a2e,#c9a86a 55%,transparent)}
+.page{display:none}.page.on{display:block}
+.stat{display:flex;justify-content:space-between;padding:9px 4px;font-size:17px;
+ border-bottom:1px dashed rgba(138,122,88,.45)}
+.stat b{letter-spacing:.3em;color:#5a4e38;font-weight:600}
+.stat span{letter-spacing:.1em}
+.up{color:#4e7a3a}.down{color:#a03a2e}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;margin-top:14px}
+.card{padding:12px 8px 10px;text-align:center;cursor:pointer;border-radius:6px;
+ background:radial-gradient(circle at 50% 32%,rgba(255,252,240,.95),rgba(240,230,204,.85));
+ border:1px solid #a8936e;box-shadow:2px 3px 8px rgba(80,64,36,.2);transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.card img,.card canvas{width:84px;height:84px;object-fit:contain;border-radius:50%;
+ background:radial-gradient(circle at 50% 42%,#3d5468 0,#2e3f4e 62%,#22303c 100%);
+ border:2px solid #c9a86a;box-shadow:inset 0 0 18px rgba(0,0,0,.55),0 3px 6px rgba(60,48,28,.4);
+ filter:contrast(1.35) saturate(1.7) brightness(1.12)}
+.card b{display:block;font-size:16px;letter-spacing:.15em;margin-top:6px}
+.card em{display:block;font-style:normal;font-size:12px;color:#7a6a4e;margin-top:2px;letter-spacing:.1em}
+.tabs{display:flex;gap:10px;margin-top:14px}
+.tabs button{font-family:inherit;font-size:15px;letter-spacing:.3em;padding:6px 16px 6px 20px;
+ background:transparent;border:1px solid #9a8663;border-radius:999px;color:#5a4e38;cursor:pointer}
+.tabs button.on{background:#3d5468;color:#f2e7c9;border-color:#3d5468}
+#detail{margin-top:16px;padding:14px 16px;border-left:3px solid #a03a2e;
+ background:rgba(255,252,242,.65);font-size:15px;line-height:1.75;letter-spacing:.06em;min-height:76px}
+#detail b{font-size:17px;letter-spacing:.2em}
+#detail button{font-family:inherit;font-size:14px;letter-spacing:.3em;padding:5px 18px 5px 22px;
+ margin-top:8px;background:#a03a2e;color:#f8efdc;border:0;border-radius:4px;cursor:pointer}
+#hint{position:fixed;bottom:34px;right:52px;background:rgba(250,245,228,.85);padding:5px 14px;border:1px solid #9a8663;border-radius:999px;font-size:12px;letter-spacing:.25em;color:#7a6a4e;z-index:3}
+@media(max-width:900px){#wrap{flex-direction:column;padding:24px;overflow:auto}
+ #menu{flex-direction:row;padding-top:44px;width:auto}
+ #menu button{writing-mode:horizontal-tb;padding:8px 14px}
+ #stage{flex:0 0 52vh}#panel{margin-top:0}}
+</style></head><body>
+<canvas id="bg"></canvas><div id="frame"></div>
+<div id="title"><b>望雲村</b><span>人物狀態 · 裝備 · 仙術 · 物品</span></div>
+<div id="seal">望雲<br>行者</div>
+<div id="wrap">
+ <nav id="menu">
+  <button data-p="status" class="on">狀態</button>
+  <button data-p="equip">裝備</button>
+  <button data-p="skill">仙術</button>
+  <button data-p="item">物品</button>
+ </nav>
+ <section id="stage">
+  <canvas id="charCv"></canvas>
+  <div id="nameplate"><b>沈 雲 歸</b><span>修行 三 · 蜀山外門</span></div>
+  <svg id="leaders" style="position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none"></svg><div id="slots"></div>
+  <div id="hpmp">
+   <div class="bar" id="hp"><i style="width:82%"></i><span>體力 164 / 200</span></div>
+   <div class="bar" id="mp"><i style="width:67%"></i><span>真氣 80 / 120</span></div>
+  </div>
+ </section>
+ <section id="panel">
+  <div class="page on" id="pg-status"><h2>人物狀態</h2><div id="stats"></div>
+   <div id="detail">晨霧未散，山門鐘聲已起。金毛在腳邊打了個呵欠。</div>
+   <h2 style="margin-top:20px;font-size:18px">裝備加成</h2>
+   <div class="stat"><b>武術</b><span>40 <span class="up">+8 青鋒劍</span></span></div>
+   <div class="stat"><b>防禦</b><span>23 <span class="up">+5 長袍 +3 蓑衣</span></span></div>
+   <div class="stat"><b>身法</b><span>37 <span class="up">+3 芒鞋 +2 竹簪</span></span></div>
+   <div class="stat"><b>靈力</b><span>32 <span class="up">+4 玉佩</span></span></div>
+   <h2 style="margin-top:20px;font-size:18px">近期編年史</h2>
+   <div class="stat"><b>清晨</b><span>抵達望雲村，客棧掌櫃託買雲霧茶</span></div>
+   <div class="stat"><b>昨日</b><span>山道遇霧，金毛引路下山</span></div>
+   <div class="stat"><b>前日</b><span>外門小考過關，領青鋒劍</span></div></div>
+  <div class="page" id="pg-equip"><h2>裝備</h2><div class="grid" id="equipGrid"></div>
+   <div id="detail2"></div><div class="stat"><b>提示</b><span>點左側裝備槽或上方卡片查看詳情，換裝即時反映屬性差。</span></div></div>
+  <div class="page" id="pg-skill"><h2>仙術 · 劍光</h2><div class="grid" id="skillGrid"></div>
+   <div id="detail3"></div><div class="stat"><b>劍光</b><span>四元素劍光由 slashfx 參數生成，戰鬥中空格連段施展。</span></div></div>
+  <div class="page" id="pg-item"><h2>物品</h2>
+   <div class="tabs" id="itemTabs"></div><div class="grid" id="itemGrid"></div>
+   <div id="detail4"></div><div class="stat"><b>行囊</b><span>全隊共用，任務物品不可丟棄。</span></div></div>
+ </section>
+</div>
+<div id="hint">1–4 切換 · 點裝備槽查看 · 拖曳旋轉人物</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+function bonesOf(root){const b={};root.traverse(o=>{if(o.isBone)b[o.name]=o;});return b;}
+function bindPart(root,partScene,tint){
+ const bones=bonesOf(root);
+ partScene.traverse(o=>{if(o.isSkinnedMesh){
+  const m=new THREE.SkinnedMesh(o.geometry,o.material.clone());
+  const joints=o.skeleton.bones.map(b=>bones[b.name]);
+  m.bind(new THREE.Skeleton(joints,o.skeleton.boneInverses),m.matrixWorld);
+  m.castShadow=true;m.receiveShadow=true;
+  if(tint)m.material.color=new THREE.Color(tint).multiplyScalar(2.4);
+  root.add(m);}});
+}
+function attach(root,boneName,obj,pos){
+ const bone=bonesOf(root)[boneName];if(!bone)return;
+ obj.position.set(...pos);obj.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+ bone.add(obj);
+}
+
+// ===== 程序化衣物：幾何拼裝 + 按骨段蒙皮權重 =====
+// 骨架 bind pose（T-pose，面向 +Z）：pelvis .95 / spine_01 1.07 / spine_02 1.18 /
+// spine_03 1.31 / neck 1.52 / Head 1.60；肩 x±.21 y1.46，肘 x±.46，腕 x±.71；
+// 髖 x±.114 y.97，膝 y.54，踝 y.09。
+const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+function blend(pairs){ // [[bone,w]...] 正規化
+ const s=pairs.reduce((a,p)=>a+p[1],0)||1;
+ return pairs.filter(p=>p[1]>.001).map(p=>[p[0],p[1]/s]);}
+const torsoW=y=>{ // 軀幹：依高度在脊柱鏈間平滑分配
+ const pts=[['pelvis',.95],['spine_01',1.07],['spine_02',1.18],['spine_03',1.31],['neck_01',1.52]];
+ if(y<=pts[0][1])return[[pts[0][0],1]];
+ for(let i=1;i<pts.length;i++)if(y<=pts[i][1]){
+  const t=sstep(pts[i-1][1],pts[i][1],y);
+  return blend([[pts[i-1][0],1-t],[pts[i][0],t]]);}
+ return[[pts.at(-1)[0],1]];};
+const skirtW=(x,y)=>{ // 裙襬：主跟 pelvis，兩側輕跟大腿，走路不撕裂也不穿腿
+ const side=x<0?'thigh_l':'thigh_r', k=.34*sstep(1.0,.45,y)*Math.min(1,Math.abs(x)/.18);
+ return blend([['pelvis',1-k],[side,k]]);};
+const sleeveW=side=>x=>{const ax=Math.abs(x);
+ const a=sstep(.24,.40,ax),b=sstep(.52,.68,ax);
+ return blend([[side==='l'?'clavicle_l':'clavicle_r',(1-a)*.6],
+  [side==='l'?'upperarm_l':'upperarm_r',(1-b)*Math.max(a,.4)],
+  [side==='l'?'lowerarm_l':'lowerarm_r',b]]);};
+const legW=side=>y=>{
+ const a=sstep(.62,.42,y),b=sstep(.20,.08,y);
+ return blend([[side==='l'?'thigh_l':'thigh_r',1-a],
+  [side==='l'?'calf_l':'calf_r',a*(1-b)],[side==='l'?'foot_l':'foot_r',a*b]]);};
+const headW=()=>[['Head',1]];
+
+// 幾何收集器：把多個部件幾何併成一件 SkinnedMesh
+class Garment{
+ constructor(){this.pos=[];this.idx=[];this.skin=[];this.uv=[];}
+ push(geo,matrix,wFn){
+  const g=geo.index?geo.toNonIndexed():geo;
+  const p=g.attributes.position,base=this.pos.length/3;
+  const v=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(matrix);
+   this.pos.push(v.x,v.y,v.z);this.skin.push(wFn(v));
+   this.uv.push((v.x+v.z)*2.2,v.y*1.6);}
+  for(let i=0;i<p.count;i++)this.idx.push(base+i);
+  return this;}
+ rings(rings,seg,wFn,opt={}){ // 橢圓截面環帶（垂直軸），rings:[{y,rx,rz,cx,cz}]
+  const t0=opt.thetaStart||0,t1=opt.thetaLength||Math.PI*2;
+  const rows=rings.map(r=>{const row=[];
+   for(let i=0;i<=seg;i++){const t=t0+t1*i/seg;
+    const pl=1+.028*Math.sin(t*14+r.y*3);row.push([(r.cx||0)+Math.cos(t)*r.rx*pl,r.y,(r.cz||0)+Math.sin(t)*r.rz*pl]);}
+   return row;});
+  return this._grid(rows,wFn);}
+ tubeX(rings,seg,wFn,cy=1.455){ // 沿手臂 X 軸的管，rings:[{x,ry,rz,cy,cz}]
+  const rows=rings.map(r=>{const row=[];
+   for(let i=0;i<=seg;i++){const t=Math.PI*2*i/seg;
+    row.push([r.x,(r.cy||cy)+Math.cos(t)*r.ry,(r.cz||-.065)+Math.sin(t)*r.rz]);}
+   return row;});
+  return this._grid(rows,wFn);}
+ _grid(rows,wFn){
+  const base=this.pos.length/3,cols=rows[0].length;
+  rows.forEach((row,r)=>row.forEach((p,c)=>{this.pos.push(...p);
+   this.skin.push(wFn(new THREE.Vector3(...p)));
+   this.uv.push(c/(cols-1)*3,r/(rows.length-1)*1.6);}));
+  for(let r=0;r<rows.length-1;r++)for(let c=0;c<cols-1;c++){
+   const a=base+r*cols+c,b=a+1,d=a+cols,e=d+1;
+   this.idx.push(a,d,b,b,d,e);}
+  return this;}
+ box(cx,cy,cz,sx,sy,sz,rot,wFn){
+  const m=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(rot||[0,0,0])));
+  m.setPosition(cx,cy,cz);
+  return this.push(new THREE.BoxGeometry(sx,sy,sz),m,wFn);}
+ build(root,mat,boneIndex,boneInverses,bones){
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(this.pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
+  const si=[],sw=[];
+  this.skin.forEach(pairs=>{const p=[...pairs];
+   while(p.length<4)p.push([pairs[0][0],0]);
+   p.slice(0,4).forEach(([n,w])=>{si.push(boneIndex[n]);sw.push(w);});});
+  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
+  geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+  geo.setIndex(this.idx);geo.computeVertexNormals();
+  const mesh=new THREE.SkinnedMesh(geo,mat);
+  const joints=Object.keys(boneIndex).sort((a,b)=>boneIndex[a]-boneIndex[b]).map(n=>bones[n]);
+  mesh.bind(new THREE.Skeleton(joints,boneInverses),mesh.matrixWorld);
+  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+  root.add(mesh);return mesh;}
+}
+const clothTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;
+ const x=c.getContext('2d');x.fillStyle='#e8e4da';x.fillRect(0,0,256,256);
+ for(let i=0;i<256;i+=4){const v=Math.sin(i/256*Math.PI*14);
+  x.fillStyle=`rgba(${v>0?255:60},${v>0?255:55},${v>0?250:48},${Math.abs(v)*.20})`;
+  x.fillRect(i,0,4,256);} // 縱向褶皺明暗
+ x.strokeStyle='rgba(90,90,80,.16)';x.lineWidth=2; // 雲紋
+ for(let r=0;r<4;r++)for(let q=0;q<4;q++){const cx=32+q*64+(r%2)*32,cy=32+r*64;
+  x.beginPath();x.arc(cx,cy,13,Math.PI*.9,Math.PI*2.1);x.stroke();
+  x.beginPath();x.arc(cx+12,cy+5,8,Math.PI*1.1,Math.PI*2.4);x.stroke();}
+ for(let i=0;i<3000;i++){x.fillStyle=`rgba(100,90,70,${Math.random()*.07})`;
+  x.fillRect(Math.random()*256,Math.random()*256,1.4,1.4);}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.colorSpace=THREE.SRGBColorSpace;return t;})();
+const clothMat=(c,opt={})=>new THREE.MeshStandardMaterial(
+ {color:c,map:clothTex,bumpMap:clothTex,bumpScale:.6,roughness:.92,
+  side:THREE.DoubleSide,...opt});
+
+// 每位角色的骨架索引/inverse（取自基底 SkinnedMesh 的 skeleton）
+function rigOf(root){
+ let base=null;root.traverse(o=>{if(o.isSkinnedMesh&&!base)base=o;});
+ const boneIndex={};base.skeleton.bones.forEach((b,i)=>boneIndex[b.name]=i);
+ return{boneIndex,boneInverses:base.skeleton.boneInverses,bones:bonesOf(root)};
+}
+
+// ===== 六件 B 檔部件（S: 體型縮放 w=寬 h=高）=====
+function crossCollar(g,S,topY,bandMat,innerMat,rig,root){
+ // 交領：兩條斜襟帶在胸前交叉（右衽）+ 內領白邊
+ const w=S.w;
+ const band=(sx)=>{const gg=new Garment();
+  gg.box(sx*.075*w,topY-.13,.162*w,.055,.34,.016,[.10,0,sx*.62],v=>torsoW(v.y));
+  gg.build(root,bandMat,rig.boneIndex,rig.boneInverses,rig.bones);};
+ band(1);band(-1);
+ const inner=new Garment();
+ inner.box(.052*w,topY-.10,.168*w,.026,.30,.012,[.10,0,.62],v=>torsoW(v.y));
+ inner.build(root,innerMat,rig.boneIndex,rig.boneInverses,rig.bones);
+}
+function robe(root,rig,S,color,trim){ // 交領長袍：寬袖+腰帶+衣襬至膝下
+ const g=new Garment(),w=S.w,h=S.h;
+ g.rings([
+  {y:.52*h,rx:.305*w,rz:.235*w},{y:.70*h,rx:.265*w,rz:.205*w},
+  {y:.92*h,rx:.215*w,rz:.165*w},{y:1.08*h,rx:.185*w,rz:.145*w},
+  {y:1.24*h,rx:.205*w,rz:.155*w},{y:1.40*h,rx:.225*w,rz:.165*w},
+  {y:1.50*h,rx:.20*w,rz:.145*w},{y:1.54*h,rx:.105*w,rz:.09*w}],
+  22,v=>v.y<1.02?skirtW(v.x,v.y):torsoW(v.y));
+ g.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+ for(const s of[1,-1]){ // 寬袖：肩→腕漸擴，袖口垂幅
+  const sl=new Garment(),side=s>0?'l':'r';
+  sl.tubeX([
+   {x:s*.16*w,ry:.105,rz:.105},{x:s*.30*w,ry:.115,rz:.115},
+   {x:s*.46*w,ry:.125,rz:.125},{x:s*.60*w,ry:.145,rz:.14},
+   {x:s*.66*w,ry:.15,rz:.145}],16,v=>sleeveW(side)(v.x),1.455*S.h);
+  sl.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+  const cuff=new Garment(); // 袖緣鑲邊
+  cuff.tubeX([{x:s*.635*w,ry:.148,rz:.143},{x:s*.66*w,ry:.15,rz:.145}],
+   16,v=>sleeveW(side)(v.x),1.455*S.h);
+  cuff.build(root,clothMat(trim),rig.boneIndex,rig.boneInverses,rig.bones);}
+ const belt=new Garment(); // 腰帶+結
+ belt.rings([{y:1.045*h,rx:.195*w,rz:.155*w},{y:1.115*h,rx:.192*w,rz:.152*w}],
+  22,v=>torsoW(v.y));
+ belt.box(0,1.06*h,.165*w,.07,.09,.03,[.2,0,0],v=>torsoW(v.y));
+ belt.build(root,clothMat(trim),rig.boneIndex,rig.boneInverses,rig.bones);
+ const hem=new Garment(); // 衣襬鑲邊
+ hem.rings([{y:.52*h,rx:.307*w,rz:.237*w},{y:.575*h,rx:.298*w,rz:.23*w}],
+  22,v=>skirtW(v.x,v.y));
+ hem.build(root,clothMat(trim),rig.boneIndex,rig.boneInverses,rig.bones);
+ crossCollar(g,S,1.54*h,clothMat(trim),clothMat(0xe8e0cc),rig,root);
+}
+function duanda(root,rig,S,color,trim){ // 短打：交領短衣+束袖，勞動裝
+ const g=new Garment(),w=S.w,h=S.h;
+ g.rings([
+  {y:.90*h,rx:.215*w,rz:.165*w},{y:1.06*h,rx:.19*w,rz:.148*w},
+  {y:1.24*h,rx:.21*w,rz:.158*w},{y:1.40*h,rx:.228*w,rz:.168*w},
+  {y:1.50*h,rx:.20*w,rz:.145*w},{y:1.54*h,rx:.105*w,rz:.09*w}],
+  22,v=>torsoW(v.y));
+ g.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+ for(const s of[1,-1]){ // 束袖至腕前，袖口收緊
+  const sl=new Garment(),side=s>0?'l':'r';
+  sl.tubeX([
+   {x:s*.16*w,ry:.10,rz:.10},{x:s*.32*w,ry:.092,rz:.092},
+   {x:s*.48*w,ry:.078,rz:.078},{x:s*.60*w,ry:.062,rz:.062}],16,
+   v=>sleeveW(side)(v.x),1.455*S.h);
+  sl.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+  const cuff=new Garment();
+  cuff.tubeX([{x:s*.565*w,ry:.068,rz:.068},{x:s*.60*w,ry:.064,rz:.064}],
+   16,v=>sleeveW(side)(v.x),1.455*S.h);
+  cuff.build(root,clothMat(trim),rig.boneIndex,rig.boneInverses,rig.bones);}
+ const hem=new Garment();
+ hem.rings([{y:.90*h,rx:.217*w,rz:.167*w},{y:.945*h,rx:.212*w,rz:.162*w}],
+  22,v=>torsoW(v.y));
+ hem.build(root,clothMat(trim),rig.boneIndex,rig.boneInverses,rig.bones);
+ crossCollar(g,S,1.54*h,clothMat(trim),clothMat(0xe8e0cc),rig,root);
+}
+function ruqun(root,rig,S,topColor,skirtColor,sash){ // 襦裙：上襦下裙+腰封
+ const w=S.w,h=S.h,top=new Garment();
+ top.rings([
+  {y:1.14*h,rx:.185*w,rz:.145*w},{y:1.28*h,rx:.20*w,rz:.15*w},
+  {y:1.42*h,rx:.215*w,rz:.16*w},{y:1.50*h,rx:.19*w,rz:.14*w},
+  {y:1.54*h,rx:.10*w,rz:.088*w}],22,v=>torsoW(v.y));
+ top.build(root,clothMat(topColor),rig.boneIndex,rig.boneInverses,rig.bones);
+ for(const s of[1,-1]){ // 中袖
+  const sl=new Garment(),side=s>0?'l':'r';
+  sl.tubeX([
+   {x:s*.15*w,ry:.095,rz:.095},{x:s*.30*w,ry:.10,rz:.10},
+   {x:s*.45*w,ry:.105,rz:.10},{x:s*.55*w,ry:.115,rz:.11}],16,
+   v=>sleeveW(side)(v.x),1.455*S.h);
+  sl.build(root,clothMat(topColor),rig.boneIndex,rig.boneInverses,rig.bones);}
+ const skirt=new Garment(); // 裙襬至踝，寬幅防穿腿
+ skirt.rings([
+  {y:.16*h,rx:.345*w,rz:.29*w},{y:.42*h,rx:.30*w,rz:.255*w},
+  {y:.72*h,rx:.255*w,rz:.215*w},{y:.98*h,rx:.215*w,rz:.175*w},
+  {y:1.16*h,rx:.19*w,rz:.15*w}],24,v=>skirtW(v.x,v.y));
+ skirt.build(root,clothMat(skirtColor),rig.boneIndex,rig.boneInverses,rig.bones);
+ const band=new Garment(); // 腰封+垂帶
+ band.rings([{y:1.12*h,rx:.198*w,rz:.158*w},{y:1.21*h,rx:.195*w,rz:.155*w}],
+  22,v=>torsoW(v.y));
+ band.box(.06*w,1.02*h,.16*w,.045,.20,.014,[.12,0,.08],v=>torsoW(v.y));
+ band.box(-.02*w,1.04*h,.165*w,.045,.16,.014,[.12,0,-.06],v=>torsoW(v.y));
+ band.build(root,clothMat(sash),rig.boneIndex,rig.boneInverses,rig.bones);
+ crossCollar(top,S,1.54*h,clothMat(sash),clothMat(0xf0e8d8),rig,root);
+}
+function apron(root,rig,S,color){ // 圍裙：掛脖+腰繫前片（弧面貼合軀幹前）
+ const w=S.w,h=S.h,g=new Garment();
+ g.rings([ // 只取正面弧段（theta 以 +Z 為中心）
+  {y:.62*h,rx:.235*w,rz:.19*w},{y:.85*h,rx:.225*w,rz:.178*w},
+  {y:1.08*h,rx:.205*w,rz:.163*w},{y:1.30*h,rx:.215*w,rz:.168*w},
+  {y:1.42*h,rx:.215*w,rz:.178*w}],14,
+  v=>v.y<1.0?skirtW(v.x,v.y):torsoW(v.y),
+  {thetaStart:Math.PI/2-1.05,thetaLength:2.1});
+ g.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+ const strap=new Garment(); // 掛脖帶+腰繫帶
+ strap.box(.055*w,1.50*h,.105*w,.03,.16,.012,[-.35,0,.3],v=>torsoW(v.y));
+ strap.box(-.055*w,1.50*h,.105*w,.03,.16,.012,[-.35,0,-.3],v=>torsoW(v.y));
+ strap.rings([{y:1.06*h,rx:.212*w,rz:.17*w},{y:1.10*h,rx:.21*w,rz:.168*w}],
+  22,v=>torsoW(v.y));
+ strap.build(root,clothMat(0x8a6a48),rig.boneIndex,rig.boneInverses,rig.bones);
+}
+function widePants(root,rig,S,color,trim){ // 寬腿褲+綁腿+布鞋
+ const w=S.w,h=S.h,hip=new Garment();
+ hip.rings([{y:.84*h,rx:.205*w,rz:.16*w},{y:.98*h,rx:.20*w,rz:.155*w},
+  {y:1.04*h,rx:.19*w,rz:.148*w}],20,v=>torsoW(v.y));
+ hip.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+ for(const s of[1,-1]){
+  const side=s>0?'l':'r',leg=new Garment();
+  leg.rings([
+   {y:.14*h,rx:.088*w,rz:.088,cx:s*.114*w,cz:-.04},
+   {y:.34*h,rx:.108*w,rz:.105,cx:s*.114*w,cz:-.04},
+   {y:.56*h,rx:.118*w,rz:.112,cx:s*.114*w,cz:-.04},
+   {y:.80*h,rx:.122*w,rz:.115,cx:s*.114*w,cz:-.04},
+   {y:.98*h,rx:.115*w,rz:.11,cx:s*.10*w,cz:-.04}],16,
+   v=>legW(side)(v.y));
+  leg.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+  const wrap=new Garment(); // 綁腿三道
+  [.16,.22,.28].forEach(y=>wrap.rings([
+   {y:y*h,rx:.094*w,rz:.094,cx:s*.114*w,cz:-.04},
+   {y:(y+.032)*h,rx:.094*w,rz:.094,cx:s*.114*w,cz:-.04}],14,
+   v=>legW(side)(v.y)));
+  wrap.build(root,clothMat(trim),rig.boneIndex,rig.boneInverses,rig.bones);
+  const shoe=new Garment(); // 布鞋：壓扁半球+鞋底
+  const m=new THREE.Matrix4().makeScale(1,.55,1.9);m.setPosition(s*.114*w,.045*h,.01);
+  shoe.push(new THREE.SphereGeometry(.062,14,10),m,
+   v=>blend([[side==='l'?'foot_l':'foot_r',.6],[side==='l'?'ball_l':'ball_r',.4]]));
+  shoe.box(s*.114*w,.014*h,.012,.09,.024,.20,[0,0,0],
+   v=>blend([[side==='l'?'foot_l':'foot_r',.6],[side==='l'?'ball_l':'ball_r',.4]]));
+  shoe.build(root,clothMat(0x6e5a3c),rig.boneIndex,rig.boneInverses,rig.bones);}
+}
+function headscarf(root,rig,S,color){ // 頭巾：布巾包裹+後結+垂尾
+ const g=new Garment(),h=S.h;
+ const m=new THREE.Matrix4().makeScale(1,.82,1.05);
+ m.setPosition(0,1.715*h,-.015);
+ g.push(new THREE.SphereGeometry(.128,18,12,0,Math.PI*2,0,Math.PI*.62),m,headW);
+ const band=new THREE.Matrix4().makeRotationX(Math.PI/2-.18);
+ band.setPosition(0,1.70*h,-.01);
+ g.push(new THREE.TorusGeometry(.118,.026,8,20),band,headW);
+ g.box(0,1.66*h,-.135,.07,.06,.05,[.3,0,0],headW); // 後結
+ g.box(.035,1.52*h,-.145,.055,.20,.014,[.14,0,.10],headW); // 垂尾
+ g.box(-.04,1.545*h,-.145,.055,.17,.014,[.14,0,-.12],headW);
+ g.build(root,clothMat(color),rig.boneIndex,rig.boneInverses,rig.bones);
+}
+function hairBunSocket(){ // A 檔髮髻+簪（同組裝器）
+ const g=new THREE.Group();
+ const bun=new THREE.Mesh(new THREE.SphereGeometry(.075,14,10),
+  new THREE.MeshStandardMaterial({color:0x241a12,roughness:.85}));
+ bun.scale.set(1,.85,1);g.add(bun);
+ const pin=new THREE.Mesh(new THREE.CylinderGeometry(.011,.011,.26,8),
+  new THREE.MeshStandardMaterial({color:0x7a5a38,roughness:.9}));
+ pin.rotation.z=Math.PI/2.3;pin.position.y=.02;g.add(pin);
+ const bead=new THREE.Mesh(new THREE.SphereGeometry(.026,12,10),
+  new THREE.MeshStandardMaterial({color:0x8fc0a4,roughness:.3}));
+ bead.position.set(.11,.075,0);g.add(bead);
+ return g;}
+
+// ===== 陣容：左西式對照，右中式四人（六件全展示）=====
+
+// ===== 宣紙水墨背景（程序化）=====
+(function paintBG(){
+ const cv=document.getElementById('bg'),x=cv.getContext('2d');
+ const W=cv.width=innerWidth*1.2,H=cv.height=innerHeight*1.2;
+ const g=x.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,'#e9e4d2');g.addColorStop(.55,'#f2ecd9');g.addColorStop(1,'#e2dbc4');
+ x.fillStyle=g;x.fillRect(0,0,W,H);
+ // 紙紋
+ for(let i=0;i<9000;i++){x.fillStyle=`rgba(140,120,84,${Math.random()*.06})`;
+  x.fillRect(Math.random()*W,Math.random()*H,1.6,1.6);}
+ for(let i=0;i<260;i++){x.strokeStyle=`rgba(160,140,100,${Math.random()*.08})`;
+  x.beginPath();const px=Math.random()*W,py=Math.random()*H;
+  x.moveTo(px,py);x.lineTo(px+14-Math.random()*28,py+3-Math.random()*6);x.stroke();}
+ // 遠山三層（水墨剪影）
+ const ridge=(base,amp,col,seed)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,H);
+  for(let px=0;px<=W;px+=8){const t=px/W;
+   const y=base-amp*(.55+.45*Math.sin(t*9+seed))*(.6+.4*Math.sin(t*23+seed*2));
+   x.lineTo(px,y);}x.lineTo(W,H);x.closePath();x.fill();};
+ ridge(H*.86,H*.30,'rgba(122,140,128,.20)',1.7);
+ ridge(H*.93,H*.26,'rgba(96,118,106,.26)',4.2);
+ ridge(H*1.0,H*.20,'rgba(72,96,86,.30)',8.9);
+ // 雲霧橫帶
+ for(let i=0;i<7;i++){const y=H*(.52+i*.07);
+  const mg=x.createLinearGradient(0,y-16,0,y+16);
+  mg.addColorStop(0,'rgba(250,247,238,0)');mg.addColorStop(.5,'rgba(250,247,238,.55)');
+  mg.addColorStop(1,'rgba(250,247,238,0)');x.fillStyle=mg;x.fillRect(0,y-16,W,32);}
+ // 淡日
+ const sg=x.createRadialGradient(W*.82,H*.16,4,W*.82,H*.16,120);
+ sg.addColorStop(0,'rgba(196,82,62,.5)');sg.addColorStop(.35,'rgba(196,82,62,.18)');
+ sg.addColorStop(1,'rgba(196,82,62,0)');x.fillStyle=sg;
+ x.beginPath();x.arc(W*.82,H*.16,120,0,7);x.fill();
+ // 竹影（左下角落筆意）
+ x.strokeStyle='rgba(72,96,80,.4)';x.lineCap='round';
+ for(let s=0;s<5;s++){const bx=26+s*17;x.lineWidth=4-s*.4;
+  x.beginPath();x.moveTo(bx,H);x.quadraticCurveTo(bx+16,H*.72,bx+34+s*6,H*.52);x.stroke();
+  for(let l=0;l<9;l++){const t=l/9,px=bx+34*t,py=H-(H*.48)*t;
+   x.lineWidth=1.6;x.beginPath();x.moveTo(px,py);
+   x.quadraticCurveTo(px+22,py-8,px+40,py+4);x.stroke();}}
+})();
+
+// ===== 數據（PAL1 結構遷移）=====
+const STATS=[['修行','三 · 1240 / 2000'],['武術','48'],['靈力','36'],['防禦','31'],
+ ['身法','42'],['吉運','17'],['銀錢','20 文'],['狀態','無恙']];
+const EQUIP=[
+ {slot:'手持',name:'青鋒劍',desc:'蜀山外門佩劍，劍身映晨光。武術 +8。',pos:[2,16]},
+ {slot:'頭戴',name:'竹簪',desc:'望雲村竹匠所削，束髮不墜。身法 +2。',pos:[76,16]},
+ {slot:'披掛',name:'蓑衣',desc:'河岸漁翁相贈，雨霧不侵。防禦 +3。',pos:[2,38]},
+ {slot:'身穿',name:'青綠長袍',desc:'交領寬袖，行走山道不礙步。防禦 +5。',pos:[76,38]},
+ {slot:'腳穿',name:'芒鞋',desc:'草編芒鞋，踏遍青石板。身法 +3。',pos:[2,60]},
+ {slot:'配戴',name:'雲紋玉佩',desc:'溫潤雲紋，真氣回復稍快。靈力 +4。',pos:[76,60]}];
+const SKILLS=[
+ {name:'劍光青',img:'assets/skill_swordcyan.png',cost:'真氣 8',desc:'青鋒出鞘，劍光如晨霧初開。單體劍傷。'},
+ {name:'燎原火',img:'assets/skill_fire.png',cost:'真氣 14',desc:'火屬劍光，燎原之勢。範圍灼傷。'},
+ {name:'聽溪水',img:'assets/skill_water.png',cost:'真氣 10',desc:'水屬劍光，如溪石相擊。遲緩敵人。'},
+ {name:'驚蟄雷',img:'assets/skill_lightning.png',cost:'真氣 18',desc:'雷屬劍光，驚蟄乍響。破防一擊。'},
+ {name:'回春術',icon:'herb',cost:'真氣 12',desc:'療傷仙術，回復體力 60。戰鬥外可用。'},
+ {name:'御風訣',icon:'wind',cost:'真氣 6',desc:'輔助仙術，身法提升三回合。'}];
+// 程序化物品圖示（canvas 水墨小品）
+function icon(kind){const c=document.createElement('canvas');c.width=c.height=152;
+ const x=c.getContext('2d');x.lineCap='round';x.lineJoin='round';
+ const ink='#3c463e';
+ if(kind==='tea'){x.strokeStyle=ink;x.lineWidth=4;
+  x.beginPath();x.moveTo(38,66);x.quadraticCurveTo(76,112,114,66);x.stroke();
+  x.beginPath();x.moveTo(52,112);x.lineTo(100,112);x.stroke();
+  x.strokeStyle='rgba(96,140,110,.85)';x.lineWidth=3;
+  [62,76,90].forEach(px=>{x.beginPath();x.moveTo(px,54);
+   x.bezierCurveTo(px-8,42,px+8,34,px,20);x.stroke();});
+  x.fillStyle='rgba(140,170,130,.5)';x.beginPath();x.ellipse(76,64,34,6,0,0,7);x.fill();}
+ if(kind==='herb'){x.strokeStyle='#4e7a4a';x.lineWidth=4;
+  x.beginPath();x.moveTo(76,128);x.quadraticCurveTo(72,80,76,34);x.stroke();
+  x.fillStyle='rgba(110,160,100,.75)';
+  [[58,52,-.7],[94,66,.7],[56,88,-.8],[96,102,.8]].forEach(([px,py,r])=>{
+   x.save();x.translate(px,py);x.rotate(r);x.beginPath();
+   x.ellipse(0,0,24,10,0,0,7);x.fill();x.restore();});}
+ if(kind==='coin'){x.strokeStyle='#8a6a3c';x.lineWidth=5;
+  x.beginPath();x.arc(76,76,42,0,7);x.stroke();
+  x.strokeRect(60,60,32,32);
+  x.fillStyle='rgba(201,168,106,.35)';x.beginPath();x.arc(76,76,42,0,7);x.fill();}
+ if(kind==='sword'){x.strokeStyle=ink;x.lineWidth=5;
+  x.beginPath();x.moveTo(44,118);x.lineTo(104,44);x.stroke();
+  x.strokeStyle='#7ab0b8';x.lineWidth=3;
+  x.beginPath();x.moveTo(52,110);x.lineTo(108,40);x.stroke();
+  x.strokeStyle='#8a6a3c';x.lineWidth=6;
+  x.beginPath();x.moveTo(38,96);x.lineTo(58,116);x.stroke();
+  x.beginPath();x.moveTo(34,124);x.lineTo(46,112);x.stroke();}
+ if(kind==='wind'){x.strokeStyle='rgba(90,130,140,.9)';x.lineWidth=4;
+  [52,76,100].forEach((py,i)=>{x.beginPath();x.moveTo(30,py);
+   x.bezierCurveTo(70,py-18,104,py+14,122,py-8);x.stroke();
+   x.beginPath();x.arc(122,py-8,9,2.6,5.6);x.stroke();});}
+ if(kind==='hairpin'){x.strokeStyle='#7a5a38';x.lineWidth=6;
+  x.beginPath();x.moveTo(34,112);x.lineTo(108,44);x.stroke();
+  x.fillStyle='#7ab08a';x.beginPath();x.arc(112,40,13,0,7);x.fill();
+  x.strokeStyle='#4e7a5a';x.lineWidth=3;x.beginPath();x.arc(112,40,13,0,7);x.stroke();
+  x.strokeStyle='#a03a2e';x.lineWidth=3;x.beginPath();x.moveTo(112,53);
+  x.quadraticCurveTo(104,74,110,92);x.stroke();
+  x.fillStyle='#c4523e';x.beginPath();x.arc(110,96,5,0,7);x.fill();}
+ if(kind==='cape'){x.fillStyle='rgba(190,160,100,.9)';
+  x.beginPath();x.moveTo(76,26);x.lineTo(122,124);x.lineTo(30,124);x.closePath();x.fill();
+  x.strokeStyle='rgba(120,94,52,.85)';x.lineWidth=3;
+  for(let i=0;i<6;i++){x.beginPath();x.moveTo(76,34);
+   x.lineTo(38+i*15,122);x.stroke();}
+  [58,82,106].forEach(py=>{x.beginPath();x.moveTo(76-(py-26)*.48,py);
+   x.lineTo(76+(py-26)*.48,py);x.stroke();});}
+ if(kind==='robe'){x.fillStyle='rgba(62,110,98,.92)';
+  x.beginPath();x.moveTo(56,34);x.lineTo(34,58);x.lineTo(50,66);x.lineTo(48,126);
+  x.lineTo(104,126);x.lineTo(102,66);x.lineTo(118,58);x.lineTo(96,34);
+  x.quadraticCurveTo(76,46,56,34);x.fill();
+  x.strokeStyle='#e8e0cc';x.lineWidth=4;
+  x.beginPath();x.moveTo(60,38);x.lineTo(88,72);x.stroke();
+  x.beginPath();x.moveTo(92,38);x.lineTo(66,70);x.stroke();
+  x.strokeStyle='#c9a86a';x.lineWidth=5;
+  x.beginPath();x.moveTo(49,92);x.lineTo(103,92);x.stroke();}
+ if(kind==='shoe'){x.fillStyle='rgba(190,160,100,.95)';
+  x.beginPath();x.moveTo(28,104);x.quadraticCurveTo(60,72,96,84);
+  x.quadraticCurveTo(126,92,124,108);x.lineTo(28,112);x.closePath();x.fill();
+  x.strokeStyle='rgba(120,94,52,.9)';x.lineWidth=3;
+  [44,62,80,98].forEach(px=>{x.beginPath();x.moveTo(px,86);x.lineTo(px+4,110);x.stroke();});
+  x.strokeStyle='#8a6a3c';x.lineWidth=5;
+  x.beginPath();x.moveTo(26,114);x.lineTo(126,114);x.stroke();}
+ if(kind==='pendant'){x.strokeStyle='#a03a2e';x.lineWidth=3;
+  x.beginPath();x.moveTo(76,16);x.lineTo(76,44);x.stroke();
+  x.fillStyle='rgba(140,190,160,.95)';x.beginPath();x.arc(76,82,36,0,7);x.fill();
+  x.strokeStyle='#4e7a5a';x.lineWidth=4;x.beginPath();x.arc(76,82,36,0,7);x.stroke();
+  x.beginPath();x.arc(76,82,15,0,7);x.stroke();
+  x.strokeStyle='rgba(78,122,90,.8)';x.lineWidth=3;
+  x.beginPath();x.arc(64,72,9,Math.PI,Math.PI*2.2);x.stroke();
+  x.beginPath();x.arc(90,94,8,0,Math.PI*1.2);x.stroke();}
+ if(kind==='gourd'){x.strokeStyle=ink;x.lineWidth=4;
+  x.beginPath();x.arc(76,58,22,0,7);x.stroke();
+  x.beginPath();x.arc(76,102,30,0,7);x.stroke();
+  x.fillStyle='rgba(170,120,70,.45)';x.beginPath();x.arc(76,102,30,0,7);x.fill();
+  x.strokeStyle='#a03a2e';x.beginPath();x.moveTo(58,76);x.lineTo(94,76);x.stroke();}
+ return c;}
+const ITEMS=[
+ {name:'雲霧茶',icon:'tea',n:1,cat:'劇情',desc:'掌櫃託買的雲霧茶，任務物品。'},
+ {name:'止血草',icon:'herb',n:5,cat:'消耗',desc:'回春堂常備，回復體力 40。',use:'使用'},
+ {name:'銀錢',icon:'coin',n:20,cat:'消耗',desc:'全隊共用，買茶講價全靠它。'},
+ {name:'青鋒劍',icon:'sword',n:1,cat:'裝備',desc:'已裝備於手持。'},
+ {name:'酒葫蘆',icon:'gourd',n:1,cat:'消耗',desc:'老農相贈，回復真氣 30。',use:'使用'},
+ {name:'竹簪',icon:'hairpin',n:1,cat:'裝備',desc:'已裝備於頭戴。'}];
+
+// ===== 渲染面板 =====
+const $=s=>document.querySelector(s);
+$('#stats').innerHTML=STATS.map(([k,v])=>`<div class="stat"><b>${k}</b><span>${v}</span></div>`).join('');
+const slotsEl=$('#slots');
+const SLOT_ICON={手持:'sword',頭戴:'hairpin',披掛:'cape',身穿:'robe',腳穿:'shoe',配戴:'pendant'};
+const SLOT_TARGET=[[58,52],[50,20],[42,34],[50,44],[48,84],[55,58]];
+EQUIP.forEach((e,i)=>{const d=document.createElement('div');d.className='slot';
+ d.style.left=e.pos[0]+'%';d.style.top=e.pos[1]+'%';
+ d.appendChild(icon(SLOT_ICON[e.slot]));
+ const tx=document.createElement('div');
+ tx.innerHTML=`<i>${e.slot}</i><b>${e.name}</b><em>${e.desc.split('。')[1]||''}</em>`;
+ d.appendChild(tx);
+ d.onclick=()=>{document.querySelectorAll('.slot').forEach(s=>s.classList.remove('sel'));
+  d.classList.add('sel');showDetail('#detail',e);switchPage('equip');};
+ slotsEl.appendChild(d);});
+(function leaders(){const svg=document.getElementById('leaders');
+ const draw=()=>{const r=svg.parentElement.getBoundingClientRect();
+  svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);
+  svg.innerHTML=EQUIP.map((e,i)=>{
+   const x1=(e.pos[0]+(e.pos[0]<50?17:0))/100*r.width,y1=(e.pos[1]+4)/100*r.height;
+   const x2=SLOT_TARGET[i][0]/100*r.width,y2=SLOT_TARGET[i][1]/100*r.height;
+   return `<path d="M${x1} ${y1} L${(x1+x2)/2} ${y1} L${x2} ${y2}" fill="none" stroke="rgba(138,106,60,.65)" stroke-width="1.4" stroke-dasharray="4 3"/><circle cx="${x2}" cy="${y2}" r="3.2" fill="#a03a2e"/>`;}).join('');};
+ draw();addEventListener('resize',draw);})();
+function showDetail(sel,o,btn){const el=$(sel);
+ el.innerHTML=`<b>${o.name}</b><br>${o.desc}${btn?`<br><button>${btn}</button>`:''}`;
+ el.className='';el.id=sel.slice(1);
+ el.style.cssText='margin-top:16px;padding:14px 16px;border-left:3px solid #a03a2e;background:rgba(255,252,242,.65);font-size:15px;line-height:1.75;letter-spacing:.06em;min-height:76px';
+ const b=el.querySelector('button');
+ if(b)b.onclick=()=>{el.innerHTML=`<b>${o.name}</b><br>已使用。晨霧裡泛起一點藥香。`;};
+}
+$('#equipGrid').innerHTML='';
+EQUIP.forEach(e=>{const d=document.createElement('div');d.className='card';
+ d.appendChild(icon({手持:'sword',頭戴:'hairpin',披掛:'cape',身穿:'robe',腳穿:'shoe',配戴:'pendant'}[e.slot]));
+ d.insertAdjacentHTML('beforeend',`<b>${e.name}</b><em>${e.slot}</em>`);
+ d.onclick=()=>showDetail('#detail2',e);$('#equipGrid').appendChild(d);});
+$('#skillGrid').innerHTML='';
+SKILLS.forEach(s=>{const d=document.createElement('div');d.className='card';
+ if(s.img){const im=document.createElement('img');im.src=s.img;d.appendChild(im);}
+ else d.appendChild(icon(s.icon));
+ d.insertAdjacentHTML('beforeend',`<b>${s.name}</b><em>${s.cost}</em>`);
+ d.onclick=()=>showDetail('#detail3',s,'施展');$('#skillGrid').appendChild(d);});
+const CATS=['全部','消耗','裝備','劇情'];
+$('#itemTabs').innerHTML=CATS.map((c,i)=>`<button class="${i?'':'on'}" data-c="${c}">${c}</button>`).join('');
+function renderItems(cat){$('#itemGrid').innerHTML='';
+ ITEMS.filter(it=>cat==='全部'||it.cat===cat).forEach(it=>{
+  const d=document.createElement('div');d.className='card';
+  d.appendChild(icon(it.icon));
+  d.insertAdjacentHTML('beforeend',`<b>${it.name}</b><em>× ${it.n} · ${it.cat}</em>`);
+  d.onclick=()=>showDetail('#detail4',it,it.use);$('#itemGrid').appendChild(d);});}
+renderItems('全部');
+document.querySelectorAll('#itemTabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#itemTabs button').forEach(o=>o.classList.remove('on'));
+ b.classList.add('on');renderItems(b.dataset.c);});
+function switchPage(p){document.querySelectorAll('#menu button').forEach(b=>
+  b.classList.toggle('on',b.dataset.p===p));
+ document.querySelectorAll('.page').forEach(pg=>pg.classList.toggle('on',pg.id==='pg-'+p));}
+document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>switchPage(b.dataset.p));
+addEventListener('keydown',e=>{const m={'1':'status','2':'equip','3':'skill','4':'item'};
+ if(m[e.key])switchPage(m[e.key]);});
+
+// ===== 中央人物：紙娃娃 + 中式長袍（素材庫拼湊）=====
+const cv=$('#charCv');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(34,1,.1,60);
+camera.position.set(.4,1.35,4.4);camera.lookAt(0,.92,0);
+const sun=new THREE.DirectionalLight(0xffdfae,2.8);
+sun.position.set(-3,5,4);sun.castShadow=true;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xd8e4ea,0x8a7a5f,1.0));
+const rim=new THREE.DirectionalLight(0x9ac4c8,1.1);rim.position.set(3,2,-4);scene.add(rim);
+// 腳下水墨圓台
+(function(){const c=document.createElement('canvas');c.width=c.height=256;
+ const x=c.getContext('2d');const g=x.createRadialGradient(128,128,10,128,128,126);
+ g.addColorStop(0,'rgba(70,90,80,.5)');g.addColorStop(.7,'rgba(70,90,80,.22)');
+ g.addColorStop(1,'rgba(70,90,80,0)');x.fillStyle=g;x.fillRect(0,0,256,256);
+ x.strokeStyle='rgba(62,72,64,.55)';x.lineWidth=3;
+ x.beginPath();x.arc(128,128,104,.4,5.6);x.stroke();
+ const tex=new THREE.CanvasTexture(c);
+ const m=new THREE.Mesh(new THREE.CircleGeometry(1.05,40),
+  new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.position.y=.005;scene.add(m);})();
+const shadowPlane=new THREE.Mesh(new THREE.PlaneGeometry(3,3),
+ new THREE.ShadowMaterial({opacity:.32}));
+shadowPlane.rotation.x=-Math.PI/2;shadowPlane.position.y=.01;
+shadowPlane.receiveShadow=true;scene.add(shadowPlane);
+let mixer=null,hero=null,spin=.25,dragging=false,lastX=0;
+cv.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(dragging&&hero){
+ hero.rotation.y+=(e.clientX-lastX)*.012;lastX=e.clientX;}});
+const loader=new GLTFLoader();
+const load=u=>new Promise((res,rej)=>loader.load(u,res,undefined,rej));
+(async()=>{
+ try{
+  const [base,hair,ual]=await Promise.all([
+   load('assets/Superhero_Male_FullBody.gltf'),
+   load('assets/Hair_SimpleParted.gltf'),
+   load('assets/UAL1_Standard.glb')]);
+  hero=base.scene;
+  hero.traverse(o=>{if(o.isMesh){o.castShadow=true;
+   if(o.isSkinnedMesh&&o.geometry.attributes.position.count>2000)
+    o.material=new THREE.MeshStandardMaterial({color:0xe6b894,roughness:.75});}});
+  bindPart(hero,hair.scene,'#2e2118');
+  const S={w:1,h:1},rig=rigOf(hero);
+  widePants(hero,rig,S,0x4e5a66,0x7a6a4e);
+  robe(hero,rig,S,0x3e6e62,0xc9a86a);
+  attach(hero,'Head',hairBunSocket(),[0,.17,-.03]);
+  // 手持青鋒劍（掛 hand_r，同戰鬥試稿台朝向）
+  const bones=bonesOf(hero);
+  const sword=new THREE.Group();
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(.045,.82,.01),
+   new THREE.MeshStandardMaterial({color:0xd4e6ea,metalness:.8,roughness:.22}));
+  blade.position.y=.5;sword.add(blade);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.032,.12,4),
+   blade.material);tip.position.y=.97;tip.rotation.y=Math.PI/4;sword.add(tip);
+  const guard=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.022,14),
+   new THREE.MeshStandardMaterial({color:0xc9a86a,metalness:.65,roughness:.35}));
+  guard.position.y=.08;sword.add(guard);
+  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.017,.017,.17,8),
+   new THREE.MeshStandardMaterial({color:0x3c2e22,roughness:.9}));
+  grip.position.y=-.02;sword.add(grip);
+  const tassel=new THREE.Mesh(new THREE.ConeGeometry(.025,.14,8),
+   new THREE.MeshStandardMaterial({color:0xa03a2e,roughness:.9}));
+  tassel.position.y=-.17;tassel.rotation.x=Math.PI;sword.add(tassel);
+  sword.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  sword.position.set(0,.02,.02);sword.rotation.x=Math.PI/2.15;
+  if(bones.hand_r)bones.hand_r.add(sword);
+  // 披掛蓑衣：肩背草披（分層鬚邊）
+  const cape=new Garment();
+  cape.rings([
+   {y:.86,rx:.30,rz:.24,cz:-.05},{y:1.10,rx:.27,rz:.215,cz:-.045},
+   {y:1.34,rx:.245,rz:.20,cz:-.04},{y:1.50,rx:.20,rz:.165,cz:-.03}],
+   20,v=>torsoW(v.y),{thetaStart:Math.PI*1.15,thetaLength:Math.PI*.95});
+  cape.build(hero,clothMat(0xb59a62),rig.boneIndex,rig.boneInverses,rig.bones);
+  const capeTrim=new Garment();
+  capeTrim.rings([{y:.86,rx:.303,rz:.243,cz:-.05},{y:.93,rx:.295,rz:.237,cz:-.048}],
+   20,v=>torsoW(v.y),{thetaStart:Math.PI*1.15,thetaLength:Math.PI*.95});
+  capeTrim.build(hero,clothMat(0x8a6f42),rig.boneIndex,rig.boneInverses,rig.bones);
+  // 配戴雲紋玉佩：腰前垂掛
+  const pendant=new THREE.Group();
+  const cord=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.14,6),
+   new THREE.MeshStandardMaterial({color:0xa03a2e,roughness:.9}));
+  cord.position.y=-.05;pendant.add(cord);
+  const jade=new THREE.Mesh(new THREE.TorusGeometry(.042,.016,10,24),
+   new THREE.MeshStandardMaterial({color:0x8fc0a4,roughness:.35,metalness:.1}));
+  jade.position.y=-.16;pendant.add(jade);
+  pendant.position.set(.09,1.10,.17);hero.add(pendant);
+  hero.rotation.y=.3;scene.add(hero);
+  mixer=new THREE.AnimationMixer(hero);
+  const idle=ual.animations.find(a=>a.name==='Idle_Loop');
+  if(idle)mixer.clipAction(idle).play();
+ }catch(e){console.error(e);}
+})();
+function resize(){const r=cv.parentElement.getBoundingClientRect();
+ renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;
+ camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+const clock=new THREE.Clock();
+(function animate(){requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05);
+ if(mixer)mixer.update(dt);
+ if(hero&&!dragging)hero.rotation.y+=dt*spin*.35;
+ renderer.render(scene,camera);})();
+</script></body></html>

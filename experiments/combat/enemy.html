@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>野外敵人 AI · 山道試稿台</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#d6e2d8;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#26323a;pointer-events:none;text-shadow:0 1px 8px #fff9;z-index:5}
+#hud b{font-size:22px;letter-spacing:.3em}#hud span{display:block;font-size:12px;opacity:.85;margin-top:3px}
+#panel{position:fixed;right:14px;top:12px;z-index:5;background:rgba(38,50,58,.72);color:#f2ecdc;
+ border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.7;max-width:260px;pointer-events:none}
+#panel b{letter-spacing:.2em;color:#ffd9a0}
+#status{position:fixed;left:16px;bottom:16px;z-index:5;background:rgba(246,241,228,.88);
+ border:2px solid rgba(38,50,58,.45);border-radius:10px;padding:9px 13px;color:#26323a;font-size:13px;line-height:1.65}
+.bar{width:210px;height:13px;background:rgba(38,50,58,.25);border-radius:7px;overflow:hidden;margin:2px 0 5px}
+.bar i{display:block;height:100%;background:#c9543c;transition:width .25s}
+#log{position:fixed;left:16px;bottom:118px;z-index:5;color:#26323a;font-size:12px;line-height:1.6;
+ text-shadow:0 1px 6px #fff;pointer-events:none}
+#combo{position:fixed;right:22px;top:34%;z-index:5;text-align:right;color:#a03a2e;pointer-events:none;text-shadow:0 1px 8px #fff9}
+#combo b{font-size:44px}#combo span{display:block;font-size:13px;letter-spacing:.3em;color:#26323a}
+#btns{position:fixed;right:18px;bottom:18px;z-index:6;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;justify-content:flex-end}
+.chip{border:2px solid rgba(38,50,58,.5);background:rgba(246,241,228,.85);color:#26323a;border-radius:999px;
+ padding:7px 12px;font-size:13px;font-family:serif;cursor:pointer}
+.chip.on{border-color:#a03a2e;color:#a03a2e;font-weight:bold}
+#btnAtk{width:84px;height:84px;border-radius:50%;border:2px solid rgba(246,241,228,.7);
+ background:rgba(160,58,46,.9);color:#f6f1e4;font-size:19px;font-family:serif;cursor:pointer;touch-action:none}
+#joy{position:fixed;left:22px;bottom:150px;width:104px;height:104px;border-radius:50%;z-index:6;
+ border:2px solid rgba(38,50,58,.4);background:rgba(246,241,228,.35);touch-action:none;display:none}
+#joyKnob{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;
+ background:rgba(38,50,58,.55)}
+@media(pointer:coarse){#joy{display:block}}
+canvas{touch-action:none;display:block}
+</style></head><body>
+<div id="hud"><b>野外山道</b><span>WASD 移動 · 空格/J 揮劍連段 · 1–4 換元素 · Q 喝止血草 · 拖曳旋轉</span></div>
+<div id="panel"><b>敵人 AI 狀態機</b><div id="aiInfo">巡邏 → 發現 → 追擊 → 前搖 → 攻擊 → 硬直</div></div>
+<div id="combo"></div><div id="log"></div>
+<div id="status">體力 <span id="hpTxt"></span><div class="bar"><i id="hpBar"></i></div>
+ <span id="invTxt"></span></div>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="btns">
+ <button class="chip" data-el="swordcyan">劍光青</button>
+ <button class="chip" data-el="fire">火</button>
+ <button class="chip" data-el="water">水</button>
+ <button class="chip" data-el="lightning">雷</button>
+ <button class="chip" id="btnPotion">止血草</button>
+ <button class="chip" id="btnWave">再來一波</button>
+ <button id="btnAtk">攻擊</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
+
+/* 效果模組介面沿用 combat/index.html：
+   宿主 CombatSystem 管輸入/連段/命中/結算，發 onSwing/onHit/onChainEnd，
+   slashfx 刀光/碎屑/傷害數字/頓幀模組自演表現。敵人 AI 是宿主側系統：
+   狀態機巡邏→發現→追擊→前搖→攻擊→收招，受擊硬直，死亡掉落。 */
+
+const FOG=new THREE.Color(0xd6e2d8),SUN_DIR=new THREE.Vector3(-.55,.66,.42).normalize();
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=FOG.clone();
+scene.fog=new THREE.Fog(FOG.getHex(),24,78);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,220);
+const cam={yaw:.4,pitch:.36,dist:10};
+const sun=new THREE.DirectionalLight(0xffdfae,2.7);
+sun.position.copy(SUN_DIR).multiplyScalar(34);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-18;sun.shadow.camera.right=18;
+sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;sun.shadow.bias=-0.0004;
+scene.add(sun,new THREE.HemisphereLight(0xcfe0e8,0x8a7a5c,.85));
+const M=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+let seed=20261229;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+
+// ===== 山道場景：土路蜿蜒、岩壁、松竹、路牌 =====
+const ground=new THREE.Mesh(new THREE.CircleGeometry(30,48),M(0x93a578));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+for(let i=0;i<26;i++){const t=i/25,z=16-t*34,x=Math.sin(t*4.2)*3.2;
+ const seg=new THREE.Mesh(new THREE.CircleGeometry(2.1,20),M(0xc4b28e));
+ seg.rotation.x=-Math.PI/2;seg.position.set(x,.012,z);seg.scale.set(1,1.5,1);
+ seg.receiveShadow=true;scene.add(seg);}
+const colliders=[];
+for(let i=0;i<22;i++){const side=i%2?1:-1,z=15-i*1.55,x=side*(6.5+rnd()*5)+Math.sin(i)*1.5;
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.1+rnd()*1.7,0),M(0x8b8d84));
+ rock.position.set(x,.7,z);rock.rotation.set(rnd()*3,rnd()*3,rnd()*3);
+ rock.castShadow=rock.receiveShadow=true;scene.add(rock);
+ colliders.push({x,z,r:1.5});}
+for(let i=0;i<30;i++){const a=rnd()*Math.PI*2,r=11+rnd()*15,x=Math.cos(a)*r,z=Math.sin(a)*r*.8;
+ if(Math.abs(x)<5&&z>-18&&z<17)continue;
+ const pine=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,2.2,7),M(0x5c4632));
+ trunk.position.y=1.1;pine.add(trunk);
+ for(let k=0;k<3;k++){const c=new THREE.Mesh(
+  new THREE.ConeGeometry(1.7-k*.42,2.1,8),M(k?0x5f7a58:0x6e8464));
+  c.position.y=2.5+k*1.05;pine.add(c);}
+ pine.position.set(x,0,z);pine.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+ scene.add(pine);if(r<16)colliders.push({x,z,r:.55});}
+for(let i=0;i<90;i++){const x=(rnd()-.5)*30,z=(rnd()-.5)*34;
+ if(Math.abs(x-Math.sin((16-z)/34*4.2)*3.2)<2.6)continue;
+ const b=new THREE.Mesh(new THREE.CylinderGeometry(.03,.045,3.4+rnd()*1.6,6),M(0x7a9a5e));
+ b.position.set(x,1.9,z);b.rotation.z=(rnd()-.5)*.14;b.castShadow=true;scene.add(b);}
+{ // 路牌：望雲村 →
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,1.9,7),M(0x5c4632));
+ post.position.set(2.6,.95,9);post.castShadow=true;scene.add(post);
+ const cv=document.createElement('canvas');cv.width=256;cv.height=80;
+ const c=cv.getContext('2d');c.fillStyle='#8a6a44';c.fillRect(0,0,256,80);
+ c.fillStyle='#f6f1e4';c.font='bold 38px serif';c.textAlign='center';
+ c.fillText('望雲村 →',128,54);
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+ const board=new THREE.Mesh(new THREE.BoxGeometry(1.7,.52,.07),
+  [M(0x8a6a44),M(0x8a6a44),M(0x8a6a44),M(0x8a6a44),
+   new THREE.MeshStandardMaterial({map:tex,roughness:.9}),M(0x8a6a44)]);
+ board.position.set(2.6,1.65,9);board.rotation.y=.25;board.castShadow=true;scene.add(board);}
+
+// ===== 紙娃娃組裝（同村民契約）=====
+const gltfLoader=new GLTFLoader();
+const loadGLTF=u=>new Promise((res,rej)=>gltfLoader.load(u,res,undefined,rej));
+function bindPart(charRoot,partScene,tint){
+ const bones={};charRoot.traverse(o=>{if(o.isBone)bones[o.name]=o;});
+ partScene.traverse(o=>{if(o.isSkinnedMesh){
+  const m=new THREE.SkinnedMesh(o.geometry,o.material.clone());
+  const joints=o.skeleton.bones.map(b=>{const t=bones[b.name];
+   if(!t)throw new Error('契約違反：骨名不在正典骨架 '+b.name);return t;});
+  m.bind(new THREE.Skeleton(joints,o.skeleton.boneInverses),m.matrixWorld);
+  m.castShadow=true;m.receiveShadow=true;
+  if(tint)m.material.color=new THREE.Color(tint).multiplyScalar(2.2);
+  charRoot.add(m);}});}
+const ASSETS={};
+async function loadAssets(){
+ const names=['Superhero_Male_FullBody','Male_Peasant_Body','Male_Peasant_Arms',
+  'Male_Peasant_Legs','Male_Ranger_Feet_Boots','Hair_Buzzed'];
+ await Promise.all([...names.map(async n=>ASSETS[n]=await loadGLTF('assets/'+n+'.gltf')),
+  loadGLTF('assets/UAL1_Standard.glb').then(g=>ASSETS.ual=g)]);}
+function buildFigure(tint,hairTint,weapon){
+ const root=cloneSkeleton(ASSETS.Superhero_Male_FullBody.scene);
+ const bones={};
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+   if(o.isSkinnedMesh&&o.geometry.attributes.position.count>2000)
+    o.material=new THREE.MeshStandardMaterial({color:0xe8b48f,roughness:.8});}
+  if(o.isBone)bones[o.name]=o;});
+ for(const p of['Male_Peasant_Body','Male_Peasant_Arms','Male_Peasant_Legs',
+  'Male_Ranger_Feet_Boots'])bindPart(root,ASSETS[p].scene,tint);
+ bindPart(root,ASSETS.Hair_Buzzed.scene,hairTint);
+ if(weapon){const g=new THREE.Group();
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(.035,weapon==='sword'?1.05:.62,.09),
+   new THREE.MeshStandardMaterial({color:0xd8e4e8,metalness:.85,roughness:.25}));
+  blade.position.y=weapon==='sword'?.62:.4;g.add(blade);
+  const guard=new THREE.Mesh(new THREE.BoxGeometry(.2,.035,.12),M(0x8a6a3c,.5));
+  guard.position.y=.08;g.add(guard);
+  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.028,.028,.2,8),M(0x4a3423));
+  grip.position.y=-.03;g.add(grip);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  g.position.set(0,.02,.02);g.rotation.x=Math.PI/2.15;
+  bones.hand_r.add(g);}
+ const mixer=new THREE.AnimationMixer(root),actions={},clips={};
+ ASSETS.ual.animations.forEach(a=>clips[a.name]=a);
+ for(const[k,n]of[['idle','Idle_Loop'],['walk','Walk_Loop'],['jog','Jog_Fwd_Loop']])
+  if(clips[n])actions[k]=mixer.clipAction(clips[n]);
+ actions.idle?.play();
+ return{root,mixer,actions,bones,anim:'idle'};}
+function setAnim(fig,name,speedScale=1){
+ if(fig.anim===name){if(fig.actions[name])fig.actions[name].timeScale=speedScale;return;}
+ const next=fig.actions[name];if(!next)return;
+ next.reset().setEffectiveWeight(1).fadeIn(.22).play();next.timeScale=speedScale;
+ fig.actions[fig.anim]?.fadeOut(.22);fig.anim=name;}
+
+// ===== 主角 =====
+const hero={fig:null,hp:200,maxHp:200,herbs:2,face:Math.PI,vel:new THREE.Vector3(),
+ hurtT:0,dead:false,ready:false};
+const keys={};let joyVec={x:0,y:0};
+function heroPos(){return hero.fig.root.position;}
+
+// ===== 效果模組（沿用介面）=====
+const ELEMENTS={
+ swordcyan:{label:'劍光青',dmg:1.0,debris:0xbfeef4},
+ fire:{label:'火',dmg:1.15,debris:0xffa050},
+ water:{label:'水',dmg:.95,debris:0x9fd0ee},
+ lightning:{label:'雷',dmg:1.25,debris:0xfff2a0}};
+function makeSlashModule(){
+ const texes={},sprites={};
+ for(const el of Object.keys(ELEMENTS)){
+  const tex=new THREE.TextureLoader().load(`assets/${el}_sweep.png`);
+  tex.colorSpace=THREE.SRGBColorSpace;tex.repeat.set(1/6,1/6);texes[el]=tex;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,
+   blending:THREE.AdditiveBlending,depthWrite:false,opacity:.96}));
+  sp.scale.set(3.4,3.4,1);sp.visible=false;scene.add(sp);sprites[el]=sp;}
+ let t=-1,cur=null;
+ return{id:'slashfx-flipbook',mount(){},dispose(){},
+  onSwing(ctx){cur=ctx.element;t=0;const sp=sprites[cur];sp.visible=true;
+   sp.position.copy(ctx.origin).add(new THREE.Vector3(0,1.3,0)).addScaledVector(ctx.dir,.55);
+   sp.material.rotation=[-.5,.5,0][ctx.stage-1]||0;},
+  onHit(){},onChainEnd(){},
+  update(dt){if(t<0)return;t+=dt;const f=Math.floor(t*32);
+   if(f>=36){t=-1;sprites[cur].visible=false;return;}
+   texes[cur].offset.set((f%6)/6,1-(Math.floor(f/6)+1)/6);}};}
+function makeDebrisModule(){
+ const N=300,geo=new THREE.BoxGeometry(.05,.05,.05);
+ const inst=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial({color:0xffffff}),N);
+ inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);inst.frustumCulled=false;scene.add(inst);
+ const parts=Array.from({length:N},()=>({p:new THREE.Vector3(0,-10,0),v:new THREE.Vector3(),life:0,s:1}));
+ const dm=new THREE.Object3D(),col=new THREE.Color();let cursor=0;
+ return{id:'hit-debris',mount(){},dispose(){},onSwing(){},onChainEnd(){},
+  onHit(ctx){col.set(ctx.debrisColor??ELEMENTS[ctx.element].debris);
+   for(let i=0;i<(ctx.crit?46:30);i++){const pt=parts[cursor];cursor=(cursor+1)%N;
+    pt.p.copy(ctx.targetPos);pt.life=.55+Math.random()*.4;pt.s=.6+Math.random();
+    pt.v.set((Math.random()-.5)*3.4,Math.random()*3.2+.6,(Math.random()-.5)*3.4);
+    inst.setColorAt(cursor,col);}if(inst.instanceColor)inst.instanceColor.needsUpdate=true;},
+  update(dt){parts.forEach((pt,i)=>{if(pt.life>0){pt.life-=dt;pt.v.y-=7.5*dt;
+     pt.p.addScaledVector(pt.v,dt);
+     if(pt.p.y<.03){pt.p.y=.03;pt.v.y*=-.35;pt.v.x*=.7;pt.v.z*=.7;}}
+    dm.position.copy(pt.p);dm.scale.setScalar(pt.life>0?pt.s:0);
+    dm.rotation.set(pt.p.x*7,pt.p.y*9,0);dm.updateMatrix();
+    inst.setMatrixAt(i,dm.matrix);});
+   inst.instanceMatrix.needsUpdate=true;}};}
+function makeDamageNumberModule(){
+ const pool=[];
+ for(let i=0;i<14;i++){const cv=document.createElement('canvas');cv.width=192;cv.height=80;
+  const tex=new THREE.CanvasTexture(cv);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(1.15,.48,1);sp.visible=false;scene.add(sp);pool.push({sp,cv,tex,t:-1});}
+ let cursor=0;
+ return{id:'damage-numbers',mount(){},dispose(){},onSwing(){},onChainEnd(){},
+  onHit(ctx){const d=pool[cursor];cursor=(cursor+1)%pool.length;
+   const c=d.cv.getContext('2d');c.clearRect(0,0,192,80);
+   c.font=`bold ${ctx.crit?52:42}px serif`;c.textAlign='center';
+   c.lineWidth=7;c.strokeStyle='rgba(38,50,58,.85)';
+   const txt=ctx.text??((ctx.crit?'暴擊 ':'')+ctx.damage);
+   c.strokeText(txt,96,54);
+   c.fillStyle=ctx.color??(ctx.crit?'#ffd23c':'#fff6e0');c.fillText(txt,96,54);
+   d.tex.needsUpdate=true;d.t=0;d.sp.visible=true;
+   d.sp.position.copy(ctx.targetPos).add(new THREE.Vector3((Math.random()-.5)*.7,.8,0));},
+  update(dt){for(const d of pool){if(d.t<0)continue;d.t+=dt;
+    d.sp.position.y+=dt*1.15;d.sp.material.opacity=Math.max(0,1-d.t/.95);
+    if(d.t>.95){d.t=-1;d.sp.visible=false;}}}};}
+function makeHitstopModule(){
+ return{id:'hitstop-shake',mount(){},dispose(){},onSwing(){},onChainEnd(){},update(){},
+  onHit(ctx){ctx.host.timeScale=ctx.crit?.06:.14;ctx.host.shake=ctx.crit?.16:.09;
+   setTimeout(()=>ctx.host.timeScale=1,ctx.crit?95:60);}};}
+
+// ===== 敵人：野豬（程序化）與山賊（紙娃娃）=====
+const enemies=[],drops=[];
+function makeBoar(){
+ const g=new THREE.Group(),hide=M(0x6b5240,1),dark=M(0x4a3828,1);
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.52,14,11),hide);
+ body.scale.set(1,.88,1.35);body.position.y=.62;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),hide);
+ head.scale.set(.9,.85,1.1);head.position.set(0,.6,.72);g.add(head);
+ const snout=new THREE.Mesh(new THREE.CylinderGeometry(.15,.18,.24,10),M(0x9a7a68,1));
+ snout.rotation.x=Math.PI/2;snout.position.set(0,.52,1.05);g.add(snout);
+ for(const s of[-1,1]){
+  const tusk=new THREE.Mesh(new THREE.ConeGeometry(.035,.3,7),M(0xf2ead2,.6));
+  tusk.position.set(s*.17,.48,1.02);tusk.rotation.x=-.5;tusk.rotation.z=s*.35;g.add(tusk);
+  const ear=new THREE.Mesh(new THREE.ConeGeometry(.09,.22,7),dark);
+  ear.position.set(s*.2,.92,.6);ear.rotation.z=s*.5;g.add(ear);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,7),M(0x1c1410,.4));
+  eye.position.set(s*.2,.68,.96);g.add(eye);}
+ const mane=new THREE.Mesh(new THREE.BoxGeometry(.1,.3,1.0),dark);
+ mane.position.set(0,1.08,-.05);g.add(mane);
+ const legs=[];
+ for(const[x,z]of[[-.3,.42],[.3,.42],[-.3,-.45],[.3,-.45]]){
+  const leg=new THREE.Group();leg.position.set(x,.48,z);
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.07,.52,8),dark);
+  m.position.y=-.24;leg.add(m);g.add(leg);legs.push(leg);}
+ const tail=new THREE.Mesh(new THREE.CylinderGeometry(.025,.015,.42,6),dark);
+ tail.position.set(0,.78,-.78);tail.rotation.x=.7;g.add(tail);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ return{group:g,legs,bodyMat:hide,head};}
+function makeHpBar(label){
+ const cv=document.createElement('canvas');cv.width=256;cv.height=44;
+ const tex=new THREE.CanvasTexture(cv);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sp.scale.set(1.55,.27,1);scene.add(sp);
+ return{sp,draw(hp,max,state){
+  const c=cv.getContext('2d');c.clearRect(0,0,256,44);
+  c.fillStyle='rgba(38,50,58,.75)';c.beginPath();c.roundRect(2,14,252,24,8);c.fill();
+  const w=Math.max(0,hp/max)*244;
+  c.fillStyle=hp/max>.3?'#c9543c':'#e0a03c';
+  c.beginPath();c.roundRect(6,18,w,16,6);c.fill();
+  c.fillStyle='#f6f1e4';c.font='bold 16px serif';c.textAlign='center';
+  c.fillText(`${label} ${Math.ceil(hp)}${state==='windup'?' ⚠':''}`,128,31);
+  tex.needsUpdate=true;}};}
+let enemySeq=0;
+function spawnEnemy(kind,x,z){
+ const isBoar=kind==='boar';
+ const e={id:++enemySeq,kind,label:isBoar?'野豬':'山賊',
+  hp:isBoar?150:190,maxHp:isBoar?150:190,
+  state:'patrol',t:rnd()*3,face:rnd()*Math.PI*2,
+  home:new THREE.Vector3(x,0,z),target:new THREE.Vector3(x,0,z),
+  speed:isBoar?2.5:2.1,atkRange:isBoar?1.7:1.9,atkDmg:isBoar?14:18,
+  windup:isBoar?.55:.7,aggro:isBoar?8.5:10.5,flash:0,deadT:0,hitDone:false};
+ if(isBoar){const b=makeBoar();e.group=b.group;e.legs=b.legs;e.bodyMat=b.bodyMat;e.head=b.head;}
+ else{const fig=buildFigure('#7a4a3a','#14100c','knife');
+  e.fig=fig;e.group=fig.root;}
+ e.group.position.set(x,0,z);scene.add(e.group);
+ e.bar=makeHpBar(e.label);e.bar.draw(e.hp,e.maxHp,e.state);
+ enemies.push(e);return e;}
+function spawnWave(){
+ for(const e of enemies){scene.remove(e.group);scene.remove(e.bar.sp);}
+ enemies.length=0;
+ spawnEnemy('boar',-3.5,-4);spawnEnemy('boar',4,-11);
+ spawnEnemy('bandit',-2,-14);spawnEnemy('bandit',3.5,-7);
+ log('山道前方有動靜——野豬與山賊出沒');}
+function dropHerb(pos){
+ const g=new THREE.Group();
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.02,.03,.4,6),M(0x4e7a44));
+ stem.position.y=.2;g.add(stem);
+ for(let i=0;i<5;i++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),M(0x6ea85c));
+  leaf.scale.set(1,.35,1.6);const a=i/5*Math.PI*2;
+  leaf.position.set(Math.cos(a)*.13,.42,Math.sin(a)*.13);leaf.rotation.y=-a;g.add(leaf);}
+ const glow=new THREE.Mesh(new THREE.RingGeometry(.22,.34,24),
+  new THREE.MeshBasicMaterial({color:0xaee89a,transparent:true,opacity:.75,side:THREE.DoubleSide}));
+ glow.rotation.x=-Math.PI/2;glow.position.y=.03;g.add(glow);
+ g.position.copy(pos);g.position.y=0;scene.add(g);
+ drops.push({group:g,t:0});}
+function damageEnemy(e,dmg,crit,element){
+ if(e.state==='dead')return;
+ e.hp-=dmg;e.flash=1;
+ host.combo++;host.comboTimer=2.2;renderCombo();
+ host.emit('onHit',{stage:host.stage,element,damage:dmg,crit,
+  targetPos:e.group.position.clone().add(new THREE.Vector3(0,e.kind==='boar'?1:1.45,0))});
+ if(e.hp<=0){e.state='dead';e.deadT=0;e.bar.sp.visible=false;
+  log(`${e.label}倒下，掉落止血草`);
+  dropHerb(e.group.position.clone());
+  if(enemies.every(x=>x.state==='dead'))log('山道清淨了——按「再來一波」繼續練');}
+ else{e.state='stagger';e.t=e.kind==='boar'?.32:.45;
+  // 受擊擊退
+  const dir=e.group.position.clone().sub(heroPos()).setY(0).normalize();
+  e.group.position.addScaledVector(dir,crit?.55:.32);}
+ e.bar.draw(Math.max(0,e.hp),e.maxHp,e.state);}
+function damageHero(dmg,fromLabel){
+ if(hero.dead||hero.hurtT>0)return;
+ hero.hp-=dmg;hero.hurtT=.55;host.shake=.22;renderStatus();
+ host.emit('onHit',{stage:0,element:'fire',damage:dmg,crit:false,
+  text:'-'+dmg,color:'#ff9a7a',debrisColor:0xe88a6a,
+  targetPos:heroPos().clone().add(new THREE.Vector3(0,1.7,0))});
+ log(`${fromLabel}擊中你，體力 -${dmg}`);
+ if(hero.hp<=0){hero.hp=0;hero.dead=true;renderStatus();
+  log('你倒下了……3 秒後在路牌旁醒來');
+  setTimeout(()=>{hero.hp=hero.maxHp;hero.dead=false;
+   heroPos().set(0,0,11);hero.face=Math.PI;renderStatus();},3000);}}
+function updateEnemy(e,dt){
+ const pos=e.group.position,hp=heroPos();
+ const toHero=hp.clone().sub(pos).setY(0),dist=toHero.length();
+ e.flash=Math.max(0,e.flash-dt*6);
+ if(e.bodyMat)e.bodyMat.emissive?.setScalar?.(e.flash*.5);
+ if(e.fig)e.fig.mixer.update(dt);
+ if(e.state==='dead'){e.deadT+=dt;
+  e.group.rotation.z=Math.min(Math.PI/2,e.deadT*3.2);
+  e.group.position.y=e.deadT>2.4?-(e.deadT-2.4)*.5:0;
+  if(e.deadT>3.4)e.group.visible=false;
+  return;}
+ e.t-=dt;
+ const faceTo=(dir)=>{const target=Math.atan2(dir.x,dir.z);
+  let d=target-e.face;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+  e.face+=d*Math.min(1,dt*7);};
+ let moving=0;
+ switch(e.state){
+  case 'patrol':{
+   if(dist<e.aggro&&!hero.dead){e.state='alert';e.t=.55;
+    host.emit('onHit',{stage:0,element:'lightning',damage:0,crit:false,
+     text:'！',color:'#ffd23c',debrisColor:0xffe89a,
+     targetPos:pos.clone().add(new THREE.Vector3(0,2.1,0))});
+    log(`${e.label}發現了你`);break;}
+   if(e.t<=0){e.t=2+rnd()*2.5;
+    e.target.copy(e.home).add(new THREE.Vector3((rnd()-.5)*7,0,(rnd()-.5)*7));}
+   const d=e.target.clone().sub(pos).setY(0);
+   if(d.length()>.4){faceTo(d);moving=.45;}
+   break;}
+  case 'alert':faceTo(toHero);if(e.t<=0)e.state='chase';break;
+  case 'chase':{
+   faceTo(toHero);
+   if(dist>e.aggro*1.9||hero.dead){e.state='patrol';e.t=0;break;}
+   if(dist<=e.atkRange){e.state='windup';e.t=e.windup;e.hitDone=false;
+    e.bar.draw(e.hp,e.maxHp,'windup');}
+   else moving=1;
+   break;}
+  case 'windup':{ // 攻擊前搖：野豬刨地低頭 / 山賊舉刀，可走位躲開
+   faceTo(toHero);
+   if(e.kind==='boar'&&e.head)e.head.rotation.x=.45;
+   if(e.fig){const ua=e.fig.bones.upperarm_r;
+    if(ua)ua.rotation.set(-2.6,0,-.5);}
+   if(e.t<=0){e.state='strike';e.t=.22;}
+   break;}
+  case 'strike':{
+   moving=e.kind==='boar'?2.1:.7; // 野豬衝撞 / 山賊前撲
+   if(!e.hitDone&&dist<e.atkRange+.45){e.hitDone=true;
+    damageHero(e.atkDmg,e.label);}
+   if(e.fig){const ua=e.fig.bones.upperarm_r;
+    if(ua)ua.rotation.set(-.6,0,-1.6);}
+   if(e.t<=0){e.state='recover';e.t=.85;
+    if(e.head)e.head.rotation.x=0;e.bar.draw(e.hp,e.maxHp,e.state);}
+   break;}
+  case 'recover':if(e.t<=0)e.state=dist<e.aggro*1.9?'chase':'patrol';break;
+  case 'stagger':if(e.t<=0)e.state='chase';break;
+ }
+ if(moving>0){const sp=e.speed*moving;
+  pos.x+=Math.sin(e.face)*sp*dt;pos.z+=Math.cos(e.face)*sp*dt;
+  for(const c of colliders){const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz);
+   if(d<c.r+.4&&d>.001){pos.x=c.x+dx/d*(c.r+.4);pos.z=c.z+dz/d*(c.r+.4);}}
+  pos.x=THREE.MathUtils.clamp(pos.x,-16,16);
+  pos.z=THREE.MathUtils.clamp(pos.z,-20,16);}
+ e.group.rotation.y=e.face;
+ // 步態：野豬四腿擺動 / 山賊 walk-jog
+ if(e.legs){const ph=performance.now()*.012*(moving||0);
+  e.legs.forEach((leg,i)=>leg.rotation.x=moving?Math.sin(ph+(i%2?Math.PI:0))*.6:0);
+  e.group.position.y=moving?Math.abs(Math.sin(ph))*.05:0;}
+ if(e.fig&&e.state!=='windup'&&e.state!=='strike')
+  setAnim(e.fig,moving>.7?'jog':moving>0?'walk':'idle',moving>.7?1.1:1);
+ e.bar.sp.position.copy(pos).add(new THREE.Vector3(0,e.kind==='boar'?1.65:2.35,0));
+}
+
+// ===== 宿主 CombatSystem（連段 + 弧形命中判定）=====
+const STAGES=[
+ {name:'橫掃',windup:.10,hitAt:.16,total:.46,dmg:42},
+ {name:'反撩',windup:.08,hitAt:.14,total:.44,dmg:48},
+ {name:'劈山',windup:.16,hitAt:.24,total:.62,dmg:74}];
+const host={modules:[],timeScale:1,shake:0,state:'idle',stage:0,t:0,
+ buffered:false,hitDone:false,element:'swordcyan',combo:0,comboTimer:0,
+ register(mod){mod.mount(this);this.modules.push(mod);return mod;},
+ emit(ev,ctx){for(const m of this.modules)m[ev]?.({...ctx,host:this});},
+ attack(){if(!hero.ready||hero.dead)return;
+  if(this.state==='idle')this.startSwing(1);
+  else if(this.state==='swing'&&this.t>STAGES[this.stage-1].hitAt)this.buffered=true;},
+ startSwing(stage){this.state='swing';this.stage=stage;this.t=0;
+  this.hitDone=false;this.buffered=false;
+  // 出劍自動面向最近敵人（3.5m 內）
+  let best=null,bd=3.5;
+  for(const e of enemies){if(e.state==='dead')continue;
+   const d=e.group.position.distanceTo(heroPos());
+   if(d<bd){bd=d;best=e;}}
+  if(best){const d=best.group.position.clone().sub(heroPos());
+   hero.face=Math.atan2(d.x,d.z);}
+  this.emit('onSwing',{stage,element:this.element,origin:heroPos().clone(),
+   dir:new THREE.Vector3(Math.sin(hero.face),0,Math.cos(hero.face))});},
+ resolveHit(){const st=STAGES[this.stage-1],el=ELEMENTS[this.element];
+  const fwd=new THREE.Vector3(Math.sin(hero.face),0,Math.cos(hero.face));
+  let hitAny=false;
+  for(const e of enemies){if(e.state==='dead')continue;
+   const to=e.group.position.clone().sub(heroPos()).setY(0);
+   const d=to.length();
+   if(d<2.45&&to.normalize().dot(fwd)>.25){hitAny=true;
+    const crit=Math.random()<.18;
+    const dmg=Math.round(st.dmg*el.dmg*(.9+Math.random()*.2)*(crit?1.8:1));
+    damageEnemy(e,dmg,crit,this.element);}}
+  if(!hitAny)log('揮空了——靠近敵人再出劍');},
+ update(dt){this.comboTimer-=dt;
+  if(this.comboTimer<=0&&this.combo>0){this.combo=0;renderCombo();}
+  if(this.state==='swing'){this.t+=dt;const st=STAGES[this.stage-1];
+   if(!this.hitDone&&this.t>=st.hitAt){this.hitDone=true;this.resolveHit();}
+   if(this.t>=st.total){
+    if(this.buffered&&this.stage<3)this.startSwing(this.stage+1);
+    else{this.state='idle';this.emit('onChainEnd',{stage:this.stage});
+     if(this.buffered)this.startSwing(1);}}}
+  for(const m of this.modules)m.update(dt);}};
+host.register(makeSlashModule());host.register(makeDebrisModule());
+host.register(makeDamageNumberModule());host.register(makeHitstopModule());
+function renderCombo(){document.getElementById('combo').innerHTML=
+ host.combo>1?`<b>${host.combo}</b><span>連擊</span>`:'';}
+const logEl=document.getElementById('log');let logLines=[];
+function log(s){logLines=[s,...logLines].slice(0,3);logEl.innerHTML=logLines.join('<br>');}
+function renderStatus(){
+ document.getElementById('hpTxt').textContent=`${Math.ceil(hero.hp)} / ${hero.maxHp}`;
+ document.getElementById('hpBar').style.width=(hero.hp/hero.maxHp*100)+'%';
+ document.getElementById('invTxt').textContent=
+  `止血草 × ${hero.herbs}（Q 喝藥 +60）· 敵人 ${enemies.filter(e=>e.state!=='dead').length}`;}
+function drinkPotion(){
+ if(hero.dead)return;
+ if(hero.herbs<=0){log('沒有止血草了——打倒敵人掉落');return;}
+ if(hero.hp>=hero.maxHp){log('體力已滿');return;}
+ hero.herbs--;hero.hp=Math.min(hero.maxHp,hero.hp+60);renderStatus();
+ host.emit('onHit',{stage:0,element:'water',damage:0,crit:false,
+  text:'+60',color:'#9fe89a',debrisColor:0x9fe89a,
+  targetPos:heroPos().clone().add(new THREE.Vector3(0,1.9,0))});
+ log('服下止血草，體力 +60');}
+
+// 程序化揮砍姿勢（同 combat 試稿台）
+const SWING_POSE=[
+ {from:[-.4,0,-2.2],to:[-1.5,0,.9],elbow:[-1.1,-.15],spine:[-.55,.5]},
+ {from:[-1.5,0,.9],to:[-.5,0,-2.3],elbow:[-.2,-1.2],spine:[.5,-.55]},
+ {from:[-2.9,0,-.4],to:[-.7,0,-.2],elbow:[-1.5,-.1],spine:[-.15,.35]}];
+const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function applySwingPose(){
+ if(!hero.ready)return;
+ const ua=hero.fig.bones.upperarm_r,la=hero.fig.bones.lowerarm_r,
+  sp=hero.fig.bones.spine_02;
+ if(host.state!=='swing')return;
+ const st=STAGES[host.stage-1],pose=SWING_POSE[host.stage-1];
+ let k;
+ if(host.t<st.windup)k=-.25*easeIO(host.t/st.windup);
+ else if(host.t<st.hitAt)k=easeIO((host.t-st.windup)/(st.hitAt-st.windup));
+ else k=1-.85*easeIO(Math.min(1,(host.t-st.hitAt)/(st.total-st.hitAt)));
+ const L=(a,b)=>a+(b-a)*Math.max(0,Math.min(1.15,k));
+ ua.rotation.set(L(pose.from[0],pose.to[0]),L(pose.from[1],pose.to[1]),L(pose.from[2],pose.to[2]));
+ la.rotation.x=L(pose.elbow[0],pose.elbow[1]);
+ sp.rotation.y=L(pose.spine[0],pose.spine[1]);}
+
+// ===== 輸入 =====
+const elKeys=['swordcyan','fire','water','lightning'];
+function setElement(el){host.element=el;
+ document.querySelectorAll('.chip[data-el]').forEach(c=>
+  c.classList.toggle('on',c.dataset.el===el));}
+setElement('swordcyan');
+document.querySelectorAll('.chip[data-el]').forEach(c=>c.onclick=()=>setElement(c.dataset.el));
+document.getElementById('btnAtk').addEventListener('pointerdown',
+ e=>{e.preventDefault();host.attack();});
+document.getElementById('btnPotion').onclick=drinkPotion;
+document.getElementById('btnWave').onclick=()=>{spawnWave();renderStatus();};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+ if(e.repeat)return;
+ if(e.key===' '||e.key.toLowerCase()==='j'){e.preventDefault();host.attack();}
+ if(e.key.toLowerCase()==='q')drinkPotion();
+ const i=parseInt(e.key)-1;if(elKeys[i])setElement(elKeys[i]);});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let dragging=false,lx=0,ly=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(!dragging)return;
+ cam.yaw-=(e.clientX-lx)*.005;
+ cam.pitch=Math.max(.08,Math.min(1.1,cam.pitch+(e.clientY-ly)*.004));
+ lx=e.clientX;ly=e.clientY;});
+addEventListener('wheel',e=>cam.dist=Math.max(5,Math.min(16,cam.dist+e.deltaY*.01)));
+const joy=document.getElementById('joy'),knob=document.getElementById('joyKnob');
+let joyId=null;
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);});
+joy.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;
+ const r=joy.getBoundingClientRect();
+ let dx=(e.clientX-r.left-52)/40,dy=(e.clientY-r.top-52)/40;
+ const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
+ joyVec={x:dx,y:dy};knob.style.left=(32+dx*30)+'px';knob.style.top=(32+dy*30)+'px';});
+const joyEnd=()=>{joyId=null;joyVec={x:0,y:0};knob.style.left='32px';knob.style.top='32px';};
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+async function init(){
+ await loadAssets();
+ hero.fig=buildFigure('#86c5b2','#2a1c10','sword');
+ hero.fig.root.position.set(0,0,11);hero.fig.root.rotation.y=hero.face;
+ scene.add(hero.fig.root);hero.ready=true;
+ spawnWave();renderStatus();
+ log('沿山道北上——小心野豬衝撞與山賊前搖');}
+init().catch(e=>log('載入失敗：'+e.message));
+
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);
+ const rawDt=Math.min(clock.getDelta(),.05),dt=rawDt*host.timeScale;
+ if(hero.ready){
+  hero.fig.mixer.update(dt);
+  hero.hurtT=Math.max(0,hero.hurtT-rawDt);
+  // 移動（相機相對，揮劍時減速）
+  let mx=(keys['d']?1:0)-(keys['a']?1:0)+joyVec.x;
+  let mz=(keys['s']?1:0)-(keys['w']?1:0)+joyVec.y;
+  const mm=Math.hypot(mx,mz);
+  if(mm>1){mx/=mm;mz/=mm;}
+  const moving=mm>.12&&!hero.dead;
+  if(moving){
+   const sin=Math.sin(cam.yaw),cos=Math.cos(cam.yaw);
+   const wx=mx*cos-mz*sin,wz=-mx*sin-mz*cos;
+   const speed=(keys['shift']?4.6:3.1)*(host.state==='swing'?.35:1);
+   const pos=heroPos();
+   pos.x+=wx*speed*dt;pos.z+=wz*speed*dt;
+   for(const c of colliders){const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz);
+    if(d<c.r+.35&&d>.001){pos.x=c.x+dx/d*(c.r+.35);pos.z=c.z+dz/d*(c.r+.35);}}
+   pos.x=THREE.MathUtils.clamp(pos.x,-16,16);
+   pos.z=THREE.MathUtils.clamp(pos.z,-20,16);
+   if(host.state!=='swing')hero.face=Math.atan2(wx,wz);
+   setAnim(hero.fig,keys['shift']?'jog':'walk',keys['shift']?1.15:1.05);
+  }else setAnim(hero.fig,'idle');
+  hero.fig.root.rotation.y=hero.face;
+  hero.fig.root.rotation.z=hero.dead?Math.PI/2:0;
+  // 拾取掉落
+  for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;
+   d.group.rotation.y+=dt*2;d.group.position.y=Math.sin(d.t*3)*.06;
+   if(d.group.position.distanceTo(heroPos())<1.1){
+    scene.remove(d.group);drops.splice(i,1);hero.herbs++;renderStatus();
+    log('拾取止血草 ×1（Q 喝藥）');}}
+ }
+ host.update(dt);applySwingPose();
+ for(const e of enemies)updateEnemy(e,dt);
+ document.getElementById('aiInfo').innerHTML=
+  enemies.filter(e=>e.state!=='dead')
+   .map(e=>`${e.label}：${{patrol:'巡邏',alert:'發現！',chase:'追擊',
+    windup:'前搖⚠',strike:'攻擊',recover:'收招',stagger:'硬直'}[e.state]||e.state}`)
+   .join('<br>')||'山道清淨';
+ host.shake=Math.max(0,host.shake-rawDt*.5);
+ const focus=hero.ready?heroPos():new THREE.Vector3(0,0,8);
+ camera.position.set(
+  focus.x+Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist+(Math.random()-.5)*host.shake,
+  Math.sin(cam.pitch)*cam.dist+1.2+(Math.random()-.5)*host.shake,
+  focus.z+Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.dist);
+ camera.lookAt(focus.x,1.3,focus.z);
+ renderer.render(scene,camera);}
+animate();
+window.__enemy={host,hero,enemies};
+</script></body></html>
