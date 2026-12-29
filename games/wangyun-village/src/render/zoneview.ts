@@ -6,7 +6,7 @@ import type { Space } from '../sim/space.ts';
 import { trailNearest } from '../sim/terrain.ts';
 import { building, newOut, type Lamp, type Out } from './arch.ts';
 import type { Assets } from './assets.ts';
-import { birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh } from './ambient.ts';
+import { doorView, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh } from './ambient.ts';
 import { Flora, floatGeo, leafMaterials, speciesOf, trunkMaterial } from './flora.ts';
 import type { Gfx } from './gfx.ts';
 import { buildGround, buildRiver } from './ground.ts';
@@ -14,6 +14,7 @@ import { Kit, Kits } from './kit.ts';
 import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
 import type { ZoneLook } from './sky.ts';
+import { DECOR, dress } from './decor.ts';
 import { arenaWorks, interior, patches, trailWorks, villageWorks } from './structures.ts';
 import { tileMaterial } from './tilemat.ts';
 
@@ -32,11 +33,11 @@ export class ZoneView {
   constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {
     this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
     this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
-    for (const b of this.layout.buildings) { const y = Math.min(G(b.x, b.z), ...[-1, 1].flatMap(sx => [-1, 1].map(sz => G(b.x + sx * b.w / 2 * Math.cos(b.rot) + sz * b.d / 2 * Math.sin(b.rot), b.z - sx * b.w / 2 * Math.sin(b.rot) + sz * b.d / 2 * Math.cos(b.rot))))) + 0.02, k = ks.at(b.x, b.z); k.base = y; k.in(b.x, y, b.z, b.rot, () => building(k, b, out)); k.base = 0; }
+    for (const b of this.layout.buildings) { const y = Math.min(G(b.x, b.z), ...[-1, 1].flatMap(sx => [-1, 1].map(sz => G(b.x + sx * b.w / 2 * Math.cos(b.rot) + sz * b.d / 2 * Math.sin(b.rot), b.z - sx * b.w / 2 * Math.sin(b.rot) + sz * b.d / 2 * Math.cos(b.rot))))) + 0.02, k = ks.at(b.x, b.z); k.base = y; k.in(b.x, y, b.z, b.rot, () => { building(k, b, out); dress(k, b, ctx); }); k.base = 0; }
     this.layout.props.forEach((p, i) => {
       const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
       if (p.k === 'dummy') { const k = new Kit(); PROPS.dummy!(k, ctx, p, i); const g = k.build(), m = new THREE.Mesh(g, lib.tile); m.castShadow = m.receiveShadow = true; m.position.set(p.x, G(p.x, p.z), p.z); m.rotation.y = p.rot ?? 0; this.group.add(m); this.own.push(g); this.dummies.push(m); return; }
-      const f = PROPS[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
+      const f = PROPS[p.k] ?? DECOR[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
     });
     if (!this.indoor) {
       for (const m of buildGround(zone, this.layout, lib.tiles)) { this.group.add(m); this.own.push(m.geometry); }
@@ -53,10 +54,10 @@ export class ZoneView {
       this.group.add(birdMesh(zone.kind === 'arena' ? 9 : 15, zone.kind === 'village' ? 17 : 20, zone.kind === 'village' ? 44 : 60)); this.petals = driftMesh(zone.kind === 'village' ? 'petal' : zone.kind === 'trail' ? 'leaf' : 'ash', zone.kind === 'village' ? 90 : zone.kind === 'trail' ? 130 : 160); this.flies = driftMesh('fly', 46, 30); this.group.add(this.petals, this.flies);
       const spots: [number, number, number, number][] = zone.kind === 'village' ? [[-20, -0.1, 18, 9], [4, -0.2, 17, 8], [24, -0.1, 18, 9], [-34, 0.8, 4, 9], [14, 3.6, -30, 11], [-24, 1.4, -26, 9], [38, 0.6, -6, 10], [0, 2.4, 36, 11]] : zone.kind === 'trail' ? Array.from({ length: 16 }, (_, i) => { const x = -26 + ((i * 37) % 50), z = 55 - i * 9; return [x, G(x, z) + 1.2, z, 10 + (i % 3) * 3]; }) : Array.from({ length: 12 }, (_, i) => { const a = i * 0.524; return [Math.sin(a) * 27, -2.5 + (i % 3), Math.cos(a) * 27, 13]; }); this.group.add(mistMesh(spots));
     } else {
-      const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); this.group.add(this.petals);
+      const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); const dv = doorView((zone.size?.[1] ?? 8) / 2 + 2.0, Number(zone.layout.up ?? 0)); this.own.push(dv.geometry, dv.material as THREE.Material); this.group.add(this.petals, dv);
     }
     for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
-    const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths; const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
+    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
   }
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, force = false) { this.flora.update(cam, hero, force); this.rainM.visible = rain > 0.02; if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
   dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }
@@ -69,6 +70,6 @@ export class LampPool {
     const n = Math.min(this.gfx.spec.lights, this.lights.length), night = U.uLamp.value, t = U.uTime.value; const sc = lamps.map(p => ({ p, s: (p.night ? night : p.flick ? 1 : 0.4 + 0.6 * night) * p.i / (3 + Math.hypot(p.x - hero.x, p.z - hero.z) + 0.35 * Math.hypot(p.x - eye.x, p.z - eye.z)) })).filter(q => q.s > 0.02).sort((a, b) => b.s - a.s), want = new Set(sc.slice(0, n).map(q => q.p));
     for (const q of this.lights) if (q.lamp && want.has(q.lamp)) want.delete(q.lamp); else q.lamp && (q.k -= dt * 3, (snap || q.k <= 0) && ((q.lamp = null), (q.k = 0)));
     const rest = [...want]; this.lights.forEach((q, i) => { if (i < n && !q.lamp && rest.length) { q.lamp = rest.shift()!; q.k = snap ? 1 : 0; } if (q.lamp && sc.slice(0, n).some(s => s.p === q.lamp)) q.k = Math.min(1, q.k + dt * 3); const p = q.lamp, I = p ? p.i * (p.night ? night : p.flick ? 1 : 0.4 + 0.6 * night) * q.k * (1 - (p.flick ?? 0) * 0.28 * (0.5 + 0.5 * Math.sin(t * 11 + p.x) * Math.sin(t * 7.3 + p.z))) * (0.97 + 0.03 * Math.sin(t * 5 + p.x * 3)) : 0; q.l.intensity = I * 1.5; if (p) { q.l.position.set(p.x, p.y, p.z); q.l.color.set(p.c); q.l.distance = p.r * 1.35; } });
-    const glow = sc.filter(q => q.p.i > 5.5).slice(0, 8); this.gfx.lampPos.forEach((v, i) => { const g = glow[i]; if (!g) { this.gfx.lampCol[i]!.w = 0; return; } v.set(g.p.x, g.p.y, g.p.z, 1); const c = new THREE.Color(g.p.c); this.gfx.lampCol[i]!.set(c.r, c.g, c.b, g.p.i * 0.35 * (g.p.night ? 1 : 0.5 / Math.max(0.35, night)) * (this.lights.length ? 1 : 0)); });
+    const glow = sc.filter(q => q.p.i > 5.5).slice(0, 8); this.gfx.lampPos.forEach((v, i) => { const g = glow[i]; if (!g) { this.gfx.lampCol[i]!.w = 0; return; } v.set(g.p.x, g.p.y, g.p.z, 1); const c = new THREE.Color(g.p.c); this.gfx.lampCol[i]!.set(c.r, c.g, c.b, g.p.i * (this.gfx.sky?.look.interior ? 0.16 : 0.35) * (g.p.night ? 1 : 0.5 / Math.max(0.35, night)) * (this.lights.length ? 1 : 0)); });
   }
 }

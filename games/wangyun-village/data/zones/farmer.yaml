@@ -26,5 +26,20 @@ layout:
     - { k: sacks, x: 3.1, z: 0.6, rot: 0.3 }
     - { k: rack, x: 0.2, z: -2.9, rot: 0 }
     - { k: jars, x: -3.1, z: 1.8, rot: 0.6 }
+    # 陳設（不擋路，或腳印另見 sim/layout.ts）
+    - { k: hang_food, x: -1.4, y: 2.9, z: -3.25, v: 2, h: 0.9 }
+    - { k: hang_food, x: -1.1, y: 2.9, z: -3.25, v: 2, h: 0.75 }
+    - { k: hang_food, x: 1.55, y: 2.9, z: -3.25, v: 0 }
+    - { k: hang_food, x: 1.8, y: 2.9, z: -3.25, v: 1 }
+    - { k: coat, x: -4.14, y: 2.25, z: 1.0, rot: 1.5708 }
+    - { k: tools_lean, x: 3.9, z: 1.75, rot: -1.5708 }
+    - { k: tools_lean, x: -3.95, z: 0.35, rot: 1.5708 }
+    - { k: dishes, x: 0.0, y: 0.74, z: -0.8, n: 1, v: 0, s: 0.8 }
+    - { k: basket, x: 2.4, z: 1.5, r: 0.3, h: 0.28, c: '#5c6d3a' }
+    - { k: basket, x: 1.8, z: 1.9, r: 0.26, h: 0.24, c: '#6a7a48' }
+    - { k: basket, x: 2.9, z: 2.3, r: 0.32, h: 0.3, c: '#8a6a3c' }
+    - { k: candle, x: 0.35, y: 0.74, z: -1.0, i: 2.6 }
+    - { k: brazier, x: 1.55, z: -0.35 }
+    - { k: quilts, x: -3.0, y: 0.6, z: -1.2, n: 1 }
 shots:
   room: { eye: [3.3, 2.6, 2.8], look: [-1.4, 0.8, -2.0], fov: 58 }

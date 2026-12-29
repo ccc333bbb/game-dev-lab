@@ -55,6 +55,20 @@ def broad(seed, H, R, limbs, blob, cells, size, k=26, lean=.12, fork=.42, tw=.05
         for z in range(2): b = a + (z * 2 - 1) * q.r.uniform(.5, 1.0); S = q.path(P[3], [math.cos(b), .5, math.sin(b)], L * .55, 4, .12, .04); q.limb(S, H * tw * .2, .015, 5, 0, sway=.1, sway1=.3); tips.append(S[-1])
     for t in tips: q.ball(t, blob * q.r.uniform(.85, 1.2), k, cells, size, ctr, **kw)
     return q
+def ancient(seed, cells, size=1.55):
+    """廣場古樹：合抱的老幹自腰際分岔，粗枝平展再上揚，葉團壓成一層層，枝幹露在下面。"""
+    q = Plant(seed); tr = q.path([0, -.35, 0], [.10, 1, .04], 3.1, 6, .05); q.limb(tr, .86, .56, 13, .16, root=.75, uv=1.0); ctr = np.array([tr[-1][0], 4.6, tr[-1][2]]); pads = []
+    for i in range(5): # 盤在主幹外的老根與攀附的幹
+        a = i * 1.257 + .5; r0 = np.array([math.cos(a) * .62, -.2, math.sin(a) * .62]); q.limb(np.array([r0 * [2.1, 1, 2.1] + [0, -.12, 0], r0 * [1.35, 1, 1.35] + [0, .22, 0], r0 + [0, .95, 0], tr[4] + r0 * [.62, 0, .62]]), .15, .20, 7, .10, sway1=.0)
+    n = 7
+    for i in range(n + 2):
+        top = i >= n; a = i * 2 * math.pi / n + q.r.uniform(-.22, .22); L = (3.3 if not top else 1.7) * q.r.uniform(.88, 1.15); up = .62 + .5 * (i % 2) if not top else 2.6; o = tr[4 + i % 3 - (0 if top else 1)] + np.array([0, .25, 0]); P = q.path(o, [math.cos(a), up, math.sin(a)], L, 7, .15, .035); q.limb(P, .30 if not top else .34, .07, 8, .10, sway=.0, sway1=.10); pads.append((P[-1], 1.45))
+        for z in range(3): b = a + (z - 1) * q.r.uniform(.75, 1.05); S = q.path(P[3 + z], [math.cos(b), .55 + .25 * z, math.sin(b)], L * (.62 - .07 * z), 5, .15, .05); q.limb(S, .12, .025, 6, .05, sway=.06, sway1=.22); pads.append((S[-1], 1.15 + .25 * (z == 1)))
+    for c, r in pads:
+        r *= q.r.uniform(.9, 1.15); k = int(15 * r)
+        for j in range(k): # 扁平葉團：頂面朝天、邊緣下垂
+            b = j * 2.39996; f = math.sqrt((j + .5) / k); d = nz(np.array([math.cos(b) * f * 1.1, .85 - .75 * f + q.r.uniform(-.1, .15), math.sin(b) * f * 1.1])); o = c + np.array([math.cos(b) * f * r * .72, .30 * r * (1 - f * f) - .10, math.sin(b) * f * r * .72]) + q.rv(.06); h = min(1, max(0, (o[1] - 3.4) / 4.2)); q.card(cells[q.r.integers(len(cells))], o, d, nz(np.array([0, 1., 0]) + q.rv(.5)), size * q.r.uniform(.8, 1.2), .34 + .66 * (.35 + .65 * (1 - f * .55)) * (.55 + .45 * h), c - np.array([0, r * 1.0, 0]), .5, lo=j % 4 == 0)
+    return q
 def pine(seed, H, pads, lean=.25, crown=1.0, cells=('pine_a', 'pine_b'), dead=False, size=.95):
     """松：主幹 S 形，枝條近水平，針葉壓成一層層雲片。"""
     q = Plant(seed); tr = q.path([0, -.3, 0], [lean, 1, lean * .3], H * .92, 12, .13, .10); q.limb(tr, H * .040, H * .012, 9, .10, root=.5, sway1=.08); ctr = np.array([tr[8][0], H * .55, tr[8][2]])
@@ -110,7 +124,7 @@ def dome(seed, cells, R, k, size, h=.8, sway=.35):
 if __name__ == '__main__':
     out = sys.argv[2]; os.makedirs(out, exist_ok=True); W = lambda n, q, b='bark': q.write(out, n, b)
     W('tree_a', broad(3, 7.2, 2.5, 6, 1.25, ('broad_a', 'broad_b'), 1.25, 20)); W('tree_b', broad(11, 6.4, 2.9, 7, 1.15, ('broad_a', 'broad_b', 'broad_a'), 1.2, 18, lean=.3, fork=.34))
-    W('old_tree', broad(29, 11.5, 5.2, 9, 1.9, ('broad_a', 'broad_b'), 1.75, 26, lean=.10, fork=.32, tw=.075)); W('maple', broad(17, 6.0, 2.4, 6, 1.15, ('maple',), 1.2, 18, fork=.36))
+    W('old_tree', ancient(29, ('broad_a', 'broad_b'))); W('maple', broad(17, 6.0, 2.4, 6, 1.15, ('maple',), 1.2, 18, fork=.36))
     W('pine_a', pine(5, 8.6, 9), 'bark_pine'); W('pine_b', pine(8, 7.4, 8, lean=.5, crown=1.15), 'bark_pine'); W('dead_pine', pine(21, 5.4, 7, lean=.5, dead=True), 'bark_pine')
     W('willow', willow(4)); W('plum', plum(6)); [W(f'bamboo_{i}', bamboo(40 + i, h_), 'bamboo') for i, h_ in enumerate((8.6, 7.4, 6.4))]
     W('bush_a', dome(50, ('bush', 'broad_b'), .62, 22, .62)); W('bush_b', dome(51, ('bush',), .45, 16, .5, 1.0)); W('tea', dome(52, ('tea',), .50, 24, .46, .62)); W('fern', tuft(53, ('fern',), 5, .75, .10, .7)); W('weed', tuft(54, ('weed', 'grass'), 5, .55, .22)); W('flower', tuft(55, ('flower', 'grass', 'flower'), 5, .60, .24)); W('reed', tuft(56, ('reed', 'grass'), 7, 1.7, .32)); W('grass_a', tuft(57, ('grass',), 3, .42, .10)); W('grass_b', tuft(58, ('grass', 'weed', 'grass'), 4, .50, .20))

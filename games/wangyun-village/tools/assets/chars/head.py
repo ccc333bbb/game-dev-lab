@@ -84,7 +84,7 @@ class Head:
                 if q[0] is not None and (Vector(p) - q[0]).dot(q[1]) < .012 and q[3] < .09: p = np.array(q[0] + q[1] * (.012 + s.rng.uniform(0, .006)))
             pts.append(p.copy())
         N = np.tile(nrm if nrm is not None else [0, 0, 1.], (n, 1)); s.strand(pts, w, N, sway=sway, W=W, curl=curl); return np.array(pts)
-    def side_locks(s, length=.19, w=.016, both=True):
+    def side_locks(s, length=.19, w=.0105, both=True):
         for q in (1, -1) if both else (1,):
             for j in range(2): p = s.surf(s.az_dir(q * (66 + j * 6), s.hairline(66) + .012), .006); s.loose(p, [[q * .25, -.7, .25], [q * .05, -1, .12], [-q * .08, -1, -.02]], (length - j * .03) * s.k, w * s.k, nrm=[q, 0, .5], sway=1.0)
     def bun(s, c, size=(.036, .034, .036), pin=True, band='belt', tilt=0):
@@ -105,7 +105,7 @@ class Head:
     def style(s, kind, seed=3, band='belt', pin=True):
         s.rng = rnd(seed); s.S = []; out = [s.cap()]; k = s.k; up = np.array([0, .86, -.52]); crown = s.surf(up, .004)
         if kind in ('topknot', 'hero', 'gu'):
-            s.combed(up, n=60, w=.030); c = crown + up / np.linalg.norm(up) * .030 * k; out += s.bun(c, (.030, .034, .030), pin=pin, band=band, tilt=-28)
+            s.combed(up, n=60, w=.030); c = crown + up / np.linalg.norm(up) * (.029 if kind == 'topknot' else .031) * k; out += s.bun(c, (.036, .037, .035), pin=pin, band=band, tilt=-28)
             if kind != 'topknot': s.side_locks(.17 if kind == 'hero' else .22)
             if kind in ('hero', 'gu'): # 髻後垂下的長髮
                 n = 9
@@ -116,10 +116,10 @@ class Head:
                 s.tail0 = c + np.array([0, -.012, -.03]) * k; s.tailL = (.36 if kind == 'hero' else .46) * k
         elif kind in ('long', 'lu'):
             s.combed(np.array([0, .55, -.84]), n=48, w=.032, part=.35, bulge=.012); c = s.surf(np.array([0, .8, -.6]), .012); out += s.bun(c, (.030, .024, .028), pin='jade', band=None, tilt=-35) if kind == 'long' else s.bun(c + np.array([0, .02, 0]), (.022, .030, .022), pin='jade', band='metal', tilt=-20)
-            n = 10; s.side_locks(.24 if kind == 'long' else .30, .018); sp = s.r
+            n = 10; s.side_locks(.24 if kind == 'long' else .30, .012); sp = s.r
             for L in range(2):
                 for i in range(18):
-                    q = (i + .5 * L) / 17 * 2 - 1; az = 180 + q * 74; d = s.az_dir(az if az < 180 else az - 360, s.eye[1] + (.02 - .06 * (1 - abs(q)) - L * .02)); p = s.surf(d, .010 + L * .003); ln = (.46 if kind == 'long' else .62) * k * s.rng.uniform(.88, 1.05); W = np.zeros((n * 3, len(ALLJ)), np.float32); t = np.repeat(np.linspace(0, 1, n), 3) * 4 - .5
+                    q = (i + .5 * L) / 17 * 2 - 1; az = 180 + q * 50; d = s.az_dir(az if az < 180 else az - 360, s.eye[1] + (.02 - .06 * (1 - abs(q)) - L * .02)); p = s.surf(d, .010 + L * .003); ln = (.46 if kind == 'long' else .62) * k * s.rng.uniform(.88, 1.05); W = np.zeros((n * 3, len(ALLJ)), np.float32); t = np.repeat(np.linspace(0, 1, n), 3) * 4 - .5
                     for m in range(4): W[:, J[TAIL[m]]] = np.clip(1 - abs(t - m - .2), 0, 1)
                     W[:, J['head']] = np.clip(1 - W.sum(1), 0, 1); W /= W.sum(1, keepdims=True); sx = d[0]; s.loose(p, [[sx * .2, -1, -.25], [sx * .12, -1, -.18], [-sx * .10, -1, -.06], [-sx * .15, -1, .05]], ln, .034 * k, n=n, nrm=[sx * .8, 0, -1], sway=.5, W=W)
             s.tail0 = s.surf(np.array([0, -.1, -1]), .01); s.tailL = (.40 if kind == 'long' else .55) * k

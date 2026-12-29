@@ -16,7 +16,9 @@ async function write(doc, name, q = {}, skipReorder = false) {
 /** 以位置＋法線＋UV 誤差減面，回傳各級索引。 */
 function lods(pos, nrm, uv, idx, targets) {
   const n = pos.length / 3, at = new Float32Array(n * 5); for (let i = 0; i < n; i++) { at.set(nrm.subarray(i * 3, i * 3 + 3), i * 5); at[i * 5 + 3] = uv[i * 2]; at[i * 5 + 4] = uv[i * 2 + 1]; }
-  let cur = idx; return targets.map(([t, err]) => { const [r] = MeshoptSimplifier.simplifyWithAttributes(cur, pos, 3, at, 5, [0.35, 0.35, 0.35, 1.5, 1.5], null, Math.min(cur.length, t * 3), err, ['Permissive', 'RegularizeLight']); return (cur = r); });
+  // 零件交界與 UV 接縫的頂點（同位置多份）鎖住，第一級減面才不會裂出細縫
+  const seen = new Map(), lock = new Uint8Array(n); for (let i = 0; i < n; i++) { const k = `${pos[i * 3].toFixed(5)},${pos[i * 3 + 1].toFixed(5)},${pos[i * 3 + 2].toFixed(5)}`, j = seen.get(k); if (j === undefined) seen.set(k, i); else lock[i] = lock[j] = 1; }
+  let cur = idx; return targets.map(([t, err], lv) => { const [r] = MeshoptSimplifier.simplifyWithAttributes(cur, pos, 3, at, 5, [0.35, 0.35, 0.35, 1.5, 1.5], lv ? null : lock, Math.min(cur.length, t * 3), err, ['Permissive', 'RegularizeLight']); return (cur = r); });
 }
 function compact(sets, attrs) { // attrs: [array, size][]
   const n = attrs[0][0].length / attrs[0][1], map = new Int32Array(n).fill(-1); let c = 0; for (const s of sets) for (const i of s) if (map[i] < 0) map[i] = c++;

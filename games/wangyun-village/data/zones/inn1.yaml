@@ -66,10 +66,40 @@ layout:
     - { k: stool, x: 3.8, z: 3.1 }
     - { k: table_s, x: 0.6, z: -2.6 }
     - { k: stool, x: 0.6, z: -3.4 }
-    - { k: jars, x: -1.4, z: -4.5, rot: 0 }
     - { k: pillar, x: -2.2, z: -0.4 }
     - { k: pillar, x: 2.6, z: -0.4 }
     - { k: screen, x: 3.2, z: -3.9, rot: 0.2 }
+    # 陳設（不擋路，或腳印另見 sim/layout.ts）
+    - { k: jar_rack, x: -1.35, z: -4.86, rot: 0 }
+    - { k: fret, x: 0.2, y: 3.36, z: -0.4, rot: 0, w: 4.5 }
+    - { k: fret, x: -4.7, y: 3.36, z: -0.4, rot: 0, w: 4.7 }
+    - { k: scroll, t: shan, x: 3.7, y: 2.2, z: -5.24, rot: 0, w: 0.95, h: 1.7 }
+    - { k: scroll, t: 且將新火試新茶, x: 2.72, y: 2.15, z: -5.24, rot: 0, w: 0.36, h: 1.5 }
+    - { k: scroll, t: 詩酒趁年華, x: 4.62, y: 2.15, z: -5.24, rot: 0, w: 0.36, h: 1.5 }
+    - { k: scroll, t: zhu, x: -7.28, y: 2.1, z: 3.9, rot: 1.5708, w: 0.8, h: 1.6 }
+    - { k: scroll, t: mei, x: 7.28, y: 2.1, z: 3.9, rot: -1.5708, w: 0.8, h: 1.6 }
+    - { k: hang_food, x: -2.45, y: 3.2, z: -4.95, v: 0 }
+    - { k: hang_food, x: -2.2, y: 3.2, z: -4.95, v: 1 }
+    - { k: hang_food, x: -0.45, y: 3.2, z: -4.95, v: 2, h: 0.9 }
+    - { k: hang_food, x: -0.2, y: 3.2, z: -4.95, v: 0, h: 0.65 }
+    - { k: coat, x: -7.26, y: 2.35, z: 2.78, rot: 1.5708 }
+    - { k: dishes, x: -4.0, y: 0.76, z: 1.9, n: 2, v: 0, a: 1.57 }
+    - { k: dishes, x: 3.8, y: 0.76, z: 1.9, n: 2, v: 1, a: 1.57 }
+    - { k: bowls, x: -5.5, y: 1.02, z: -2.72, n: 3 }
+    - { k: candle, x: -4.55, y: 1.02, z: -2.65, i: 3.4 }
+    - { k: vase, x: -5.75, y: 1.02, z: -2.95, v: 0, s: 0.8 }
+    - { k: books, x: 1.0, y: 0.74, z: -2.62, rot: 0.4, n: 4 }
+    - { k: brazier, x: 1.95, z: 0.25 }
+    - { k: orchid, x: -1.75, z: 4.75 }
+    - { k: orchid, x: 1.75, z: 4.75 }
+    - { k: orchid, x: -6.9, z: -0.05, h: 0.62 }
+    - { k: bench, x: -4.4, z: 4.75 }
+    - { k: bench, x: 4.4, z: 4.75 }
+    - { k: basket, x: 6.7, y: 0, z: 1.3, r: 0.3, h: 0.34 }
+    - { k: jar, x: 6.85, z: 2.2, s: 0.8 }
+    - { k: mat, x: 0.15, z: 2.1, rot: 1.5708, w: 3.2, d: 1.7 }
+    - { k: drape, x: -6.1, y: 2.75, z: -0.4, w: 1.9, h: 0.62, n: 4, t: 望雲客棧, c: '#4c6070' }
+    - { k: umbrella_stand, x: 1.45, z: 5.05 }
 shots:
   hall: { eye: [5.6, 3.3, 4.6], look: [-3.0, 0.9, -2.6], fov: 58, player: [-0.4, 1.0, 3.5] }
   counter: { eye: [-1.4, 1.8, 0.6], look: [-4.8, 1.2, -4.2], fov: 50 }

@@ -16,11 +16,11 @@ export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide }), {
     key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq }, vPars: 'attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq;', vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
-float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.15,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }`,
+float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }`,
     fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? texture2D(tAtlas,vec2(vU2.x,vU2.y)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
   if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); hB=vn(vR.xy*620.)*.10; }
-  else if(kd==2.){ float s=aT.r; al=smoothstep(.10,.55,aT.a+ (1.-smoothstep(.0,.012,fwidth(vU2.y)))*0.); c=base*(.45+1.5*s); hB=s*2.; }
-  else if(kd==10.){ c=base*(.55+1.2*aT.r); hB=aT.r*2.; }
+  else if(kd==2.){ float s=aT.r; al=clamp((aT.a-.30)/max(fwidth(aT.a),.02)+.5,0.,1.); c=base*(.40+1.6*s); }
+  else if(kd==10.){ c=base*(.50+1.3*aT.r); }
   else if(kd==5.){ c=mix(base,aT.rgb,aT.a); }
   else if(kd==1.||kd==7.){ float w=weave(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); hB=w*.8+fo*15.+fo2*4.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.88+.24*fo); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
   else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
@@ -30,8 +30,8 @@ float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),lengt
   else c=base*(.86+.26*vn(rp*40.));
   if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; }
   if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); diffuseColor=vec4(c,al); }`,
-    fRough: `roughnessFactor=kd<.5? .56 : (kd==2.||kd==10.)? .46 : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
-    fNormal: /* glsl */`{ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); float k=(kd==9.||kd==8.)? .0011 : (kd==1.||kd==7.)? .00075 : .0005; vec3 g=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2)*k; vec3 n_=abs(dt)*normal-g*smoothstep(9.,2.,length(vViewPosition)); float l_=dot(n_,n_); if(l_>1e-24&&l_<1e24) normal=n_*inversesqrt(l_); }`,
+    fRough: `roughnessFactor=kd<.5? .56 : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
+    fNormal: /* glsl */`{ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 an=abs(vRn); float pid=kd*4.+(an.y>.75? 0. : an.x>an.z? 1. : 2.); float cut=fwidth(pid)>.01? 0. : 1.; float k=(kd==9.||kd==8.)? .0011 : (kd==1.||kd==7.)? .00075 : .0005; vec3 g=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2)*k*cut; vec3 n_=abs(dt)*normal-g*smoothstep(9.,2.,length(vViewPosition)); float l_=dot(n_,n_); if(l_>1e-24&&l_<1e24) normal=n_*inversesqrt(l_); }`,
     fAO: /* glsl */`{ float a_=mix(1.,cAo,.85); reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; reflectedLight.directDiffuse*=mix(.62,1.,a_);
   vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(normal,vd),0.,1.), rim=pow(1.-ndv,3.5); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float sky=clamp(dot(normal,up)*.5+.6,0.,1.);
   if(kd<.5){ vec3 sl=(viewMatrix*vec4(uSunDir,0.)).xyz; float nl=dot(normal,sl); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.06)*reflectedLight.indirectDiffuse*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.02)*(.5+.5*smoothstep(-.3,.3,nl))*(1.-smoothstep(.0,.5,nl))*uFogSun; }

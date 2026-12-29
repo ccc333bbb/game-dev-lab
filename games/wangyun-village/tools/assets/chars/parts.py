@@ -89,7 +89,7 @@ def top(r, flare=1.0, cuff=0.0, sleeve=1.0, loose=0.02, hem=0.10, frames=40, tri
     lines = [bracer + .015] if bracer else ([end - trim_cuff / L] if trim_cuff else [])
     for t0 in lines: s, f, _, (w, T, A, br) = cut(s, f, np.where(A > .5, T - t0, -1.), (w, T, A, br))
     hi = lambda q: bool(lines) and T[q].mean() > lines[0] and A[q].mean() > .6; pal = [('leather' if bracer else 'trim') if hi(q) else 'main' for q in f]; kd = ['leather' if bracer and hi(q) else 'cloth' for q in f]
-    r.top_v, r.top_f = s, f; r.top_tree = r.tree(s, f); r.arm_len = L
+    r.top_v, r.top_f, r.top_W = s, f, w; r.top_tree = r.tree(s, f); r.arm_len = L
     out = Part(s, f, w, pal, kd, sway=np.clip(T - .5, 0, 1) * min(1, flare) * .8, name='top'); r.extra = []
     if bracer: # 護腕綁繩
         for q, sg in (('l', 1), ('r', -1)):
@@ -140,15 +140,25 @@ def hug(r, v, lifts):
         if q is None or d > .04 or p[1] > r.P['neck_01'][1] - .01: continue
         s = (Vector(p) - q).dot(n); t = lifts[i]
         if s < t: o[i] = np.array(Vector(p) + n * (t - s))
+    for i, p in enumerate(o): # 肩頸處再對剪好的衣身量一次：領子一定壓在衣面上
+        q, n, _, d = r.top_tree.find_nearest(Vector(p))
+        if q is None or d > .022: continue
+        s = (Vector(p) - q).dot(n); t = lifts[i]
+        if s < t: o[i] = np.array(Vector(p) + n * (t - s))
     return o
+def refine(p, k=3):
+    t = np.linspace(0, len(p) - 1, (len(p) - 1) * k + 1); return np.stack([np.interp(t, np.arange(len(p)), p[:, i]) for i in range(3)], 1)
+def cloth_W(r, v):
+    """貼在衣身上的帶子跟著衣身最近點走，動起來才不會互穿。"""
+    return near_W(r, v, r.top_v, r.top_W)
 def collars(r, width=0.05, inner=True, pal='trim'):
     out = []
-    for side, lift, cut in ((-1, .004, 14), (1, .009, None)):
-        p, d = lapel(r, side); p, n = project(r, p, d, lift); p, n = p[:cut], n[:cut]; v, f = G.ribbon(p, n, width * r.k, .004); v = hug(r, v, np.tile(np.array([-.002, .004, .006, .004, -.002]) + lift, len(p))); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); uv = np.stack([np.repeat(L, 5), np.tile([0, .04, .5, .96, 1], len(p))], 1)
-        out.append(Part(v, f, near_W(r, v), pal, 'trim', uv, name='collar'))
+    for side, lift, cut in ((-1, .005, 14), (1, .010, None)):
+        p, d = lapel(r, side); p, n = project(r, p, d, lift); p, n = refine(p[:cut]), refine(n[:cut]); v, f = G.ribbon(p, n, width * r.k, .004); v = hug(r, v, np.tile(np.array([.001, .005, .006, .005, .001]) + lift, len(p))); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); uv = np.stack([np.repeat(L, 5), np.tile([0, .04, .5, .96, 1], len(p))], 1)
+        out.append(Part(v, f, cloth_W(r, v), pal, 'trim', uv, name='collar'))
         if inner: # 內領：白邊露在外領內側
-            q = p.copy(); c = r.P['neck_01'].copy(); c[1] = 0; S = np.stack([np.zeros(len(q)) - np.sign(q[:, 0] + 1e-6) * 0.012, np.full(len(q), 0.016), np.zeros(len(q))], 1); q[:12] += S[:12] * r.k; q[12:] += S[12:] * r.k * np.linspace(1, 0, len(q) - 12)[:, None]; q -= n * .004
-            v, f = G.ribbon(q[:min(len(q), 17)], n[:min(len(q), 17)], 0.036 * r.k, .003); out.append(Part(v, f, near_W(r, v), 'under', 'cloth', name='inner'))
+            m = len(q := p.copy()); sg = -np.sign(q[:, 0] + 1e-6); S = np.stack([sg * .012, np.full(m, .016), np.zeros(m)], 1) * r.k; h = 34; S[h:] *= np.linspace(1, 0, m - h)[:, None]; e = min(m, 49); q = q + S - n * .004
+            v, f = G.ribbon(q[:e], n[:e], 0.036 * r.k, .003); out.append(Part(v, f, cloth_W(r, v), 'under', 'cloth', name='inner'))
     return out
 def skirt_weights(r, v, y_top, y_hem):
     W = np.zeros((len(v), len(ALLJ)), np.float32); a = (np.arctan2(v[:, 0], v[:, 2] + .01) / (2 * np.pi) * SK_N) % SK_N; k0 = np.floor(a).astype(int) % SK_N; fr = a - np.floor(a); fr = fr * fr * (3 - 2 * fr); t = np.clip((y_top - v[:, 1]) / (y_top - y_hem), 0, 1)

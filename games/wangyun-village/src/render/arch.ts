@@ -4,14 +4,16 @@ import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
 export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; flick?: number }
-export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch'; tilt?: number }
+export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label'; tilt?: number }
 export interface Smoke { x: number; y: number; z: number; k: number }
-export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string }[] }
-export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], cloths: [] });
+export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string }[]; peeks: Peek[] }
+/** 敞開的門窗：看得進屋裡。fy 為屋內地板高。 */
+export interface Peek { x: number; y: number; z: number; rot: number; w: number; h: number; fy: number }
+export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], cloths: [], peeks: [] });
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WOOD = '#6b4a35', DARK = '#4b362a';
 
-export interface RoofSpec { w: number; d: number; y: number; h: number; tb?: number; wg?: number; up?: number; tile?: string; ridge?: string; pitch?: number; kind?: 'tile' | 'thatch'; soffit?: string; gableWall?: Surf; owl?: boolean; t0?: number; rafter?: string }
+export interface RoofSpec { /** 牆線尺寸與頂高：在牆頂與屋面之間補上拱眼壁，免得從簷下看穿閣樓。 */ wall?: [number, number, number]; w: number; d: number; y: number; h: number; tb?: number; wg?: number; up?: number; tile?: string; ridge?: string; pitch?: number; kind?: 'tile' | 'thatch'; soffit?: string; gableWall?: Surf; owl?: boolean; t0?: number; rafter?: string }
 /** 曲面屋頂，原點在建築中心、y 為簷口高。tb<1 時為歇山：下段四坡、上段兩坡。t0>0 時只留下圍的腰簷。 */
 export function roof(k: Kit, o: RoofSpec) {
   const W = o.w, D = o.d, H = o.h, tb = o.tb ?? 1, Wg = o.wg ?? W, up = o.up ?? 0.35, t0 = o.t0 ?? 0, hip = tb < 1, tile = S('clay', o.tile ?? '#59646b', { band: true }), thatch = o.kind === 'thatch';
@@ -46,6 +48,8 @@ export function roof(k: Kit, o: RoofSpec) {
     field(main, sg, (hip ? W : Wg) / 2 - 0.05, start, false);
     if (hip) { pan(side, sg, t => t * D / 2, Math.max(t0, tb), 1, 12, sg < 0); field(side, sg, D / 2 - 0.05, s => Math.max(tb, Math.abs(s) / (D / 2)), true); }
   }
+  if (o.wall) { const [ww, wd2, wy] = o.wall, fr = S('plank', '#4a382c', { ao: 0.5 }), tz = Math.min(0.99, wd2 / D), tx = hip && ww / 2 > Wg / 2 ? tb + (ww / 2 - Wg / 2) / ((W - Wg) / 2) * (1 - tb) : 0, n = 12;
+    for (const sg of [1, -1]) for (let i = 0; i < n; i++) { const a = (i / n - 0.5) * ww * sg, b = ((i + 1) / n - 0.5) * ww * sg, ya = main(a, tz, sg)[1] - 0.1, yb = main(b, tz, sg)[1] - 0.1; k.quad([[a, wy, sg * wd2 / 2], [b, wy, sg * wd2 / 2], [b, yb, sg * wd2 / 2], [a, ya, sg * wd2 / 2]], fr); if (tx) { const c = (i / n - 0.5) * wd2 * -sg, d = ((i + 1) / n - 0.5) * wd2 * -sg, yc = side(c, tx, sg)[1] - 0.1, yd = side(d, tx, sg)[1] - 0.1; k.quad([[sg * ww / 2, wy, c], [sg * ww / 2, wy, d], [sg * ww / 2, yd, d], [sg * ww / 2, yc, c]], fr); } } }
   // 椽子
   const rc = S('timber', o.rafter ?? '#7d5b42', { ao: 0.6 }), rn = Math.round(W / 0.42); if (!thatch) for (const sg of [1, -1]) for (let i = 1; i < rn; i++) { const s = -W / 2 + i * W / rn, a = f3(main(s * Math.min(1, half(0.72) / (W / 2)), 0.72, sg)), b = f3(main(s, 0.985, sg)); k.beam([a[0], a[1] - 0.19, a[2]], [b[0], b[1] - 0.17, b[2]], 0.07, 0.08, rc, { skip: 'yY'.slice(1) }); }
   if (hip && !thatch) { const m = Math.round(D / 0.42); for (const sg of [1, -1]) for (let i = 1; i < m; i++) { const s = -D / 2 + i * D / m, t = 0.75, a = side(s * t, t, sg), b = side(s, 0.985, sg); k.beam([a[0], a[1] - 0.19, a[2]], [b[0], b[1] - 0.17, b[2]], 0.07, 0.08, rc, { skip: 'Y' }); } }
@@ -103,9 +107,9 @@ function bracket(k: Kit, x: number, y: number, z: number, s: number, c: string) 
 /** 石階：正面 +z，自 y=h 降到 0。 */
 export function steps(k: Kit, x: number, z: number, w: number, h: number, n: number, run = 0.3, s = S('block', '#b0ada2')) { for (let i = 0; i < n; i++) { const y = h * (n - i) / n; k.box(x, y / 2, z + run * (i + 0.5), w, y, run + 0.02, s, { bevel: 0.018, skip: 'yz' }); } }
 
-interface Style { plinth: number; fh: number; eave: number; col: string; roofH: number; tile: string; pillar: number }
-const STYLE: Record<string, Style> = {
-  inn: { plinth: 0.45, fh: 3.05, eave: 1.15, col: '#7a4630', roofH: 0.56, tile: '#5b6a70', pillar: 0.15 }, shop: { plinth: 0.36, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: 0.125 },
+export interface Style { plinth: number; fh: number; eave: number; col: string; roofH: number; tile: string; pillar: number }
+export const STYLE: Record<string, Style> = {
+  inn: { plinth: 0.45, fh: 3.05, eave: 1.15, col: '#8a4a33', roofH: 0.56, tile: '#5b6a70', pillar: 0.15 }, shop: { plinth: 0.36, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: 0.125 },
   smithy: { plinth: 0.26, fh: 2.8, eave: 0.95, col: '#584333', roofH: 0.6, tile: '#50585a', pillar: 0.13 }, home: { plinth: 0.3, fh: 2.6, eave: 0.85, col: '#6a5240', roofH: 0.64, tile: '#626a68', pillar: 0.11 },
   thatch: { plinth: 0.2, fh: 2.3, eave: 0.95, col: '#77614a', roofH: 0.86, tile: '#cdbb90', pillar: 0.1 }, shrine: { plinth: 0.95, fh: 3.5, eave: 1.5, col: '#7e3426', roofH: 0.6, tile: '#4c5f63', pillar: 0.19 },
 };
@@ -117,7 +121,7 @@ export function building(k: Kit, b: Building, out: Out) {
   k.box(0, P / 2 - 0.5, 0.25, W + 0.7, P + 1.0, D + 1.2, S('block', '#a9a69b'), { bevel: 0.03, skip: 'y' }); k.box(0, P - 0.05, 0.25, W + 0.86, 0.12, D + 1.36, S('flag', '#b9b5a8'), { bevel: 0.03, skip: 'y' }); steps(k, 0, D / 2 + 0.93, Math.min(2.6, bay * 1.2), P, Math.max(1, Math.round(P / 0.16)));
   if (b.style === 'shrine') for (const s of [1, -1]) k.box(s * (Math.min(2.6, bay * 1.2) / 2 + 0.16), P / 2, D / 2 + 0.93 + 0.9, 0.26, P * 0.5, 1.9, S('block', '#aaa79c'), { bevel: 0.03 });
   const floor = (y0: number, h: number, w: number, d: number, f: number) => {
-    const xq = xs.map(x => x * w / W), zf = d / 2 - pr, sill = 0.86, beamY = y0 + h - 0.16;
+    const fy = k.world(0, y0, 0).y, peek = (px: number, py: number, pw: number, ph: number) => { const q = k.world(px, py, -0.07); out.peeks.push({ x: q.x, y: q.y, z: q.z, rot: b.rot, w: pw, h: ph, fy }); }, xq = xs.map(x => x * w / W), zf = d / 2 - pr, sill = 0.86, beamY = y0 + h - 0.16;
     for (const x of xq) { column(k, x, zf, y0, h, pr, wood); column(k, x, -zf, y0, h, pr, wood); } for (const s of [1, -1]) column(k, s * (w / 2 - pr), 0, y0, h, pr, wood);
     for (const z of [zf, -zf]) { k.box(0, beamY, z, w - pr, 0.24, 0.15, dark, { bevel: 0.014 }); k.box(0, beamY - 0.42, z, w - pr, 0.1, 0.11, wood, { bevel: 0.01 }); } for (const s of [1, -1]) { k.box(s * (w / 2 - pr), beamY, 0, 0.15, 0.24, d - pr, dark, { bevel: 0.014 }); k.box(s * (w / 2 - pr), y0 + h * 0.52, 0, 0.1, 0.12, d - pr, wood); k.box(s * (w / 2 - pr), y0 + 0.1, 0, 0.13, 0.2, d - pr, wood); }
     // 側牆與背牆：木構露明＋粉牆，下段磚／土
@@ -125,11 +129,11 @@ export function building(k: Kit, b: Building, out: Out) {
     for (let i = 0; i < nb; i++) k.in((xq[i]! + xq[i + 1]!) / 2, y0, -zf, Math.PI, () => { const bw = xq[1]! - xq[0]!; k.box(0, h / 2, 0, bw, h, 0.09, pw, { skip: 'xXyYz', aoB: 0.75, aoT: 0.6 }); k.box(0, 0.36, 0.02, bw, 0.72, 0.1, b.style === 'thatch' ? S('block', '#9c968a') : S('brick', '#b8b8b4'), { skip: 'xXyz', aoB: 0.7 }); if (i % 2 === 1 || f) k.in(0, h * 0.6, 0.05, 0, () => lattice(k, 0.9, 0.7, { c: st.col })); });
     for (let i = 0; i < nb; i++) { // 正面開間
       const bw = xq[1]! - xq[0]! - pr * 2, x = (xq[i]! + xq[i + 1]!) / 2, mid = i === (nb - 1) / 2, oh = h - 0.66; k.in(x, y0, zf, 0, () => {
-        k.box(0, h - 0.42, 0, bw + 0.02, 0.3, 0.05, S('plaster', wall), { skip: 'xXyYz', aoB: 0.6, aoT: 0.45 });
-        if (mid && f === 0) { k.box(0, 0.06, 0.02, bw, 0.12, 0.16, dark, { bevel: 0.01 }); const n = bw > 1.5 ? 4 : 2, lw = bw / n; for (let j = 0; j < n; j++) { const open = (j === (n >> 1) - 1 || j === n >> 1) && b.style !== 'shrine', xx = -bw / 2 + lw * (j + 0.5), dir = j < n / 2 ? 1 : -1; if (open) k.in(xx - dir * lw / 2, 0.11, 0, dir * -1.25, () => k.in(dir * lw / 2, 0, 0, 0, () => leaf(k, lw - 0.01, oh - 0.12, st.col, 0.7))); else k.in(xx, 0.11, 0, 0, () => leaf(k, lw - 0.01, oh - 0.12, st.col)); } k.box(0, oh / 2, -0.5, bw, oh, 0.02, S('linen', '#2a211a', { e: 1.1, wear: 0 }), { skip: 'xXyYz' }); }
+        k.box(0, h - 0.47, 0, bw + 0.02, 0.4, 0.05, S('plaster', wall), { skip: 'xXyYz', aoB: 0.6, aoT: 0.45 });
+        if (mid && f === 0) { k.box(0, 0.06, 0.02, bw, 0.12, 0.16, dark, { bevel: 0.01 }); const n = bw > 1.5 ? 4 : 2, lw = bw / n; for (let j = 0; j < n; j++) { const open = (j === (n >> 1) - 1 || j === n >> 1) && b.style !== 'shrine', xx = -bw / 2 + lw * (j + 0.5), dir = j < n / 2 ? 1 : -1; if (open) k.in(xx - dir * lw / 2, 0.11, 0, dir * -1.25, () => k.in(dir * lw / 2, 0, 0, 0, () => leaf(k, lw - 0.01, oh - 0.12, st.col, 0.7))); else k.in(xx, 0.11, 0, 0, () => leaf(k, lw - 0.01, oh - 0.12, st.col)); } if (b.style !== 'shrine') peek(0, oh / 2, bw, oh); }
         else if (b.style === 'thatch' || (b.style === 'home' && i % 2 === 1)) { k.box(0, oh / 2, 0, bw, oh, 0.08, pl, { skip: 'xXyYz', aoB: 0.75, aoT: 0.8 }); k.in(0, oh * 0.58, 0.05, 0, () => lattice(k, Math.min(1.1, bw * 0.7), 0.85, { c: st.col })); k.box(0, 0.3, 0.02, bw, 0.6, 0.1, S('block', '#9c968a'), { skip: 'xXyz', aoB: 0.7 }); }
         else { if (f === 0 && grand === false) { k.box(0, sill / 2, 0.0, bw, sill, 0.1, S('brick', '#b3b1aa'), { skip: 'xXyz', aoB: 0.7 }); k.box(0, sill + 0.03, 0.04, bw, 0.07, 0.22, wood, { bevel: 0.012 }); } else { k.box(0, sill / 2, -0.01, bw, sill, 0.05, S('plank', st.col, { ao: 0.9 }), { skip: 'xXyYz' }); for (const q of [-1, 1]) k.box(q * bw / 4, sill / 2, 0.02, bw * 0.4, sill * 0.62, 0.03, wood, { bevel: 0.012, skip: 'z' }); k.box(0, sill, 0.02, bw, 0.08, 0.13, wood, { bevel: 0.012 }); }
-          const n = bw > 1.4 ? 3 : 2, lw = bw / n, hh = oh - sill - 0.06; for (let j = 0; j < n; j++) { const prop = (i + j * 2 + f) % 5 === 0; k.in(-bw / 2 + lw * (j + 0.5), sill + 0.05 + (prop ? hh : 0), 0.0, 0, () => { if (prop) { k.at_(0, 0, 0.02, 0, -0.62); k.at_(0, -hh / 2, 0); lattice(k, lw - 0.01, hh, { c: st.col, lit: 0.8 }); k.pop(); k.pop(); k.box(0, -hh / 2, -0.35, lw, hh, 0.02, S('linen', '#33281f', { e: 1.2, wear: 0 }), { skip: 'xXyYz' }); k.beam([0, -hh + 0.02, 0.02], [0, -hh * 0.8, 0.5], 0.02, 0.02, wood); } else k.in(0, hh / 2, 0, 0, () => lattice(k, lw - 0.01, hh, { c: st.col, style: f ? 'step' : 'grid' })); }); } }
+          const n = bw > 1.4 ? 3 : 2, lw = bw / n, hh = oh - sill - 0.06; for (let j = 0; j < n; j++) { const prop = (i + j * 2 + f) % 5 === 0; k.in(-bw / 2 + lw * (j + 0.5), sill + 0.05 + (prop ? hh : 0), 0.0, 0, () => { if (prop) { k.at_(0, 0, 0.02, 0, -0.62); k.at_(0, -hh / 2, 0); lattice(k, lw - 0.01, hh, { c: st.col, lit: 0.8 }); k.pop(); k.pop(); peek(0, -hh / 2, lw, hh); k.beam([0, -hh + 0.02, 0.02], [0, -hh * 0.8, 0.5], 0.02, 0.02, wood); } else k.in(0, hh / 2, 0, 0, () => lattice(k, lw - 0.01, hh, { c: st.col, style: f ? 'step' : 'grid' })); }); } }
       });
     }
     k.quad([[-w / 2, y0 + h - 0.02, d / 2], [w / 2, y0 + h - 0.02, d / 2], [w / 2, y0 + h - 0.02, -d / 2], [-w / 2, y0 + h - 0.02, -d / 2]].reverse() as unknown as [V3, V3, V3, V3], S('plank', '#6a5745', { ao: 0.35 }));
@@ -140,11 +144,11 @@ export function building(k: Kit, b: Building, out: Out) {
     const W2 = W - 1.5, D2 = D - 1.5, H2 = 2.55, y2 = P + H + 0.95; roof(k, { w: W + E * 1.9, d: D + E * 1.9, y: P + H + bump - 0.12, h: 1.75, tb: 0.35, wg: (W + E * 1.9) * 0.42, up: 0.42, tile: st.tile, t0: 0.66 }); k.box(0, y2 - 0.5, 0, W2 + 0.1, 1.1, D2 + 0.1, S('plank', st.col, { ao: 0.8 }), { skip: 'yY' });
     floor(y2, H2, W2, D2, 1); topY = y2 + H2; const rz = D2 / 2 + 0.42, rx = W2 / 2 + 0.42; k.box(0, y2 + 0.0, 0, W2 + 1.0, 0.12, D2 + 1.0, wood, { bevel: 0.02 }); const rail = (a: V3, c: V3) => { const L = Math.hypot(c[0] - a[0], c[2] - a[2]), n = Math.round(L / 1.3); for (const y of [0.32, 0.62, 0.86]) k.beam([a[0], a[1] + y, a[2]], [c[0], c[1] + y, c[2]], y > 0.8 ? 0.09 : 0.045, y > 0.8 ? 0.07 : 0.045, wood); for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (c[0] - a[0]) * t, z = a[2] + (c[2] - a[2]) * t; k.box(x, a[1] + 0.48, z, 0.09, 0.96, 0.09, wood, { bevel: 0.01 }); } const m = n * 5; for (let i = 0; i < m; i++) { const t = (i + 0.5) / m; k.box(a[0] + (c[0] - a[0]) * t, a[1] + 0.46, a[2] + (c[2] - a[2]) * t, 0.026, 0.3, 0.026, wood, { skip: 'yY' }); } };
     rail([-rx, y2 + 0.05, rz], [rx, y2 + 0.05, rz]); rail([rx, y2 + 0.05, rz], [rx, y2 + 0.05, -rz]); rail([-rx, y2 + 0.05, -rz], [-rx, y2 + 0.05, rz]);
-    roof(k, { w: W2 + E * 2.1, d: D2 + E * 2.1, y: topY + bump - 0.1, h: (D2 + E * 2) * 0.36, tb: 0.5, wg: W2 * 0.78, up: 0.62, tile: st.tile, owl: true });
+    roof(k, { w: W2 + E * 2.1, d: D2 + E * 2.1, y: topY + bump - 0.1, h: (D2 + E * 2) * 0.36, tb: 0.5, wg: W2 * 0.78, up: 0.62, tile: st.tile, owl: true, wall: [W2 - 0.1, D2 - 0.1, topY - 0.3] });
     for (const s of [-1, 1]) { const x = s * (bay * 0.5 + 0.55), z = D / 2 + E * 0.78, y = P + H - 0.62; lantern(k, x, y, z, { string: 0.55, s: 1.15 }); lamp(out, k, x, y, z + 0.15, '#ff9a4e', 10, 8.5); lantern(k, s * (W2 / 2 - 0.9), topY - 0.75, D2 / 2 + 0.75, { string: 0.6 }); lamp(out, k, s * (W2 / 2 - 0.9), topY - 0.75, D2 / 2 + 0.95, '#ff9a4e', 6, 7); }
   } else {
     if (b.style === 'thatch') roof(k, { w: W + E * 2, d: D + E * 2, y: topY - 0.1, h: D * 0.62, tb: 0.3, wg: W * 0.62, up: 0, kind: 'thatch', tile: st.tile, soffit: '#8a7858' });
-    else if (b.style === 'shrine') roof(k, { w: W + E * 2, d: D + E * 2, y: topY + bump - 0.1, h: (D + E * 2) * 0.40, tb: 0.5, wg: W * 0.80, up: 0.85, tile: st.tile, owl: true });
+    else if (b.style === 'shrine') roof(k, { w: W + E * 2, d: D + E * 2, y: topY + bump - 0.1, h: (D + E * 2) * 0.40, tb: 0.5, wg: W * 0.80, up: 0.85, tile: st.tile, owl: true, wall: [W - 0.1, D - 0.1, topY - 0.3] });
     else roof(k, { w: W + 1.25, d: D + E * 2, y: topY - 0.06, h: (D + E * 2) * st.roofH * 0.5, up: 0.26, tile: st.tile, gableWall: pw });
     if (b.style !== 'thatch') for (const s of [-1, 1]) { const x = s * (bay * 0.5 + 0.25), z = D / 2 + E * 0.66, y = P + H - 0.62; if (b.style === 'home' && s > 0) continue; lantern(k, x, y, z, { string: 0.5, s: b.style === 'shrine' ? 1.25 : 0.95, c: b.style === 'shrine' ? '#d9c79a' : '#b83a26', e: b.style === 'shrine' ? 2 : 3 }); lamp(out, k, x, y, z + 0.15, b.style === 'shrine' ? '#ffc98a' : '#ff9a4e', 8, 7.5); }
   }

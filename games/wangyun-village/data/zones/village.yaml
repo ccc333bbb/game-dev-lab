@@ -147,7 +147,12 @@ layout:
     - { id: farmer, x: 17, z: 29, w: 6.5, d: 5, rot: -1.5708, floors: 1, style: thatch, wall: '#c9b48c', door: d_farmer }
     - { id: shrine, x: 0, z: -26, w: 11, d: 8, rot: 0, floors: 1, sign: 望雲祠, style: shrine, wall: '#cfc7b4', door: d_shrine }
   props:
-    - { k: old_tree, x: -3.0, z: -3.6 }
+    - { k: old_tree, x: -3.0, z: -4.3 }
+    - { k: tree_shrine, x: -3.0, z: -4.3 }
+    - { k: lantern_line, x: -1.6, y: 4.5, z: -3.7, dx: 11.4, dy: -0.25, dz: 1.7, n: 7, sag: 0.55 }
+    - { k: lantern_line, x: -3.6, y: 4.4, z: -3.2, dx: -4.4, dy: -0.1, dz: 6.8, n: 5, sag: 0.6 }
+    - { k: bamboo_pole, x: 9.8, z: -2.0, h: 4.4 }
+    - { k: bamboo_pole, x: -8.0, z: 3.6, h: 4.4 }
     - { k: well, x: 3.6, z: -3.2 }
     - { k: stone_table, x: -5.6, z: -2.1 }
     - { k: stone_stool, x: -6.7, z: -2.1 }
@@ -228,7 +233,7 @@ pickups:
   - { id: ore_v1, pos: [10.8, 13.4], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore }] }
   - { id: ore_v2, pos: [-20.5, 13.8], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore }] }
 shots:
-  plaza_low: { eye: [8.6, 1.7, 8.2], look: [-6, 3.2, -6], fov: 50 }
+  plaza_low: { eye: [1.6, 1.75, 6.6], look: [-5.4, 3.0, -7], fov: 56 }
   gate: { eye: [38, 2.6, 2.6], look: [22, 2.6, -1.2], fov: 48, player: [32.5, 0, -1.571] }
   street: { eye: [16, 2.2, 2.6], look: [-6, 3.0, -4], fov: 46 }
   inn_front: { eye: [-7.5, 1.9, 3.6], look: [-13, 3.8, -7], fov: 54 }
