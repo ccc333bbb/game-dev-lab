@@ -1,194 +1,142 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>遊戲開發進度儀表板 · 2026-12-29</title>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>望雲村 · 開發儀表板</title>
 <style>
-:root{
-  --bg:#101418; --panel:#171d24; --panel2:#1d252f; --line:#2b3644;
-  --text:#e8eef4; --muted:#9db0c2; --accent:#e8b34b;
-  --done:#3fb96f; --doing:#4aa3e8; --todo:#8a97a5; --warn:#e8863a;
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);
-  font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
-  line-height:1.55;font-size:15px}
-header{padding:22px 18px 10px;max-width:980px;margin:0 auto}
-h1{font-size:22px;margin:0 0 4px}
-.sub{color:var(--muted);font-size:13px}
-main{max-width:980px;margin:0 auto;padding:8px 14px 40px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:14px;
-  padding:16px;margin:14px 0}
-h2{font-size:17px;margin:0 0 4px;color:var(--accent)}
-.hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
-.legend{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
-.legend span{background:var(--panel2);border:1px solid var(--line);
-  border-radius:999px;padding:3px 11px;font-size:13px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
-.d-done{background:var(--done)} .d-doing{background:var(--doing)}
-.d-todo{background:var(--todo)} .d-warn{background:var(--warn)}
-/* tree */
-.tree{font-size:14px}
-.tree ul{list-style:none;margin:0;padding-left:20px;position:relative}
-.tree>ul{padding-left:0}
-.tree li{position:relative;padding:3px 0 3px 16px}
-.tree li::before{content:"";position:absolute;left:0;top:0;bottom:0;
-  border-left:1px solid var(--line)}
-.tree li::after{content:"";position:absolute;left:0;top:16px;width:12px;
-  border-top:1px solid var(--line)}
-.tree>ul>li::before,.tree>ul>li::after{display:none}
-.tree>ul>li{padding-left:0}
-.node{display:inline-block;background:var(--panel2);border:1px solid var(--line);
-  border-left:4px solid var(--todo);border-radius:8px;padding:4px 10px}
-.node.done{border-left-color:var(--done)} .node.doing{border-left-color:var(--doing)}
-.node.warn{border-left-color:var(--warn)}
-.node b{font-weight:600}
-.node .note{color:var(--muted);font-size:12px;margin-left:6px}
-.branch{font-size:15px;background:#232f3d}
-/* todo */
-.pgroup{margin:14px 0}
-.pgroup h3{font-size:15px;margin:0 0 8px}
-.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;
-  font-weight:700;color:#101418;margin-right:8px;vertical-align:1px}
-.p0{background:#e85a4a;color:#fff}.p1{background:var(--accent)}.p2{background:var(--doing);color:#fff}
-.px{background:#5a6b7c;color:#fff}
-label.task{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);
-  border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:7px 0;cursor:pointer}
-label.task input{width:18px;height:18px;margin-top:2px;accent-color:var(--done);flex:none}
-label.task .t{flex:1}
-label.task .meta{color:var(--muted);font-size:12.5px;display:block}
-label.task.checked .t{color:var(--muted);text-decoration:line-through}
-.progress{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:8px 0 2px}
-.progress i{display:block;height:100%;background:var(--done);width:0;transition:width .3s}
-/* summary */
-.verdict{border-left:4px solid var(--accent);background:var(--panel2);
-  border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0}
-.verdict b{color:var(--accent)}
-.verdict p{margin:4px 0 0;color:#cfdae5;font-size:14px}
-/* cards */
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px}
-.card{display:block;background:var(--panel2);border:1px solid var(--line);
-  border-radius:12px;padding:13px;text-decoration:none;color:var(--text)}
-.card:active,.card:hover{border-color:var(--accent)}
-.card .name{font-weight:700;font-size:15px}
-.card .desc{color:var(--muted);font-size:12.5px;margin-top:3px}
-.card .go{color:var(--accent);font-size:12.5px;margin-top:8px}
-footer{color:var(--muted);font-size:12px;text-align:center;padding:0 16px 30px}
-@media(max-width:560px){.tree ul{padding-left:14px}.node .note{display:block;margin-left:0}}
-</style>
-</head>
-<body>
-<header>
-  <h1>🎮 遊戲開發進度儀表板</h1>
-<div class="sub">望雲村 v8 集大成 · 室內系統 v9 進行中 — 更新於 2026-12-29 晚</div>
-</header>
-<main>
+:root{--bg:#23201c;--tray:#2e2a25;--panel:#38332c;--ink:#f2ead9;--mut:#b8ab93;
+--pri:#8b93e8;--mint:#9fd8b4;--amber:#eec27f;--coral:#eda08c;--sky:#93c4e8;--lilac:#c3aee0;
+--red:#e85a4a;--green:#7ed491;--line:#4a443a}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);line-height:1.55;font-size:15px;
+font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+background:var(--bg);background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:5px 5px}
+main{max-width:1020px;margin:0 auto;padding:26px 16px 50px}
+.micro{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
+h1{font-size:26px;margin:2px 0}.sub{color:var(--mut);font-size:13px}
+.card{background:var(--tray);border-radius:20px;padding:18px;margin:16px 0;position:relative;
+box-shadow:0 10px 28px #0006}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ctitle{display:flex;gap:11px;align-items:center}
+.icon{width:36px;height:36px;border-radius:11px;background:var(--panel);display:grid;place-items:center;font-size:18px;flex:none}
+.ctitle b{font-size:17px;display:block}.ctitle span{color:var(--mut);font-size:12.5px}
+.meta{background:var(--panel);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--mut);white-space:nowrap}
+.inner{background:var(--panel);border-radius:14px;padding:16px;margin-top:14px}
+.split{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+@media(max-width:680px){.split{grid-template-columns:1fr}}
+.hero-num{font-family:ui-monospace,Menlo,monospace;font-size:84px;font-weight:800;line-height:1;color:var(--pri)}
+.delta{display:inline-block;background:#7ed49122;color:var(--green);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--tray);border-radius:12px;padding:12px}
+.kpi .n{font-family:ui-monospace,monospace;font-size:30px;font-weight:800}
+.kpi .l{color:var(--mut);font-size:12px}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--tray);border-radius:999px;padding:5px 13px;margin:4px;font-size:13px}
+.chip b{font-family:ui-monospace,monospace}
+.pips{font-size:20px;letter-spacing:4px}.pips .on{color:var(--amber)}.pips .off{color:#57503f}
+.axis{position:relative;height:64px;margin:8px 0}
+.axis .track{position:absolute;left:0;right:0;top:38px;height:8px;border-radius:99px;background:#57503f}
+.axis .elapsed{position:absolute;left:0;top:38px;height:8px;border-radius:99px;
+background:repeating-linear-gradient(45deg,var(--pri) 0 6px,#6d74c9 6px 12px)}
+.axis .now{position:absolute;top:26px;width:3px;height:32px;background:var(--red);border-radius:2px}
+.axis .pill{position:absolute;top:0;transform:translateX(-50%);background:var(--tray);border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.lanes{position:relative;padding-left:26px}
+.lanes:before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:3px;border-radius:2px;
+background:linear-gradient(var(--mint),var(--sky),var(--pri),var(--lilac))}
+.node{position:relative;padding:5px 0 5px 14px}
+.node:before{content:"";position:absolute;left:-23px;top:12px;width:11px;height:11px;border-radius:50%;background:var(--tray);border:3px solid var(--pri)}
+.node b{font-family:ui-monospace,monospace}.node span{color:var(--mut);font-size:13px;margin-left:8px}
+.node.now:before{border-color:var(--red);background:var(--red)}
+.gap{color:var(--mut);font-size:12px;padding:2px 0 2px 14px}
+label.task{display:flex;gap:10px;background:var(--tray);border-radius:12px;padding:10px 13px;margin:8px 0;cursor:pointer}
+label.task input{width:18px;height:18px;accent-color:var(--green);flex:none;margin-top:2px}
+label.task .m{color:var(--mut);font-size:12.5px;display:block}
+label.checked .t{color:var(--mut);text-decoration:line-through}
+.overdue{color:var(--red);font-weight:700;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:11px}
+a.proto{display:block;background:var(--tray);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink)}
+a.proto:hover{outline:2px solid var(--pri)}a.proto .d{color:var(--mut);font-size:12.5px}
+.mascot{position:absolute;right:14px;bottom:-16px;font-size:64px;filter:drop-shadow(0 6px 8px #0008)}
+footer{color:var(--mut);font-size:12px;text-align:center}
+</style></head><body><main>
+<div class="micro">Game Dev Lab · Progress</div>
+<h1>望雲村開發儀表板</h1>
+<div class="sub">Tempo 規格重做 · 更新 2026-12-30 · 紀錄本體在 GitHub WBS，本頁為展示層</div>
 
-<section>
-  <h2>一、WBS 分支樹</h2>
-  <p class="hint">完成 = 驗證通過 + 推 GitHub + 更新本圖。村莊從 v2 場景走到 v8 可玩原型。</p>
-  <div class="legend">
-    <span><i class="dot d-done"></i>✅ 完成</span>
-    <span><i class="dot d-doing"></i>🔄 進行中</span>
-    <span><i class="dot d-todo"></i>⏳ 未動工</span>
-    <span><i class="dot d-warn"></i>⚠️ 粗糙待細化</span>
-  </div>
-  <div class="tree"><ul>
-    <li><span class="node branch"><b>望雲村 RPG 原型</b></span><ul>
-      <li><span class="node done"><b>✅ v3 紙娃娃村民</b><span class="note">8 村民作息生活層、避讓、滑步校準</span></span></li>
-      <li><span class="node done"><b>✅ v4 MegaKit 植被</b><span class="note">24 款分層、晨霧調色、LOD 三級</span></span></li>
-      <li><span class="node done"><b>✅ v5 集大成場景</b><span class="note">斗栱建築、竹林、天空邊界、劍光</span></span></li>
-      <li><span class="node done"><b>✅ v6 玩家接入</b><span class="note">操控/相機/碰撞/對話硬規則</span></span></li>
-      <li><span class="node done"><b>✅ v7 任務系統</b><span class="note">命令日誌、存讀檔、編年史</span></span></li>
-      <li><span class="node done"><b>✅ v8 大整合</b><span class="note">中式換裝、金毛跟隨、環境音、揮劍、進室內</span></span></li>
-      <li><span class="node done"><b>✅ v9 室內地圖系統</b><span class="note">六間室內、fade 進出門</span></span></li>
-      <li><span class="node done"><b>✅ v10 UI 四欄</b><span class="note">人物/物品/裝備/技能接進村莊生效</span></span></li>
-      <li><span class="node done"><b>✅ v11 商店與第二條任務鏈</b><span class="note">目前最新落地版</span></span></li>
-      <li><span class="node doing"><b>🔄 v12 全驗收整合</b><span class="note">對照 goal-charter 逐項勾驗收表</span></span></li>
-      <li><span class="node warn"><b>⚠️ 中式衣物 B 檔</b><span class="note">程序化蒙皮成立，肩頸/裙襬待修</span></span></li>
-      <li><span class="node warn"><b>⚠️ 戰鬥</b><span class="note">三式連段+木人樁，敵人 AI 未做</span></span></li>
-      <li><span class="node warn"><b>⚠️ UI 四面板視覺</b><span class="note">結構完成，視覺 5/10 待修到素材拼湊標準</span></span></li>
-    </ul></li>
-    <li><span class="node branch"><b>知識與技能</b></span><ul>
-      <li><span class="node done"><b>✅ 深拆 Wesnoth</b><span class="note">存檔/重播/事件</span></span></li>
-      <li><span class="node done"><b>✅ 深拆 CDDA</b><span class="note">數據管線/EOC</span></span></li>
-      <li><span class="node done"><b>✅ 深拆 Kandria</b><span class="note">任務五態機</span></span></li>
-      <li><span class="node done"><b>✅ slashfx 收錄試跑</b><span class="note">參數刀光 flipbook</span></span></li>
-      <li><span class="node doing"><b>🔄 開源拆解第二波</b><span class="note">索引互連，持續深拆</span></span></li>
-    </ul></li>
-    <li><span class="node branch"><b>基礎設施</b></span><ul>
-      <li><span class="node done"><b>✅ GitHub game-dev-lab</b><span class="note">README+WBS 為紀錄本體</span></span></li>
-      <li><span class="node doing"><b>🔄 推 GitHub</b><span class="note">v5-v11 等一批待收錄（等批准）</span></span></li>
-      <li><span class="node"><b>⏳ 生成工廠</b><span class="note">先不花錢，免費路線</span></span></li>
-    </ul></li>
-  </ul></div>
-</section>
+<section class="card"><div class="chead"><div class="ctitle"><div class="icon">🏮</div>
+<div><b>望雲村</b><span>3D 村莊 RPG 原型 · 單 HTML + Three.js</span></div></div>
+<span class="meta">最新 v14</span></div>
+<div class="inner split"><div>
+<div class="micro">Current Version</div>
+<div class="hero-num">v14</div>
+<span class="delta">▲ 後處理管線落地</span>
+<p class="sub">Bloom 泛光 + GTAO 接觸陰影 + SMAA，低品質自動關。世界層與遊戲層骨架成立，離驗收約 2/3。</p>
+<svg width="100%" height="46" viewBox="0 0 300 46"><polyline points="0,40 40,36 80,30 120,26 160,20 200,16 240,10 300,4" fill="none" stroke="#8b93e8" stroke-width="3" stroke-linecap="round"/><text x="252" y="14" fill="#b8ab93" font-size="11">峰值 v14</text></svg>
+</div><div class="kpis">
+<div class="kpi"><div class="n" style="color:var(--mint)">9</div><div class="l">紙娃娃村民 · 作息生活層</div></div>
+<div class="kpi"><div class="n" style="color:var(--sky)">24</div><div class="l">MegaKit 植被款 · LOD 三級</div></div>
+<div class="kpi"><div class="n" style="color:var(--amber)">6</div><div class="l">可進室內 · 標準同室外</div></div>
+<div class="kpi"><div class="n" style="color:var(--lilac)">15<span style="font-size:15px">MB</span></div><div class="l">總下載 · 自 47.7MB 壓縮</div></div>
+</div></div><div class="mascot">🐕</div></section>
 
-<section>
-  <h2>二、任務清單</h2>
-  <p class="hint">勾選存 localStorage。</p>
-  <div class="progress"><i id="bar"></i></div>
-  <div class="hint" id="count"></div>
+<section class="card"><div class="chead"><div class="ctitle"><div class="icon">🌿</div>
+<div><b>版本脈絡</b><span>同一村莊，一層一層疊上去</span></div></div>
+<span class="meta">v2 → v14</span></div>
+<div class="inner lanes">
+<div class="node"><b>v3</b><span>紙娃娃村民 · 8 人作息、避讓、滑步校準</span></div>
+<div class="node"><b>v4</b><span>MegaKit 植被 · 晨霧調色、LOD</span></div>
+<div class="node"><b>v5–v6</b><span>斗栱建築、竹林邊界、玩家接入、對話硬規則</span></div>
+<div class="node"><b>v7–v8</b><span>任務存檔、中式換裝、金毛跟隨、揮劍</span></div>
+<div class="node"><b>v9–v11</b><span>六室內、UI 四欄生效、商店與第二任務鏈</span></div>
+<div class="node"><b>v12–v13</b><span>全整合、資產 fetch 腳本、戰鬥數值接線</span></div>
+<div class="node now"><b>v14</b><span>後處理管線 · 現在在這裡</span></div>
+<div class="gap">— 之後：響應式修復 · 衣物紋理 · 敵人硬直 · 2.5D 版 —</div>
+</div></section>
 
-  <div class="pgroup"><h3><span class="tag p0">進行中</span>當前</h3>
-    <label class="task"><input type="checkbox" data-id="n-1" checked><span class="t">室內地圖系統 v9<span class="meta">客棧二樓/雜貨鋪/回春堂/鐵匠鋪/民宅，統一進出門</span></span></label>
-    <label class="task"><input type="checkbox" data-id="n-2"><span class="t">v8 收尾修<span class="meta">金毛偏棕偏大、跟隨延遲、幌子鏡像字、前景大葉、井水面</span></span></label>
-    <label class="task"><input type="checkbox" data-id="n-3"><span class="t">推 GitHub 一批<span class="meta">v5-v11、衣物、戰鬥、室內、動物、RPG core、深拆、交接文件</span></span></label>
-  </div>
+<section class="card"><div class="chead"><div class="ctitle"><div class="icon">⏳</div>
+<div><b>驗收進度</b><span>goal-charter 四組標準</span></div></div>
+<span class="meta">實機手感待用戶</span></div>
+<div class="inner">
+<div class="pips"><span class="on">●●●●●●</span><span class="off">●●●</span></div>
+<div class="sub">6 / 9 大項通過 · 紅點 = 現在位置</div>
+<div class="axis"><div class="elapsed" style="width:67%"></div><div class="track" style="z-index:-1"></div>
+<div class="now" style="left:67%"></div>
+<span class="pill" style="left:18%">世界 ✅</span><span class="pill" style="left:45%">系統 ✅</span>
+<span class="pill" style="left:67%">主角手感</span><span class="pill" style="left:90%">協作實測</span></div>
+<div>
+<span class="chip">✅ 村莊完整 <b>24/24</b></span><span class="chip">✅ 六室內</span>
+<span class="chip">✅ 任務鏈×2</span><span class="chip">✅ 存讀重播</span>
+<span class="chip">⚠️ UI 視覺 <b>5/10</b></span><span class="chip">⚠️ 衣物 B 檔</span>
+</div></div></section>
 
-  <div class="pgroup"><h3><span class="tag p1">UI 系統</span>參考仙劍奇俠傳一代規劃</h3>
-    <label class="task"><input type="checkbox" data-id="ui-1" checked><span class="t">人物儀表板（狀態）<span class="meta">仙劍一代：修行/體力/真氣/武術/靈力/防禦/身法/吉運，左右切換隊員，快捷鍵 S</span></span></label>
-    <label class="task"><input type="checkbox" data-id="ui-2" checked><span class="t">裝備欄<span class="meta">仙劍一代六槽：手持/頭戴/披掛/身穿/腳穿/配戴，物品選單內「裝備」，快捷鍵 W</span></span></label>
-    <label class="task"><input type="checkbox" data-id="ui-3" checked><span class="t">道具欄（物品）<span class="meta">使用/裝備/投擲，快捷鍵 E；與任務物品、銀錢共用數據層</span></span></label>
-    <label class="task"><input type="checkbox" data-id="ui-4" checked><span class="t">技能欄（仙術）<span class="meta">五靈/劍術/療傷等分類，真氣消耗，快捷鍵 F；接 slashfx 元素</span></span></label>
-    <label class="task"><input type="checkbox" data-id="ui-5"><span class="t">系統選單<span class="meta">仙劍一代 Esc 選單：狀態/仙術/物品/系統（存檔/讀檔/音樂/音效/結束）</span></span></label>
-  </div>
+<section class="card"><div class="chead"><div class="ctitle"><div class="icon">📋</div>
+<div><b>可領任務</b><span>TASKS.md · 勾選存本機</span></div></div>
+<span class="meta" id="count"></span></div>
+<div class="inner" id="tasks">
+<label class="task"><input type="checkbox" data-id="t1"><span class="t">手機直式響應式修復 <span class="overdue">面板裁切</span><span class="m">直式四欄完整可見，橫屏不退步</span></span></label>
+<label class="task"><input type="checkbox" data-id="t2"><span class="t">衣物紋理與褶皺升級<span class="m">布紋、肩頸縫隙、近景對照基準圖</span></span></label>
+<label class="task"><input type="checkbox" data-id="t3"><span class="t">敵人受擊硬直與預警<span class="m">野豬/山賊硬直動畫、地面預警</span></span></label>
+<label class="task"><input type="checkbox" data-id="t4"><span class="t">2.5D 版望雲村<span class="m">同數據換渲染層，存檔互讀</span></span></label>
+<label class="task"><input type="checkbox" data-id="t5"><span class="t">其他 Agent 接手實測<span class="m">只給 AGENTS.md，卡點回寫文件</span></span></label>
+<label class="task"><input type="checkbox" data-id="t6"><span class="t">商店庫存與任務標記<span class="m">庫存上限、室內 NPC 頭頂標記</span></span></label>
+</div></section>
 
-  <div class="pgroup"><h3><span class="tag p2">內容</span>下一批</h3>
-    <label class="task"><input type="checkbox" data-id="c-1" checked><span class="t">第二條任務鏈</span></label>
-    <label class="task"><input type="checkbox" data-id="c-2"><span class="t">敵人 AI + 受擊/格擋</span></label>
-    <label class="task"><input type="checkbox" data-id="c-3"><span class="t">性能優化<span class="meta">約 620k 三角，手機目標</span></span></label>
-    <label class="task"><input type="checkbox" data-id="c-4"><span class="t">BH 試玩回饋處理<span class="meta">v8 已發 BH 的 Muse</span></span></label>
-  </div>
-</section>
-
-<section>
-  <h2>三、總結（2026-12-29）</h2>
-  <div class="verdict"><b>一天從場景走到可玩原型</b>
-    <p>v3 村民生活層 → v4 真植被調色 → v5 集大成場景 → v6 玩家接入 → v7 任務存檔 → v8 中式換裝+金毛+戰鬥+室內入口。離目標約一半：世界層與遊戲層骨架成立，缺室內全圖、UI 四欄、敵人與內容量。</p></div>
-  <div class="verdict"><b>服裝時代感靠程序化 B 檔解決</b>
-    <p>西式 Peasant 底子換程序化交領長袍/短打/襦裙/圍裙真蒙皮，剪影讀得出時代，近看肩頸裙襬待修。免費路線成立，不必生成工廠。</p></div>
-  <div class="verdict"><b>仙劍一代 UI 規劃（已核實）</b>
-    <p>Esc 選單四項：狀態（修行/體力/真氣/武術/靈力/防禦/身法/吉運）/仙術/物品（使用·裝備）/系統（存讀/音樂/音效/結束）；裝備六槽手持·頭戴·披掛·身穿·腳穿·配戴；快捷鍵 S 狀態、F 仙術、E 物品、W 裝備。我們的四欄照此結構做，數據走 RPG core。</p></div>
-</section>
-
-<section>
-  <h2>四、遊戲 / 原型索引</h2>
-  <p class="hint">⚠️ Cloudflare 臨時連結，可能過期。</p>
-  <div class="cards">
-    <a class="card" href="https://shushan-village-v8.dent-message.workers.dev"><div class="name">🏮 望雲村 v8</div><div class="desc">集大成：換裝/金毛/任務/揮劍/室內</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-village-v7.little-manchego.workers.dev"><div class="name">📜 望雲村 v7</div><div class="desc">任務系統接進村莊</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-chinese-clothing.little-manchego.workers.dev"><div class="name">👘 中式衣物試稿台</div><div class="desc">西式 vs 程序化 B 檔對比</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-combat.little-manchego.workers.dev"><div class="name">⚔️ 戰鬥試稿台</div><div class="desc">三式連段、四元素劍光、木人樁</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-interior.little-manchego.workers.dev"><div class="name">🏠 室內試稿台</div><div class="desc">客棧一樓 2.5D</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-animals.little-manchego.workers.dev"><div class="name">🐕 動物音效</div><div class="desc">金毛跟隨、雞貓鴨、環境音合成</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-rpg-core.little-manchego.workers.dev"><div class="name">🧠 RPG 底層</div><div class="desc">命令日誌/事件/對話試玩</div><div class="go">打開 →</div></a>
-    <a class="card" href="https://shushan-slashfx.crimson-dessert-970.workers.dev"><div class="name">🗡️ slashfx 劍光</div><div class="desc">四元素 flipbook 試播</div><div class="go">打開 →</div></a>
-  </div>
-</section>
-</main>
-<footer>game-dev-lab · 儀表板為展示層，紀錄本體在 GitHub WBS</footer>
-<script>
-var KEY='game-dev-dashboard-todos-v2';
-var saved={}; try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
-var boxes=[].slice.call(document.querySelectorAll('input[type=checkbox][data-id]'));
-function render(){var done=0;boxes.forEach(function(b){b.closest('label').classList.toggle('checked',b.checked);if(b.checked)done++});
-document.getElementById('bar').style.width=(boxes.length?done/boxes.length*100:0)+'%';
-document.getElementById('count').textContent='已完成 '+done+' / '+boxes.length+' 項';}
-boxes.forEach(function(b){var id=b.dataset.id;b.checked=!!saved[id];
-b.addEventListener('change',function(){saved[id]=b.checked?1:0;try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}render();});});
-render();
-</script>
-</body>
-</html>
+<section class="card"><div class="chead"><div class="ctitle"><div class="icon">🧪</div>
+<div><b>原型索引</b><span>Cloudflare 臨時連結，可能過期</span></div></div>
+<span class="meta">8 個</span></div>
+<div class="inner grid">
+<a class="proto" href="https://shushan-village-v14.steady-lingonberry.workers.dev"><b>🏮 望雲村 v14</b><div class="d">後處理最新版</div></a>
+<a class="proto" href="https://shushan-village-v8.dent-message.workers.dev"><b>🏮 望雲村 v8</b><div class="d">集大成版（已發 BH）</div></a>
+<a class="proto" href="https://shushan-ui-panels.admitted-porcupine-f80.workers.dev"><b>🪭 UI 四面板</b><div class="d">仙劍式狀態/裝備/技能/物品</div></a>
+<a class="proto" href="https://shushan-period-clothing.steady-lingonberry.workers.dev"><b>👘 唐明服飾</b><div class="d">六人物辨識度試作</div></a>
+<a class="proto" href="https://shushan-enemy.admitted-porcupine-f80.workers.dev"><b>🐗 敵人 AI</b><div class="d">野豬山賊狀態機</div></a>
+<a class="proto" href="https://shushan-combat.little-manchego.workers.dev"><b>⚔️ 戰鬥試稿台</b><div class="d">三式連段四元素劍光</div></a>
+<a class="proto" href="https://shushan-animals.little-manchego.workers.dev"><b>🐕 動物音效</b><div class="d">金毛跟隨、環境音</div></a>
+<a class="proto" href="https://shushan-rpg-core.little-manchego.workers.dev"><b>🧠 RPG 底層</b><div class="d">命令日誌/事件/對話</div></a>
+</div></section>
+<footer>game-dev-lab · Tempo 卡片語法 · 紅只給現在/逾期，綠只給增益</footer>
+</main><script>
+var K='tempo-dashboard-tasks',s={};try{s=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+var bs=[].slice.call(document.querySelectorAll('input[data-id]'));
+function r(){var d=0;bs.forEach(function(b){b.closest('label').classList.toggle('checked',b.checked);if(b.checked)d++});
+document.getElementById('count').textContent=d+' / '+bs.length+' 已領完';}
+bs.forEach(function(b){b.checked=!!s[b.dataset.id];b.onchange=function(){s[b.dataset.id]=b.checked?1:0;
+try{localStorage.setItem(K,JSON.stringify(s))}catch(e){}r()}});r();
+</script></body></html>
