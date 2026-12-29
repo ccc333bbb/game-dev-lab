@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>建築細節試稿台 · 背面/斗栱/屋簷</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#d6e2d8;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#26323a;pointer-events:none;text-shadow:0 1px 8px #fff9;z-index:2}
+#hud b{font-size:22px;letter-spacing:.3em}#hud span{display:block;font-size:12px;opacity:.88;margin-top:3px;line-height:1.7}
+#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+#bar button{font-family:serif;font-size:14px;letter-spacing:.15em;padding:7px 16px;border:1px solid #8a9a8e;
+ border-radius:20px;background:rgba(244,240,226,.88);color:#33413a;cursor:pointer}
+#bar button.on{background:#5a6e5e;color:#f4f0e2}
+#stats{position:fixed;right:16px;bottom:16px;color:#26323a;font-size:12px;text-align:right;
+ text-shadow:0 1px 8px #fff9;pointer-events:none;z-index:2;line-height:1.7}
+.lab{position:fixed;top:64px;color:#33413a;font-size:15px;letter-spacing:.25em;pointer-events:none;
+ text-shadow:0 1px 8px #fff;z-index:2}
+#labL{left:22%}#labR{right:22%}
+</style></head><body>
+<div id="hud"><b>建築細節試稿台</b>
+<span>同棟「望雲客棧」參數（10×6 · 兩層 · 陽台）· 晨霧色板<br>
+右：斗栱層 / 屋脊獸・翹角 / 背面窗・後門 / 柴堆・晾衣・水缸 / 牆面分段 / 雙層台基</span></div>
+<div class="lab" id="labL">現況</div><div class="lab" id="labR">細化</div>
+<div id="stats">計算中…</div>
+<div id="bar">
+ <button data-v="front" class="on">正面</button><button data-v="back">背面</button>
+ <button data-v="side">側面</button><button data-v="top">屋頂</button>
+ <button data-v="spin">自動旋轉</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+// ===== 與 village-v4 相同的晨霧色板/光照 =====
+const FOG=new THREE.Color(0xd6e2d8), SUN_DIR=new THREE.Vector3(-.55,.66,.42).normalize();
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=FOG.clone();
+scene.fog=new THREE.Fog(FOG.getHex(),34,80);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,220);
+camera.position.set(0,9.5,30);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,3.2,0);controls.enableDamping=true;controls.maxPolarAngle=1.52;
+const sun=new THREE.DirectionalLight(0xffdfae,2.7);
+sun.position.copy(SUN_DIR).multiplyScalar(34);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-24;sun.shadow.camera.right=24;
+sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;sun.shadow.bias=-0.0004;
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xcfe0ea,0x7a8a5f,.95));
+
+// ===== 程序化貼圖（同 v4）=====
+function makeTex(size,draw){
+ const c=document.createElement('canvas');c.width=c.height=size;
+ draw(c.getContext('2d'),size);
+ const t=new THREE.CanvasTexture(c);
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+ return t;
+}
+let tseed=7;const trnd=()=>{tseed=(tseed*16807)%2147483647;return tseed/2147483647;};
+const tileTex=makeTex(256,(g,S)=>{
+ g.fillStyle='#3d4752';g.fillRect(0,0,S,S);
+ for(let x=0;x<S;x+=21){const gr=g.createLinearGradient(x,0,x+21,0);
+  gr.addColorStop(0,'#242c35');gr.addColorStop(.32,'#5b6773');gr.addColorStop(.55,'#6d7985');gr.addColorStop(1,'#20272f');
+  g.fillStyle=gr;g.fillRect(x,0,21,S);}
+ for(let y=0;y<S;y+=42){g.fillStyle='rgba(10,14,18,.55)';g.fillRect(0,y,S,3);
+  g.fillStyle='rgba(200,212,222,.16)';g.fillRect(0,y+3,S,2);}
+ for(let i=0;i<26;i++){g.fillStyle=`rgba(90,120,70,${.05+trnd()*.12})`;
+  g.beginPath();g.arc(trnd()*S,trnd()*S,4+trnd()*14,0,7);g.fill();}
+});
+function plasterTex(base){return makeTex(256,(g,S)=>{
+ g.fillStyle=base;g.fillRect(0,0,S,S);
+ for(let i=0;i<5200;i++){g.fillStyle=trnd()<.5?`rgba(120,105,80,${trnd()*.10})`:`rgba(255,250,238,${trnd()*.12})`;
+  g.fillRect(trnd()*S,trnd()*S,2,2);}
+ for(let i=0;i<14;i++){const x=trnd()*S;const gr=g.createLinearGradient(x,0,x+8,0);
+  gr.addColorStop(0,'rgba(110,95,70,0)');gr.addColorStop(.5,`rgba(110,95,70,${.05+trnd()*.08})`);gr.addColorStop(1,'rgba(110,95,70,0)');
+  g.fillStyle=gr;g.fillRect(x,trnd()*S*.4,8,S);}
+});}
+const brickTex=makeTex(256,(g,S)=>{
+ g.fillStyle='#9aa0a4';g.fillRect(0,0,S,S);const bh=21,bw=64;
+ for(let row=0;row<S/bh;row++){const off=(row%2)*bw/2;
+  for(let x=-bw;x<S+bw;x+=bw){const v=88+trnd()*26|0;
+   g.fillStyle=`rgb(${v-6},${v+2},${v+10})`;g.fillRect(x+off+2,row*bh+2,bw-4,bh-4);}}
+});
+const woodTex=makeTex(256,(g,S)=>{
+ g.fillStyle='#5d4230';g.fillRect(0,0,S,S);
+ for(let i=0;i<70;i++){const y=trnd()*S;
+  g.strokeStyle=`rgba(${40+trnd()*40|0},${26+trnd()*26|0},16,${.25+trnd()*.4})`;
+  g.lineWidth=1+trnd()*2.4;g.beginPath();g.moveTo(0,y);
+  for(let x=0;x<=S;x+=32)g.lineTo(x,y+Math.sin(x*.05+i)*2.4);g.stroke();}
+});
+const MAT={
+ wall:c=>new THREE.MeshStandardMaterial({map:plasterTex('#'+new THREE.Color(c).getHexString()),roughness:.96}),
+ timber:new THREE.MeshStandardMaterial({map:woodTex,roughness:.9}),
+ timberDark:new THREE.MeshStandardMaterial({map:woodTex,color:0x9a7a5e,roughness:.9}),
+ stone:new THREE.MeshStandardMaterial({color:0x8a8d90,roughness:1}),
+ paper:new THREE.MeshStandardMaterial({color:0xffe9c4,roughness:.6,emissive:0xffb45e,emissiveIntensity:.12}),
+ red:new THREE.MeshStandardMaterial({color:0xa83226,roughness:.8})};
+const tileMat=new THREE.MeshStandardMaterial({map:tileTex,roughness:.94,side:THREE.DoubleSide});
+function box(w,h,d,mat,x=0,y=0,z=0){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m;
+}
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,seg=10){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+ m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m;
+}
+
+// ===== 以下 makeRoof/makeWindow/banner/lantern/makeBuilding 與 v4 原樣 =====
+function makeRoof(w,d,h,lift=.5){
+ const segX=24,segZ=12,pos=[],uv=[],idx=[];
+ for(let side=-1;side<=1;side+=2){const base=pos.length/3;
+  for(let iz=0;iz<=segZ;iz++){const t=iz/segZ,z=side*(d/2)*t,y=h*(1-Math.pow(t,1.55));
+   for(let ix=0;ix<=segX;ix++){const s=ix/segX,x=(s-.5)*w;
+    const corner=Math.pow(Math.abs(s-.5)*2,3);
+    pos.push(x,y+lift*corner*Math.pow(t,2.2),z);uv.push(s*w/1.6,t*d/1.6);}}
+  for(let iz=0;iz<segZ;iz++)for(let ix=0;ix<segX;ix++){
+   const a=base+iz*(segX+1)+ix,b=a+1,c=a+segX+1,e=c+1;
+   if(side>0)idx.push(a,c,b,b,c,e);else idx.push(a,b,c,b,e,c);}}
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geo.setIndex(idx);geo.computeVertexNormals();
+ const grp=new THREE.Group();
+ const roof=new THREE.Mesh(geo,tileMat);roof.castShadow=roof.receiveShadow=true;grp.add(roof);
+ const ridge=new THREE.Mesh(new THREE.BoxGeometry(w*.86,.2,.36),MAT.stone);
+ ridge.position.y=h+.06;ridge.castShadow=true;grp.add(ridge);
+ for(const sx of[-1,1]){const tail=new THREE.Mesh(new THREE.ConeGeometry(.17,.62,6),MAT.stone);
+  tail.position.set(sx*w*.45,h+.34,0);tail.rotation.z=-sx*.5;tail.castShadow=true;grp.add(tail);}
+ return grp;
+}
+function makeWindow(w,h){
+ const g=new THREE.Group();g.add(box(w,h,.06,MAT.paper));
+ const f=.07;
+ g.add(box(w+f*2,f,.1,MAT.timberDark,0,h/2+f/2,0));
+ g.add(box(w+f*2,f,.1,MAT.timberDark,0,-h/2-f/2,0));
+ g.add(box(f,h,.1,MAT.timberDark,-w/2-f/2,0,0));
+ g.add(box(f,h,.1,MAT.timberDark,w/2+f/2,0,0));
+ for(let i=1;i<4;i++)g.add(box(.035,h,.08,MAT.timberDark,-w/2+w*i/4,0,.01));
+ for(let i=1;i<3;i++)g.add(box(w,.035,.08,MAT.timberDark,0,-h/2+h*i/3,.01));
+ return g;
+}
+function bannerTexture(text){
+ const c=document.createElement('canvas');c.width=160;c.height=640;
+ const g=c.getContext('2d');
+ g.fillStyle='#f4ead2';g.fillRect(0,0,160,640);
+ g.strokeStyle='#a83226';g.lineWidth=8;g.strokeRect(9,9,142,622);
+ g.fillStyle='#2c2c34';g.font='bold 104px serif';g.textAlign='center';
+ [...text].forEach((ch,i)=>g.fillText(ch,80,150+i*148));
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const animated={banners:[],lanterns:[],laundry:[]};
+function makeLantern(){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.31,14,10),
+  new THREE.MeshStandardMaterial({color:0xd8452e,roughness:.7,emissive:0xff7a3c,emissiveIntensity:.55}));
+ body.scale.y=.82;g.add(body);
+ g.add(box(.22,.06,.22,MAT.timberDark,0,.27,0));
+ const tassel=new THREE.Mesh(new THREE.CylinderGeometry(.02,.05,.24,6),MAT.red);
+ tassel.scale.set(1.4,1.5,1.4);tassel.position.y=-.44;g.add(tassel);
+ const line=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.5,4),MAT.timberDark);
+ line.position.y=.55;g.add(line);
+ return g;
+}
+function makeBuilding(p){
+ const{w=8,d=5.5,floors=1,floorH=2.9,wallColor=0xe6dcc4,sign='',roofH=1.9,eave=.85,balcony=false}=p;
+ const g=new THREE.Group(),H=floors*floorH;
+ g.add(box(w+.5,.5,d+.5,MAT.stone,0,.25,0));
+ g.add(box(2.2,.18,.9,MAT.stone,0,.09,d/2+.7));
+ g.add(box(2.2,.18,.6,MAT.stone,0,.27,d/2+.55));
+ g.add(box(w,H,d,MAT.wall(wallColor),0,.5+H/2,0));
+ const bt=brickTex.clone();bt.repeat.set(7,1);bt.needsUpdate=true;
+ g.add(box(w+.06,.85,d+.06,new THREE.MeshStandardMaterial({map:bt,roughness:1}),0,.92,0));
+ const bays=Math.max(3,Math.round(w/2.6));
+ for(let i=0;i<=bays;i++)g.add(box(.2,H,.2,MAT.timber,-w/2+w*i/bays,.5+H/2,d/2+.04));
+ for(let f=0;f<=floors;f++)g.add(box(w+.1,.22,.18,MAT.timber,0,.5+f*floorH,d/2+.04));
+ for(const sx of[-1,1]){
+  g.add(box(.85,2.3,.08,MAT.timberDark,sx*.44,1.65,d/2+.07));
+  g.add(box(.6,.8,.03,MAT.timber,sx*.44,2.06,d/2+.12));
+  g.add(box(.6,.8,.03,MAT.timber,sx*.44,1.14,d/2+.12));
+ }
+ g.add(box(2,.3,.12,MAT.timberDark,0,2.95,d/2+.06));
+ for(let f=0;f<floors;f++)for(let i=0;i<bays;i++){
+  const x=-w/2+w*(i+.5)/bays;
+  if(f===0&&Math.abs(x)<1.4)continue;
+  const win=makeWindow(1.05,1.25);
+  win.position.set(x,.5+f*floorH+floorH*.55,d/2+.05);g.add(win);
+ }
+ if(balcony&&floors>1){
+  const by=.5+floorH;
+  g.add(box(w,.12,.85,MAT.timber,0,by,d/2+.45));
+  g.add(box(w,.09,.09,MAT.timberDark,0,by+.95,d/2+.85));
+  const n=Math.floor(w/.42);
+  for(let i=0;i<=n;i++)g.add(box(.055,.95,.055,MAT.timberDark,-w/2+w*i/n,by+.48,d/2+.85));
+  for(let i=0;i<=bays;i++)g.add(box(.14,floorH,.14,MAT.timber,-w/2+w*i/bays,by-floorH/2+.1,d/2+.85));
+ }
+ for(const sx of[-1,1]){
+  const shape=new THREE.Shape();
+  shape.moveTo(-d/2,0);shape.lineTo(d/2,0);shape.lineTo(0,roofH*.92);shape.closePath();
+  const gable=new THREE.Mesh(new THREE.ShapeGeometry(shape),MAT.wall(wallColor));
+  gable.rotation.y=sx*Math.PI/2;gable.position.set(sx*w/2,.5+H,0);
+  gable.castShadow=gable.receiveShadow=true;g.add(gable);
+ }
+ const rafterN=Math.floor(w/.34);
+ for(let i=0;i<=rafterN;i++)for(const sz of[-1,1]){
+  const r=box(.07,.09,eave+.55,MAT.timber,-w/2+w*i/rafterN,.5+H+.16,sz*(d/2+eave/2-.05));
+  r.rotation.x=sz*.34;g.add(r);
+ }
+ const roof=makeRoof(w+eave*2,d+eave*2.2,roofH);roof.position.y=.5+H;g.add(roof);
+ if(sign){
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.5,6),MAT.timberDark);
+  pole.rotation.z=Math.PI/2;pole.scale.y=1.35;pole.position.set(w/2-.35,.5+H-.35,d/2+.85);g.add(pole);
+  const banner=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.82*sign.length+.65),
+   new THREE.MeshStandardMaterial({map:bannerTexture(sign),side:THREE.DoubleSide,roughness:.9}));
+  banner.position.set(w/2+.35,.5+H-.35-(.82*sign.length+.65)/2,d/2+.85);
+  banner.castShadow=true;g.add(banner);animated.banners.push(banner);
+ }
+ for(const sx of[-1,1]){
+  const l=makeLantern();l.position.set(sx*(w/2-.7),.5+H-.75,d/2+eave*.75);
+  g.add(l);animated.lanterns.push(l);
+ }
+ return g;
+}
+
+// ===== 細化層：只加結構件，不改本體（合併回村莊時即此函數）=====
+const MAT2={
+ stoneDark:new THREE.MeshStandardMaterial({color:0x6e7276,roughness:1}),
+ tileDark:new THREE.MeshStandardMaterial({color:0x39434e,roughness:.95}),
+ bamboo:new THREE.MeshStandardMaterial({color:0xa8a468,roughness:.9}),
+ log:new THREE.MeshStandardMaterial({map:woodTex,color:0xb08a62,roughness:1}),
+ logEnd:new THREE.MeshStandardMaterial({color:0xd8bc90,roughness:1}),
+ jar:new THREE.MeshStandardMaterial({color:0x5e4a3a,roughness:.55}),
+ water:new THREE.MeshStandardMaterial({color:0x2a4e52,roughness:.2}),
+ iron:new THREE.MeshStandardMaterial({color:0x2c2e30,roughness:.5,metalness:.6}),
+ ao:new THREE.MeshBasicMaterial({color:0x1a2018,transparent:true,opacity:.28,depthWrite:false})};
+const CLOTH=[0x5a6e7a,0xe8e2d2,0xa86a4e,0x7a8a62].map(c=>
+ new THREE.MeshStandardMaterial({color:c,roughness:1,side:THREE.DoubleSide}));
+
+// 一攢斗栱（簡化：栌斗+橫栱+縱栱+昂+耍頭+散斗），朝 +z 出挑
+function dougong(){
+ const g=new THREE.Group(),T=MAT.timberDark;
+ g.add(box(.34,.16,.34,T,0,.08,0));                    // 栌斗
+ g.add(box(.78,.13,.16,T,0,.22,0));                    // 橫栱（泥道栱）
+ g.add(box(.16,.13,.72,T,0,.22,.18));                  // 縱栱出跳
+ for(const sx of[-1,1])g.add(box(.15,.12,.15,T,sx*.32,.34,0)); // 散斗
+ const ang=box(.14,.11,.85,T,0,.36,.24);ang.rotation.x=.42;g.add(ang); // 昂（斜）
+ g.add(box(.62,.12,.14,T,0,.44,.34));                  // 令栱
+ g.add(box(.13,.2,.3,T,0,.56,.4));                     // 耍頭
+ g.add(box(.2,.1,.2,T,0,.68,.42));                     // 撩檐枋下斗
+ return g;
+}
+function addDetail(g,p){
+ const{w,d,floors,floorH=2.9,roofH,eave=.85}=p,H=floors*floorH,top=.5+H;
+ const bays=Math.max(3,Math.round(w/2.6));
+ // --- 雙層台基 + 垂帶石 + 後門台階 ---
+ g.add(box(w+1.7,.34,d+1.7,MAT2.stoneDark,0,.17,0));
+ g.add(box(w+1.1,.3,d+1.1,MAT.stone,0,.42,0));
+ for(const sx of[-1,1])for(const sz of[-1,1])
+  g.add(box(.5,.62,.5,MAT2.stoneDark,sx*(w/2+.6),.31,sz*(d/2+.6))); // 角石
+ g.add(box(1.6,.16,.7,MAT.stone,-2.2,.08,-d/2-1.05));
+ g.add(box(1.6,.16,.5,MAT.stone,-2.2,.26,-d/2-.9));
+ // --- 牆面分段：背面/側面木構 + 腰線 + 勒腳壓頂 ---
+ for(let i=0;i<=bays;i++)g.add(box(.2,H,.2,MAT.timber,-w/2+w*i/bays,.5+H/2,-d/2-.04));
+ for(let f=0;f<=floors;f++)g.add(box(w+.1,.22,.18,MAT.timber,0,.5+f*floorH,-d/2-.04));
+ const sideBays=Math.max(2,Math.round(d/2.6));
+ for(const sx of[-1,1]){
+  for(let i=0;i<=sideBays;i++)
+   g.add(box(.2,H,.2,MAT.timber,sx*(w/2+.04),.5+H/2,-d/2+d*i/sideBays));
+  for(let f=0;f<=floors;f++)
+   g.add(box(.18,.22,d+.1,MAT.timber,sx*(w/2+.04),.5+f*floorH,0));
+ }
+ g.add(box(w+.16,.14,d+.16,MAT2.stoneDark,0,1.42,0));   // 勒腳壓頂石
+ g.add(box(w+.12,.1,d+.12,MAT.timberDark,0,.5+floorH,0)); // 腰線（樓層分段）
+ // 牆面嵌板框（背面每間一框）
+ for(let f=0;f<floors;f++)for(let i=0;i<bays;i++){
+  const x=-w/2+w*(i+.5)/bays,y=.5+f*floorH+floorH*.52;
+  g.add(box(w/bays-.5,.06,.05,MAT.timberDark,x,y+1.05,-d/2-.03));
+  g.add(box(w/bays-.5,.06,.05,MAT.timberDark,x,y-1.05,-d/2-.03));
+ }
+ // --- 背面窗（小窗+支摘）與後門 ---
+ for(let f=0;f<floors;f++)for(let i=0;i<bays;i++){
+  const x=-w/2+w*(i+.5)/bays;
+  if(f===0&&Math.abs(x+2.2)<1.2)continue;               // 後門位置讓開
+  const win=makeWindow(.85,1.0);
+  win.position.set(x,.5+f*floorH+floorH*.58,-d/2-.05);win.rotation.y=Math.PI;g.add(win);
+  g.add(box(1.05,.09,.22,MAT.stone,x,.5+f*floorH+floorH*.58-.58,-d/2-.1)); // 窗台石
+ }
+ { // 後門：單扇板門+門環+雨棚+春聯
+  const dx=-2.2;
+  g.add(box(1.15,2.25,.1,MAT.timberDark,dx,1.62,-d/2-.05));
+  g.add(box(.95,2.05,.05,MAT.timber,dx,1.62,-d/2-.11));
+  for(let i=0;i<4;i++)g.add(box(.95,.07,.03,MAT.timberDark,dx,.85+i*.52,-d/2-.14));
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.11,.022,6,14),MAT2.iron);
+  ring.position.set(dx+.32,1.62,-d/2-.2);ring.castShadow=true;g.add(ring);
+  const awn=box(1.7,.07,.95,tileMat,dx,2.95,-d/2-.5);awn.rotation.x=-.38;g.add(awn);
+  for(const sx of[-1,1]){
+   const br=box(.07,.07,.8,MAT.timberDark,dx+sx*.7,2.72,-d/2-.35);br.rotation.x=.6;g.add(br);
+   g.add(box(.26,1.5,.03,MAT.red,dx+sx*.82,1.7,-d/2-.06)); // 春聯
+  }
+ }
+ // 側面窗 + 山牆氣窗/博風板/懸魚
+ for(const sx of[-1,1]){
+  for(let f=0;f<floors;f++){
+   const win=makeWindow(.8,.95);
+   win.position.set(sx*(w/2+.05),.5+f*floorH+floorH*.58,0);
+   win.rotation.y=sx*Math.PI/2;g.add(win);
+  }
+  const vent=cyl(.34,.34,.08,MAT.timberDark,sx*(w/2+.03),top+roofH*.45,0,18);
+  vent.rotation.z=Math.PI/2;g.add(vent);
+  const ventIn=cyl(.26,.26,.1,MAT.paper,sx*(w/2+.03),top+roofH*.45,0,18);
+  ventIn.rotation.z=Math.PI/2;g.add(ventIn);
+  for(const sz of[-1,1]){ // 博風板（沿山牆斜邊）
+   const len=Math.hypot(d/2,roofH*.92);
+   const barge=box(.06,.3,len,MAT.timberDark,sx*(w/2+.12),top+roofH*.46,sz*d/4);
+   barge.rotation.x=sz*Math.atan2(roofH*.92,d/2);g.add(barge);
+  }
+  const fish=new THREE.Group();                        // 懸魚
+  fish.add(box(.05,.62,.2,MAT.timberDark,0,-.2,0));
+  const ft=new THREE.Mesh(new THREE.ConeGeometry(.14,.34,4),MAT.timberDark);
+  ft.rotation.x=Math.PI;ft.position.y=-.66;ft.castShadow=true;fish.add(ft);
+  fish.position.set(sx*(w/2+.14),top+roofH*.78,0);g.add(fish);
+ }
+ // 正門門環/門釘/門簪
+ for(const sx of[-1,1]){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.12,.024,6,14),MAT2.iron);
+  ring.position.set(sx*.2,1.7,d/2+.2);ring.castShadow=true;g.add(ring);
+  const zan=cyl(.07,.07,.22,MAT.timberDark,sx*.55,2.98,d/2+.12,8);
+  zan.rotation.x=Math.PI/2;g.add(zan); // 門簪
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+   const stud=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),MAT2.iron);
+   stud.position.set(sx*.44-.2+c*.2,1.05+r*.55,d/2+.15);g.add(stud);
+  }
+ }
+ // --- 斗栱層：平板枋+柱頭枋雙梁繞周 + 每柱頭一攢 ---
+ const dgY=top-.78;
+ g.add(box(w+.24,.16,.2,MAT.timberDark,0,dgY-.1,d/2+.06));
+ g.add(box(w+.24,.16,.2,MAT.timberDark,0,dgY-.1,-d/2-.06));
+ g.add(box(.2,.16,d+.24,MAT.timberDark,w/2+.06,dgY-.1,0));
+ g.add(box(.2,.16,d+.24,MAT.timberDark,-w/2-.06,dgY-.1,0));
+ g.add(box(w+.34,.13,.26,MAT.timber,0,dgY+.62,d/2+.14));   // 撩檐枋
+ g.add(box(w+.34,.13,.26,MAT.timber,0,dgY+.62,-d/2-.14));
+ for(let i=0;i<=bays;i++){
+  const x=-w/2+w*i/bays;
+  const a=dougong();a.position.set(x,dgY,d/2+.02);g.add(a);
+  const b=dougong();b.position.set(x,dgY,-d/2-.02);b.rotation.y=Math.PI;g.add(b);
+ }
+ for(const sx of[-1,1])for(let i=0;i<=sideBays;i++){
+  const a=dougong();
+  a.position.set(sx*(w/2+.02),dgY,-d/2+d*i/sideBays);a.rotation.y=sx*Math.PI/2;g.add(a);
+ }
+ // 簷下 AO 陰影帶
+ for(const sz of[-1,1]){
+  const ao=new THREE.Mesh(new THREE.PlaneGeometry(w+.6,.85),MAT2.ao);
+  ao.position.set(0,top-.45,sz*(d/2+.02));if(sz<0)ao.rotation.y=Math.PI;g.add(ao);
+ }
+ // 飛椽（第二層椽）+ 連簷/滴水瓦
+ const rn=Math.floor(w/.34);
+ for(let i=0;i<=rn;i++)for(const sz of[-1,1]){
+  const r=box(.06,.07,eave+.3,MAT.timberDark,-w/2+w*i/rn,top+.34,sz*(d/2+eave/2+.12));
+  r.rotation.x=sz*.3;g.add(r);
+ }
+ for(const sz of[-1,1]){
+  g.add(box(w+eave*1.9,.12,.1,MAT.timberDark,0,top+.42,sz*(d/2+eave+.18))); // 連簷
+  const dn=Math.floor((w+eave*1.9)/.42);
+  for(let i=0;i<=dn;i++){ // 滴水瓦
+   const drip=cyl(.11,.11,.16,MAT2.tileDark,-(w+eave*1.9)/2+(w+eave*1.9)*i/dn,top+.34,sz*(d/2+eave+.2),8);
+   drip.rotation.x=Math.PI/2;g.add(drip);
+  }
+ }
+ // --- 屋脊：正脊筒瓦/鴟吻/垂脊/脊獸/翹角 ---
+ const ridgeY=top+roofH;
+ const segN=Math.floor(w/.5);
+ for(let i=0;i<=segN;i++){ // 正脊筒瓦段
+  const seg=cyl(.17,.17,.44,MAT2.tileDark,-w*.43+w*.86*i/segN,ridgeY+.16,0,9);
+  seg.rotation.z=Math.PI/2;g.add(seg);
+ }
+ for(const sx of[-1,1]){ // 鴟吻（基座+身+尾鰭）
+  const chi=new THREE.Group();
+  chi.add(box(.42,.3,.4,MAT2.tileDark,0,.1,0));
+  const body=box(.3,.62,.34,MAT2.tileDark,sx*.05,.5,0);body.rotation.z=-sx*.18;chi.add(body);
+  const fin=new THREE.Mesh(new THREE.ConeGeometry(.2,.66,5),MAT2.tileDark);
+  fin.position.set(sx*.24,.82,0);fin.rotation.z=-sx*.85;fin.castShadow=true;chi.add(fin);
+  const horn=new THREE.Mesh(new THREE.ConeGeometry(.09,.4,5),MAT2.tileDark);
+  horn.position.set(-sx*.08,.86,0);horn.rotation.z=sx*.3;horn.castShadow=true;chi.add(horn);
+  chi.position.set(sx*w*.46,ridgeY+.05,0);g.add(chi);
+ }
+ for(const sx of[-1,1])for(const sz of[-1,1]){ // 垂脊 + 脊獸列 + 翹角
+  const x0=sx*w*.44,z0=0,x1=sx*(w/2+eave*.92),z1=sz*(d/2+eave*1.02);
+  const y0=ridgeY+.1,y1=top+.55;
+  const len=Math.hypot(x1-x0,y1-y0,z1-z0);
+  const hip=box(.15,.17,len,MAT2.tileDark,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+  hip.lookAt(g.localToWorld(new THREE.Vector3(x1,y1,z1)));g.add(hip);
+  for(let i=1;i<=4;i++){ // 脊獸（小獸蹲列，越近簷角越大）
+   const t=i/5,s=.09+t*.07;
+   const beast=new THREE.Group();
+   const bd=new THREE.Mesh(new THREE.SphereGeometry(s,7,6),MAT2.tileDark);
+   bd.scale.y=1.25;bd.castShadow=true;beast.add(bd);
+   const hd=new THREE.Mesh(new THREE.ConeGeometry(s*.55,s*1.3,5),MAT2.tileDark);
+   hd.position.set(0,s*1.5,0);hd.castShadow=true;beast.add(hd);
+   beast.position.set(x0+(x1-x0)*t,y0+(y1-y0)*t+.14,z0+(z1-z0)*t);
+   g.add(beast);
+  }
+  const corner=new THREE.Mesh(new THREE.ConeGeometry(.2,.95,6),MAT2.tileDark); // 翹角
+  corner.position.set(x1,top+.72,z1);
+  corner.rotation.set(sz*.55,0,-sx*.55);corner.castShadow=true;g.add(corner);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.09,7,6),MAT2.tileDark);
+  tip.position.set(x1+sx*.26,top+1.12,z1+sz*.26);tip.castShadow=true;g.add(tip);
+ }
+ // --- 背面生活件：柴堆/劈柴墩/水缸/晾衣 ---
+ { // 柴堆（原木金字塔靠後牆）
+  const pile=new THREE.Group();
+  const rows=[5,4,3,2];
+  rows.forEach((n,r)=>{for(let i=0;i<n;i++){
+   const log=cyl(.11,.11,1.5,MAT2.log,(i-(n-1)/2)*.24,.12+r*.2,0,8);
+   log.rotation.x=Math.PI/2;pile.add(log);
+   const cap=cyl(.105,.105,.03,MAT2.logEnd,(i-(n-1)/2)*.24,.12+r*.2,.76,8);
+   cap.rotation.x=Math.PI/2;pile.add(cap);
+  }});
+  pile.position.set(2.6,.55,-d/2-.95);g.add(pile);
+  g.add(cyl(.3,.34,.42,MAT2.log,1.2,.76,-d/2-1.5,10));   // 劈柴墩
+  const axe=new THREE.Group();
+  const handle=cyl(.025,.03,.62,MAT.timberDark,0,.3,0,6);axe.add(handle);
+  axe.add(box(.05,.16,.24,MAT2.iron,0,.58,.08));
+  axe.position.set(1.2,.95,-d/2-1.5);axe.rotation.z=.5;g.add(axe);
+ }
+ { // 水缸（lathe 缸身+水面+木蓋半開）
+  const pts=[];[[.02,0],[.34,0],[.46,.25],[.5,.55],[.44,.82],[.38,.9],[.42,.96]]
+   .forEach(p=>pts.push(new THREE.Vector2(p[0],p[1])));
+  const jar=new THREE.Mesh(new THREE.LatheGeometry(pts,16),MAT2.jar);
+  jar.position.set(-3.9,.55,-d/2-1.1);jar.castShadow=jar.receiveShadow=true;g.add(jar);
+  const wat=cyl(.36,.36,.03,MAT2.water,-3.9,1.42,-d/2-1.1,16);g.add(wat);
+  const lid=cyl(.4,.4,.05,MAT.timber,-3.62,1.52,-d/2-1.32,14);
+  lid.rotation.z=.5;g.add(lid);
+ }
+ { // 晾衣（竹竿+繩+四件衣，擺動）
+  const y0=2.5,z0=-d/2-2.3;
+  for(const sx of[-1,1]){
+   const pole=cyl(.035,.045,y0,MAT2.bamboo,sx*2.6,y0/2+.5,z0,7);g.add(pole);
+   const fork=box(.05,.3,.05,MAT2.bamboo,sx*2.6,y0+.62,z0);fork.rotation.z=sx*.4;g.add(fork);
+  }
+  const rope=cyl(.012,.012,5.2,MAT.timberDark,0,y0+.5,z0,5);
+  rope.rotation.z=Math.PI/2;g.add(rope);
+  CLOTH.forEach((mat,i)=>{
+   const geo=new THREE.PlaneGeometry(.95,1.15,6,6);
+   const pos=geo.attributes.position;
+   for(let v=0;v<pos.count;v++)
+    pos.setZ(v,Math.sin(pos.getX(v)*4+i)*.05*(0.6-pos.getY(v)));
+   geo.computeVertexNormals();
+   const cloth=new THREE.Mesh(geo,mat);
+   cloth.position.set(-1.95+i*1.3,y0-.12,z0);cloth.castShadow=true;
+   g.add(cloth);animated.laundry.push(cloth);
+  });
+ }
+ return g;
+}
+
+// ===== 試稿台場地 =====
+const ground=new THREE.Mesh(new THREE.CircleGeometry(46,40),
+ new THREE.MeshStandardMaterial({color:0x7d9a63,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+for(const sx of[-1,1]){
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(9.6,36),
+  new THREE.MeshStandardMaterial({color:0xb0a890,roughness:1}));
+ pad.rotation.x=-Math.PI/2;pad.position.set(sx*8.6,.02,0);pad.receiveShadow=true;scene.add(pad);
+}
+const divider=box(.08,.06,17,MAT.red,0,.03,0);scene.add(divider);
+// 遠景簡樹（只作氛圍，不搶戲）
+for(let i=0;i<14;i++){
+ const a=i/14*Math.PI*2,r=30+((i*37)%9);
+ const trunk=cyl(.16,.24,1.8,MAT.timberDark,Math.cos(a)*r,.9,Math.sin(a)*r-6,7);scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.9+((i*13)%10)/6,1),
+  new THREE.MeshStandardMaterial({color:0x5d7a52,roughness:1,flatShading:true}));
+ crown.position.set(Math.cos(a)*r,3.4,Math.sin(a)*r-6);crown.castShadow=true;scene.add(crown);
+}
+const PARAMS={w:10,d:6,floors:2,sign:'望雲客棧',roofH:2.2,balcony:true};
+const left=makeBuilding(PARAMS);left.position.set(-8.6,0,0);scene.add(left);
+const right=makeBuilding(PARAMS);addDetail(right,PARAMS);right.position.set(8.6,0,0);scene.add(right);
+
+// 三角/物件統計（狀態列 + console）
+function statsOf(root){
+ let tris=0,meshes=0;
+ root.traverse(o=>{if(o.isMesh){meshes++;
+  const geo=o.geometry;
+  tris+=(geo.index?geo.index.count:geo.attributes.position.count)/3;}});
+ return{tris:Math.round(tris),meshes};
+}
+const sl=statsOf(left),sr=statsOf(right);
+document.getElementById('stats').innerHTML=
+ `現況 ${sl.meshes} 件 · ${sl.tris.toLocaleString()} 三角<br>`+
+ `細化 ${sr.meshes} 件 · ${sr.tris.toLocaleString()} 三角<br>`+
+ `增量 +${(sr.tris-sl.tris).toLocaleString()} 三角（×${(sr.tris/sl.tris).toFixed(1)}）`;
+console.log('[building-detail]',{left:sl,right:sr});
+
+// ===== 視角預設 =====
+const VIEWS={
+ front:{pos:[0,9.5,30],tgt:[0,3.2,0]},
+ back:{pos:[0,8.5,-30],tgt:[0,3,0]},
+ side:{pos:[31,8,10],tgt:[4,3.2,0]},
+ top:{pos:[10,26,18],tgt:[4,4,0]}};
+let camAnim=null;
+document.querySelectorAll('#bar button').forEach(btn=>{
+ btn.onclick=()=>{
+  document.querySelectorAll('#bar button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  const v=btn.dataset.v;
+  controls.autoRotate=(v==='spin');controls.autoRotateSpeed=.9;
+  if(VIEWS[v])camAnim={p0:camera.position.clone(),t0:controls.target.clone(),
+   p1:new THREE.Vector3(...VIEWS[v].pos),t1:new THREE.Vector3(...VIEWS[v].tgt),k:0};
+ };
+});
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ animated.banners.forEach((b,i)=>b.rotation.y=Math.sin(t*.9+i)*.14);
+ animated.lanterns.forEach((l,i)=>l.rotation.z=Math.sin(t*1.3+i*2)*.06);
+ animated.laundry.forEach((c,i)=>{c.rotation.x=Math.sin(t*1.1+i*1.7)*.09;
+  c.rotation.y=Math.sin(t*.7+i)*.06;});
+ if(camAnim){
+  camAnim.k=Math.min(1,camAnim.k+dt*1.4);
+  const e=1-Math.pow(1-camAnim.k,3);
+  camera.position.lerpVectors(camAnim.p0,camAnim.p1,e);
+  controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);
+  if(camAnim.k>=1)camAnim=null;
+ }
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>

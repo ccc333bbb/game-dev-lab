@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>slashfx 劍光試播 · 參數對照</title>
+<style>body{margin:0;background:#14181e;color:#dfe8ee;font-family:serif}
+h1{font-size:20px;letter-spacing:.3em;margin:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:0 16px 16px}
+.card{background:#1c222b;border-radius:10px;padding:10px}
+.card b{letter-spacing:.2em}.card p{font-size:12px;opacity:.75;line-height:1.6}
+canvas{width:100%;aspect-ratio:1;background:radial-gradient(circle at 50% 60%,#2a3442,#14181e);border-radius:8px}
+</style></head><body>
+<h1>刀光特效 · 同一揮砍四種屬性</h1>
+<div class="grid" id="g"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const items=[
+ ['swordcyan','劍光青（自訂）','solidity .1 · fluidity .15 · energy .9 · sharpness 1 · glow .95 · turbulence .35'],
+ ['fire','火','fluidity .7 · energy .35 · glow .85 · turbulence .85'],
+ ['water','水','高 fluidity · 重量下墜 · 噴濺'],
+ ['lightning','雷','energy 1 · sharpness 1 · glow 1 · turbulence .8']];
+for(const [name,title,desc] of items){
+ const card=document.createElement('div');card.className='card';
+ card.innerHTML=`<b>${title}</b><canvas width="360" height="360"></canvas><p>${desc}<br>sweep 路徑 · 36 幀 · 256px/格 · 透明 PNG flipbook</p>`;
+ document.getElementById('g').appendChild(card);
+ const renderer=new THREE.WebGLRenderer({canvas:card.querySelector('canvas'),alpha:true,antialias:true});
+ renderer.setSize(360,360,false);
+ const scene=new THREE.Scene();
+ const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,10);cam.position.z=5;
+ const tex=new THREE.TextureLoader().load(name+'_sweep.png');
+ tex.colorSpace=THREE.SRGBColorSpace;
+ const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false});
+ const spr=new THREE.Sprite(mat);spr.scale.set(1.9,1.9,1);scene.add(spr);
+ let frame=0,last=0;
+ const tick=t=>{requestAnimationFrame(tick);
+  if(t-last>1000/32){last=t;frame=(frame+1)%36;
+   tex.repeat.set(1/6,1/6);
+   tex.offset.set((frame%6)/6,1-(Math.floor(frame/6)+1)/6);}
+  renderer.render(scene,cam);};
+ requestAnimationFrame(tick);
+}
+</script></body></html>

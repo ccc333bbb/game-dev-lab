@@ -1,0 +1,12 @@
+{
+  "columns": 6,
+  "rows": 6,
+  "frames": 36,
+  "fps": 32.273,
+  "cell": [256, 256],
+  "metres": [9.859, 9.859],
+  "player": [0.6403, 0.6474],
+  "hit": [0.7027, 0.4776],
+  "hit_seconds": 0.148,
+  "alpha": "straight"
+}

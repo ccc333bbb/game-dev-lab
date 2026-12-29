@@ -44,10 +44,10 @@
 - OpenTTD → [cases/openttd.md](cases/openttd.md)
 - Citybound → [cases/citybound.md](cases/citybound.md)
 - Mindustry → [cases/mindustry.md](cases/mindustry.md)
-- Cataclysm: Dark Days Ahead → [cases/cataclysm-dda.md](cases/cataclysm-dda.md)
+- Cataclysm: Dark Days Ahead → [cases/cataclysm-dda.md](cases/cataclysm-dda.md) · 深拆 [cases/cdda-data-pipeline.md](cases/cdda-data-pipeline.md)
 - Minosoft → [cases/minosoft.md](cases/minosoft.md)
 - Frogatto & Friends → [cases/frogatto.md](cases/frogatto.md)
-- The Battle for Wesnoth → [cases/wesnoth.md](cases/wesnoth.md)
+- The Battle for Wesnoth → [cases/wesnoth.md](cases/wesnoth.md) · [深拆：存檔/重播/事件](cases/wesnoth-save-replay.md)（第二波 ✅）
 
 ## Action games（1）
 
@@ -213,7 +213,7 @@
 | 狀態 | 遊戲 | 來源 repo | 一句話 |
 |---|---|---|---|
 | ⬜ | [Brogue CE](https://sites.google.com/site/broguegame/) | [source](https://github.com/tmewett/BrogueCE) | Brogue is a minimalist, turn-based, procedurally-generated roguelike game where you descend a perilous dungeon to retrieve the Amulet of … |
-| 🔍 | [Cataclysm: Dark Days Ahead](https://cataclysmdda.org) · [case](cases/cataclysm-dda.md) | [source](https://github.com/CleverRaven/Cataclysm-DDA) | A turn-based survival game set in a post-apocalyptic world. |
+| ✅ | [Cataclysm: Dark Days Ahead](https://cataclysmdda.org) · [case](cases/cataclysm-dda.md) · [深拆](cases/cdda-data-pipeline.md) | [source](https://github.com/CleverRaven/Cataclysm-DDA) | A turn-based survival game set in a post-apocalyptic world. |
 | ⬜ | [Dungeon Crawl Stone Soup](https://crawl.develz.org) | [source](https://github.com/crawl/crawl) | An open source roguelike adventure through dungeons filled with dangerous monsters in a quest to find the mystifyingly fabulous Orb of Zot. |
 | ⬜ | [NetHack](https://nethack.org) | [source](https://github.com/NetHack/NetHack) | Single player dungeon exploration game. |
 | ⬜ | [Meritous](http://asceai.net/meritous) | [source](https://github.com/Patashu/Meritous) | An action-adventure dungeon crawl game. |
@@ -296,7 +296,7 @@
 | ⬜ | [Hnefatafl](https://hnefatafl.org/) | [source](https://github.com/dcampbell24/hnefatafl) | The game of Copenhagen Hnefatafl. Sort of like chess. |
 | ⬜ | [OpenPanzer](https://www.linuxconsulting.ro/openpanzer) | [source](https://github.com/nicupavel/openpanzer) | Javascript/HTML5 rewrite of Panzer General II game. |
 | ⬜ | [OpenXcom](https://openxcom.org/) | [source](https://github.com/OpenXcom/OpenXcom) | An open-source clone of the popular UFO: Enemy Unknown and X-COM: Terror From the Deep video games by MicroPros. |
-| 🔍 | [The Battle for Wesnoth](https://www.wesnoth.org/) · [case](cases/wesnoth.md) | [source](https://github.com/wesnoth/wesnoth) | A turn-based strategy game with a high fantasy theme. |
+| ✅ | [The Battle for Wesnoth](https://www.wesnoth.org/) · [case](cases/wesnoth.md) · [深拆：存檔/重播/事件](cases/wesnoth-save-replay.md) | [source](https://github.com/wesnoth/wesnoth) | A turn-based strategy game with a high fantasy theme. |
 | ⬜ | [Unciv](https://yairm210.itch.io/unciv) | [source](https://github.com/yairm210/Unciv) | Open-source Android/Desktop remake of Civilization V. |
 | ⬜ | [VCMI Project](https://vcmi.eu) | [source](https://github.com/vcmi/vcmi) | Open-source engine for Heroes of Might and Magic III. |
 

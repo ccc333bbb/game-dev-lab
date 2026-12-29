@@ -1,0 +1,15 @@
+name = "swordcyan"
+[traits]
+solidity = 0.1
+fluidity = 0.15
+energy = 0.9
+weight = -0.2
+sharpness = 1.0
+glow = 0.95
+turbulence = 0.35
+[colours]
+body = ["#0a6a7a","#18c8d8","#a8f0f0"]
+dark = "#04262e"
+edge = "#38e0e8"
+core = "#f0ffff"
+floor = "#0a8a9a"
