@@ -1,0 +1,73 @@
+// 一個區域的靜態場景：地形＋建築＋道具＋植被＋環境生命。由資料與 layoutOf() 決定，和碰撞同源。
+import * as THREE from 'three';
+import type { Zone } from '../data/schema.ts';
+import { layoutOf, spaceOf, type ZoneLayout } from '../sim/layout.ts';
+import type { Space } from '../sim/space.ts';
+import { trailNearest } from '../sim/terrain.ts';
+import { building, newOut, type Lamp, type Out } from './arch.ts';
+import type { Assets } from './assets.ts';
+import { birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh } from './ambient.ts';
+import { Flora, floatGeo, leafMaterials, speciesOf, trunkMaterial } from './flora.ts';
+import type { Gfx } from './gfx.ts';
+import { buildGround, buildRiver } from './ground.ts';
+import { Kit, Kits } from './kit.ts';
+import { PROPS, type Ctx } from './props.ts';
+import { U } from './shared.ts';
+import type { ZoneLook } from './sky.ts';
+import { arenaWorks, interior, patches, trailWorks, villageWorks } from './structures.ts';
+import { tileMaterial } from './tilemat.ts';
+
+export interface Lib { tiles: { a: THREE.Texture; n: THREE.Texture }; rocks: Record<string, THREE.BufferGeometry>; species: ReturnType<typeof speciesOf>; leaf: ReturnType<typeof leafMaterials>; trunk: THREE.MeshStandardMaterial; tile: THREE.MeshStandardMaterial; tileIn: THREE.MeshStandardMaterial; shadowOnly: THREE.MeshBasicMaterial }
+export async function loadLib(a: Assets, gfx: Gfx): Promise<Lib> {
+  const [tiles, rk, pl, fa, fn] = await Promise.all([a.tileArrays(gfx.spec.drop, gfx.spec.aniso), a.glb('env/rocks.glb'), a.glb('env/plants.glb'), a.tex('env/foliage_a.ktx2'), a.tex('env/foliage_n.ktx2', false)]);
+  const rocks: Record<string, THREE.BufferGeometry> = {}; rk.scene.updateMatrixWorld(true); rk.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { const g = floatGeo(m.geometry).applyMatrix4(m.matrixWorld); rocks[(m.userData.name as string) ?? m.name] = g; } });
+  const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); shadowOnly.side = THREE.DoubleSide; return { tiles, rocks, species: speciesOf(pl), leaf: leafMaterials(fa, fn), trunk: trunkMaterial(tiles), tile: tileMaterial(tiles), tileIn: tileMaterial(tiles, { interior: true }), shadowOnly };
+}
+export const LOOKS: Record<string, ZoneLook> = {
+  village: { mist: 0.42, far: 0.7, hills: 1, mistY: -1.0 }, trail: { mist: 0.9, far: 1.3, hills: 1.15, mistY: -1, tint: [0.96, 1.0, 1.0] }, arena: { mist: 1.0, far: 1.35, hills: 1.3, mistY: -6, sat: 0.86, tint: [0.92, 0.97, 1.04] }, interior: { interior: true },
+};
+const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
+export class ZoneView {
+  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; private own: { dispose(): void }[] = []; lib: Lib;
+  constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {
+    this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
+    this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
+    for (const b of this.layout.buildings) { const y = Math.min(G(b.x, b.z), ...[-1, 1].flatMap(sx => [-1, 1].map(sz => G(b.x + sx * b.w / 2 * Math.cos(b.rot) + sz * b.d / 2 * Math.sin(b.rot), b.z - sx * b.w / 2 * Math.sin(b.rot) + sz * b.d / 2 * Math.cos(b.rot))))) + 0.02, k = ks.at(b.x, b.z); k.base = y; k.in(b.x, y, b.z, b.rot, () => building(k, b, out)); k.base = 0; }
+    this.layout.props.forEach((p, i) => {
+      const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
+      const f = PROPS[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
+    });
+    if (!this.indoor) {
+      for (const m of buildGround(zone, this.layout, lib.tiles)) { this.group.add(m); this.own.push(m.geometry); }
+      for (const t of this.layout.trees) if (t.k !== 'rock') this.flora.plant(t, t.k); this.layout.bamboo.forEach((b, i) => this.flora.plant(b, `bamboo_${i % 3}`));
+      if (zone.kind === 'village') {
+        villageWorks(ks, ctx, this.layout); const r = buildRiver(this.layout); this.group.add(r); this.own.push(r.geometry); for (const p of patches(zone, this.layout)) this.flora.add({ ...p, y: G(p.x, p.z) - 0.03, tx: 0, tz: 0 });
+        // 牆角灌木與花草，讓建築長在地裡
+        let q = 3; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (const b of this.layout.buildings) for (let i = 0; i < 9; i++) { const side = i % 4, c = Math.cos(b.rot), s = Math.sin(b.rot), u = side < 2 ? (side ? 1 : -1) * (b.w / 2 + 0.95 + rnd() * 0.5) : (rnd() - 0.5) * b.w, v = side < 2 ? (rnd() - 0.5) * b.d : side === 2 ? -b.d / 2 - 1.0 - rnd() * 0.6 : b.d / 2 + 1.25; if (side === 3 && Math.abs(u) < b.w * 0.33) continue; const x = b.x + u * c + v * s, z = b.z - u * s + v * c; if (Math.hypot(x, z) < 7.5 || !this.layout.keepClear(x, z, -0.85)) continue; this.flora.add({ sp: rnd() < 0.5 ? 'bush_a' : rnd() < 0.5 ? 'bush_b' : 'fern', x, y: G(x, z) - 0.05, z, s: 0.55 + rnd() * 0.6, rot: rnd() * 6.28, tx: 0, tz: 0 }); }
+      } else if (zone.kind === 'trail') trailWorks(ks, ctx, this.layout, trailNearest); else arenaWorks(ks, ctx, this.layout);
+      let q = 77; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, [x0, z0, x1, z1] = zone.bounds; for (let i = 0; i < (zone.kind === 'arena' ? 0 : 420); i++) { const x = x0 - 8 + rnd() * (x1 - x0 + 16), z = z0 - 8 + rnd() * (z1 - z0 + 16); if (!this.layout.keepClear(x, z, 0.4) || G(x, z) < -0.3 || rnd() < 0.35) continue; this.flora.add({ sp: ['bush_a', 'bush_b', 'fern', 'fern'][i % 4]!, x, y: G(x, z) - 0.06, z, s: 0.7 + rnd() * 0.8, rot: rnd() * 6.28, tx: 0, tz: 0 }); }
+      // 村外遠景林帶
+      if (zone.kind === 'village') for (let i = 0; i < 420; i++) { const a = rnd() * 6.283, d = 50 + rnd() ** 1.5 * 26, x = Math.sin(a) * d * 1.08, z = Math.cos(a) * d; if (Math.abs(z) < 5 && Math.abs(x) < 66) continue; const y = G(x, z); if (y < -0.3) continue; this.flora.add({ sp: ['tree_a', 'pine_b', 'tree_b', 'maple', 'pine_a'][Math.floor(rnd() * 5)]!, x, y: y - 0.1, z, s: 0.9 + rnd() * 0.8, rot: rnd() * 6.28, tx: 0, tz: 0 }); }
+      if (zone.kind === 'arena') for (let i = 0; i < 60; i++) { const a = rnd() * 6.283, d = 20 + rnd() * 14, x = Math.sin(a) * d, z = Math.cos(a) * d; if (z > 12 && Math.abs(x) < 7) continue; this.flora.add({ sp: rnd() < 0.6 ? 'pine_b' : 'dead_pine', x, y: G(x, z) - 0.2, z, s: 0.6 + rnd() * 0.5, rot: rnd() * 6.28, tx: 0, tz: 0 }); }
+      this.group.add(birdMesh(zone.kind === 'arena' ? 9 : 15, zone.kind === 'village' ? 17 : 20, zone.kind === 'village' ? 44 : 60)); this.petals = driftMesh(zone.kind === 'village' ? 'petal' : zone.kind === 'trail' ? 'leaf' : 'ash', zone.kind === 'village' ? 90 : zone.kind === 'trail' ? 130 : 160); this.flies = driftMesh('fly', 46, 30); this.group.add(this.petals, this.flies);
+      const spots: [number, number, number, number][] = zone.kind === 'village' ? [[-20, -0.1, 18, 9], [4, -0.2, 17, 8], [24, -0.1, 18, 9], [-34, 0.8, 4, 9], [14, 3.6, -30, 11], [-24, 1.4, -26, 9], [38, 0.6, -6, 10], [0, 2.4, 36, 11]] : zone.kind === 'trail' ? Array.from({ length: 16 }, (_, i) => { const x = -26 + ((i * 37) % 50), z = 55 - i * 9; return [x, G(x, z) + 1.2, z, 10 + (i % 3) * 3]; }) : Array.from({ length: 12 }, (_, i) => { const a = i * 0.524; return [Math.sin(a) * 27, -2.5 + (i % 3), Math.cos(a) * 27, 13]; }); this.group.add(mistMesh(spots));
+    } else {
+      const k = ks.at(0, 0), sg = interior(k, zone, out); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); this.group.add(this.petals);
+    }
+    for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
+    const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps; void Kit;
+  }
+  update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, force = false) { this.flora.update(cam, hero, force); this.rainM.visible = rain > 0.02; if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
+  dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }
+}
+/** 燈光池：依距離與亮度把最重要的燈指派給有限的點光源，切換時淡入淡出。 */
+export class LampPool {
+  lights: { l: THREE.PointLight; lamp: Lamp | null; k: number }[] = [];
+  constructor(scene: THREE.Scene, private gfx: Gfx, n = 7) { for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffaa66, 0, 8, 1.7); scene.add(l); this.lights.push({ l, lamp: null, k: 0 }); } }
+  update(lamps: Lamp[], eye: THREE.Vector3, hero: THREE.Vector3, dt: number, snap = false) {
+    const n = Math.min(this.gfx.spec.lights, this.lights.length), night = U.uLamp.value, t = U.uTime.value; const sc = lamps.map(p => ({ p, s: (p.night ? night : 1) * p.i / (3 + Math.hypot(p.x - hero.x, p.z - hero.z) + 0.35 * Math.hypot(p.x - eye.x, p.z - eye.z)) })).filter(q => q.s > 0.02).sort((a, b) => b.s - a.s), want = new Set(sc.slice(0, n).map(q => q.p));
+    for (const q of this.lights) if (q.lamp && want.has(q.lamp)) want.delete(q.lamp); else q.lamp && (q.k -= dt * 3, (snap || q.k <= 0) && ((q.lamp = null), (q.k = 0)));
+    const rest = [...want]; this.lights.forEach((q, i) => { if (i < n && !q.lamp && rest.length) { q.lamp = rest.shift()!; q.k = snap ? 1 : 0; } if (q.lamp && sc.slice(0, n).some(s => s.p === q.lamp)) q.k = Math.min(1, q.k + dt * 3); const p = q.lamp, I = p ? p.i * (p.night ? night : 1) * q.k * (1 - (p.flick ?? 0) * 0.28 * (0.5 + 0.5 * Math.sin(t * 11 + p.x) * Math.sin(t * 7.3 + p.z))) * (0.97 + 0.03 * Math.sin(t * 5 + p.x * 3)) : 0; q.l.intensity = I * 1.5; if (p) { q.l.position.set(p.x, p.y, p.z); q.l.color.set(p.c); q.l.distance = p.r * 1.35; } });
+    const glow = sc.filter(q => q.p.i > 5.5).slice(0, 8); this.gfx.lampPos.forEach((v, i) => { const g = glow[i]; if (!g) { this.gfx.lampCol[i]!.w = 0; return; } v.set(g.p.x, g.p.y, g.p.z, 1); const c = new THREE.Color(g.p.c); this.gfx.lampCol[i]!.set(c.r, c.g, c.b, g.p.i * 0.35 * (g.p.night ? 1 : 0.5 / Math.max(0.35, night)) * (this.lights.length ? 1 : 0)); });
+  }
+}
