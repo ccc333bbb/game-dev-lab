@@ -152,6 +152,7 @@ export const Enemy = z.strictObject({
   radius: z.number(),
   aggro: z.number(),
   leash: z.number(),
+  guts: z.number().int().default(4),       // 連吃幾下硬直後霸體還手
   xp: z.number().int(),
   gold: z.tuple([z.number().int(), z.number().int()]).optional(),
   drops: z.array(z.strictObject({ item: id, chance: z.number().min(0).max(1) })).default([]),

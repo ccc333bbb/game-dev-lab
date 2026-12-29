@@ -351,7 +351,7 @@ export class Battle {
       if (v.poise <= 0) { v.poise = 0; v.stun = 62; this.set(v, 'stagger'); this.events.push({ type: 'break', id: v.id }); }
       return;
     }
-    if (v.def?.brain === 'blade' && v.state === 'guard' && facing && m.guardable && m.poise < 25) {
+    if (v.team === 'foe' && v.state === 'guard' && facing && m.guardable && m.poise < 25) {
       this.events.push({ type: 'block', id: v.id, by, x: (ax + v.x) / 2, z: (az + v.z) / 2 }); v.freeze = 3; if (a) a.freeze = 4; this.hurtPoise(v, m.poise * 0.8); return;
     }
     this.damage(a, v, m, by, from);
@@ -383,7 +383,7 @@ export class Battle {
       return;
     }
     if (v.def!.brain === 'dummy') { v.stun = 10; this.trial(a?.moveId ?? '', m); return; }
-    v.hp -= r.amount; v.alert = true; v.brain.lastHit = this.frame;
+    v.hp -= r.amount; v.alert = true;
     if (m.scale === 'atk') this.core.dispatch({ type: 'mp', by: heavy ? 3 : 2 });       // 出劍養氣
     if (this.checkYield(v)) return;
     if (v.hp <= 0) { this.kill(v); return; }
@@ -393,10 +393,11 @@ export class Battle {
       this.events.push({ type: 'phase', id: v.id, phase: v.phase, ...(ph.line ? { line: ph.line } : {}) }); return;
     }
     if (broken) return;
-    const armored = v.state === 'attack' && v.move?.armor && v.t > v.startup * 0.45;
+    const elite = v.def!.boss || v.def!.brain === 'duelist', armored = v.state === 'attack' && ((v.move?.armor && v.t > v.startup * 0.45) || (elite && !heavy));
     this.hurtPoise(v, m.poise); if ((v.state as ActorState) === 'stagger') return;
     // 頭目與出招中的精英只被重擊打斷；其餘在硬直中
-    if (!armored && (!v.def!.boss || heavy)) { v.stun = Math.round(m.stun * (v.def!.boss ? 0.6 : 1)); v.brain.chain = 0; this.set(v, 'hurt'); }
+    if (this.frame - v.brain.lastHit > 45) v.brain.juggle = 0; v.brain.lastHit = this.frame; const guts = v.def!.guts; if (v.brain.juggle >= guts) { v.brain.juggle = 0; v.brain.immuneStun = this.frame + 80; v.brain.rest = this.frame; }
+    if (!armored && this.frame >= v.brain.immuneStun && (!v.def!.boss || heavy)) { v.brain.juggle++; v.stun = Math.round(m.stun * (v.def!.boss ? 0.6 : 1)); v.brain.chain = 0; this.set(v, 'hurt'); }
   }
   /** 試劍任務：四連斬、重劈、劍意各算一次；任務進行中才發命令。 */
   private trial(moveId: string, m: Move): void {

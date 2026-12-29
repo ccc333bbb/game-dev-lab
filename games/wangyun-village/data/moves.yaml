@@ -34,7 +34,7 @@ skill_water:     # 守勢：架勢期間受擊即化解、回血並反震
   { name: 聽溪, startup: 3, active: 48, recovery: 12, power: 1.8, scale: ling, poise: 40, knockback: 2.2, hitstop: 8, stun: 40,
     shape: { type: circle, radius: 3.4, offset: 0 }, cancel: { dodge: 0, light: 4, move: 6 }, anim: stance, sfx: skill_water, vfx: water }
 skill_thunder:   # 破勢：遠距落雷，極高削韌，前搖長
-  { name: 驚蟄, startup: 30, active: 4, recovery: 26, power: 3.0, scale: ling, poise: 75, knockback: 1.0, hitstop: 10, stun: 44, armor: true,
+  { name: 驚蟄, startup: 30, active: 4, recovery: 26, power: 3.0, scale: ling, poise: 90, knockback: 1.0, hitstop: 10, stun: 44, armor: true,
     shape: { type: circle, radius: 2.3, offset: 6.0 }, cancel: { dodge: 10, guard: 14, light: 16, move: 18 }, anim: cast_sky, sfx: skill_thunder, vfx: thunder }
 # ── 霧狼：繞圈、撲咬、退開 ──
 wolf_bite:

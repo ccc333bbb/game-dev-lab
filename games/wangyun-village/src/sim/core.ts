@@ -199,7 +199,7 @@ export class GameCore {
       case 'event': this.fire(cmd.name, out); break;
       case 'revive': {
         s.deaths++;
-        const st = deriveStats(d, s); s.hp = Math.round(st.hp * 0.7); s.mp = Math.round(st.mp * 0.6);
+        const st = deriveStats(d, s); s.hp = st.hp; s.mp = st.mp; s.inventory.herb = Math.max(2, s.inventory.herb ?? 0); // 倒下的代價是路程，不是藥草見底後越打越難
         applyEffect(d, { teleport: { zone: cmd.zone, spawn: cmd.spawn } }, s, out, n => this.fire(n, out));
         this.fire('revived', out); break;
       }
