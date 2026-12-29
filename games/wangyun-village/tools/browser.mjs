@@ -1,16 +1,18 @@
 // 開瀏覽器跑建置後的遊戲。Playwright 不列為相依：本機有就用，沒有會印出安裝指令。
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), require = createRequire(import.meta.url);
 function playwright() { for (const n of ['playwright', 'playwright-core', '@playwright/test']) try { return require(n); } catch { /* 試下一個 */ } console.error('需要 Playwright：npm i --no-save playwright && npx playwright install chromium'); process.exit(2); }
-/** 有 URL 環境變數就用它，否則以 vite preview 開 dist/（先 npm run build）。 */
+const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', webmanifest: 'application/manifest+json' };
+/** 把建置結果當成純靜態站台提供，跟正式部署一樣；DIST 可指到另一份建置，好幾個工具能同時跑。 */
 export async function serve() {
-  if (process.env.URL) return { url: process.env.URL.replace(/\/$/, ''), stop() {} }; if (!existsSync(root + 'dist/index.html')) { console.error('先執行 npm run build'); process.exit(2); }
-  const port = 4300 + Math.floor(Math.random() * 600), p = spawn(process.execPath, [root + 'node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] }), url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 60 && p.exitCode === null; i++) { try { if ((await fetch(url)).ok) return { url, stop: () => p.kill() }; } catch { /* 還沒起來 */ } await new Promise(r => setTimeout(r, 250)); } p.kill(); throw new Error('預覽伺服器沒有啟動（若已有一個在跑，關掉它，或用 URL=http://… 指過去）');
+  if (process.env.URL) return { url: process.env.URL.replace(/\/$/, ''), stop() {} }; const dir = resolve(process.env.DIST ?? root + 'dist'); if (!existsSync(dir + '/index.html')) { console.error('先執行 npm run build'); process.exit(2); }
+  const srv = createServer((q, r) => { const f = join(dir, normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname))), p = f.endsWith(sep) ? f + 'index.html' : f; if (!p.startsWith(dir + sep) || !existsSync(p) || statSync(p).isDirectory()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': MIME[p.split('.').pop()] ?? 'application/octet-stream', 'content-length': statSync(p).size }); createReadStream(p).pipe(r); });
+  await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); return { url: `http://127.0.0.1:${srv.address().port}`, stop: () => { srv.closeAllConnections(); srv.close(); } };
 }
 export async function open({ width = 1280, height = 720, touch = false, scale = 1, video } = {}) {
   const { chromium } = playwright(), exe = process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined); const gpu = process.env.GPU === '1' ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

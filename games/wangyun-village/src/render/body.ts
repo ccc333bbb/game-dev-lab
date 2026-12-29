@@ -17,13 +17,20 @@ export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
     key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
-float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }`,
+float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }
+float rg(float n){ n=1.-abs(2.*n-1.); return n*n; }
+float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.xz/max(length(p.xz),.02);
+  if(pal==3||pal==4){ float a=(p.z+.02)*9.+sd; float w=.25+exp(-pow((y-.47)/.10,2.))+1.1*exp(-pow((y-.20)/.07,2.))+.7*exp(-pow((y-.80)/.09,2.)); return rg(vn(vec2(y*24.+sin(a)*.8,a*.42+s*5.)))*min(w,1.); }
+  if(s>.215&&y>.80){ float a=atan(y-1.32,p.z+.001); float w=(.48+.75*exp(-pow((s-.42)/.10,2.))+.7*exp(-pow((s-.62)/.06,2.)))*smoothstep(.215,.27,s); return rg(vn(vec2(s*21.+sin(a*1.+sd)*1.1,cos(a)*1.2+sd)))*min(w,1.); }
+  float sk=rg(vn(r2*3.6+vec2(y*.75,-y*.5)+3.)), up=smoothstep(.93,.98,y); float skirt=sk*mix(.55,1.,clamp((.9-y)/.6,0.,1.));
+  float ga=rg(vn(r2*4.6+vec2(y*2.2,y*1.6)))*smoothstep(1.20,1.0,y); vec2 ap=vec2(s-.17,y-1.22); float ar=rg(vn(vec2((ap.x*.75-ap.y*.65)*30.+sd,p.z*7.)))*exp(-dot(ap,ap)/.014)*smoothstep(.215,.175,s)*1.3; return mix(skirt,max(ga*.8,ar),up); }`,
+    // 衣褶：以靜止姿勢的位置決定，袖子繞臂成圈、腰上收攏、裙身直垂、膝與腳踝堆褶
     fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? texture2D(tAtlas,vec2(vU2.x,vU2.y)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
   if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); hB=vn(vR.xy*620.)*.10; }
   else if(kd==2.){ float s=aT.r; al=clamp((aT.a-.30)/max(fwidth(aT.a),.02)+.5,0.,1.); c=base*(.40+1.6*s); }
   else if(kd==10.){ c=base*(.50+1.3*aT.r); }
   else if(kd==5.){ c=mix(base,aT.rgb,aT.a); }
-  else if(kd==1.||kd==7.){ float w=weave(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); hB=w*.8+fo*15.+fo2*4.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.88+.24*fo); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
+  else if(kd==1.||kd==7.){ float w=weave(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); float F=folds(vR,pi_); hB=w*.8+fo*9.+fo2*3.+F*9.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.92+.16*fo)*mix(.80,1.07,smoothstep(.0,.55,F)); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
   else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
   else if(kd==4.){ c=base*(.8+.4*vn(rp*60.)); hB=vn(rp*90.)*.6; }
   else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }

@@ -7,8 +7,10 @@ export interface BrainState {
   rest: number; chain: number; lastHit: number; immune: number; queue: string[]; item: string | null; last: string; vanish: number;
   /** 連續被打出硬直的次數；到上限就硬撐著還手，避免被一路連到死。 */
   juggle: number; immuneStun: number; seen: number;
+  /** 被欄杆或牆角卡住的格數與繞路剩餘格數。 */
+  stuck: number; detour: number;
 }
-export const newBrain = (): BrainState => ({ mode: 'roam', timer: 0, tx: 0, tz: 0, dir: 1, rest: 0, chain: 0, lastHit: -999, immune: 0, queue: [], item: null, last: '', vanish: 0, juggle: 0, immuneStun: 0, seen: -1 });
+export const newBrain = (): BrainState => ({ mode: 'roam', timer: 0, tx: 0, tz: 0, dir: 1, rest: 0, chain: 0, lastHit: -999, immune: 0, queue: [], item: null, last: '', vanish: 0, juggle: 0, immuneStun: 0, seen: -1, stuck: 0, detour: 0 });
 
 const DT = 1 / 60;
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
@@ -19,13 +21,16 @@ const rnd = (b: Battle) => nextRandom(b.rng);
 function walk(b: Battle, a: Actor, dir: number, speed: number, faceDir: number | null = null): boolean {
   a.vx = a.vz = 0; const want = faceDir ?? dir;
   a.face += Math.max(-7 * DT, Math.min(7 * DT, wrap(want - a.face)));
+  const br = a.brain; if (br.detour > 0) { br.detour--; dir += 1.25 * br.dir; }
   // 其他敵人占著的方位就繞開，避免疊成一線
   let sx = Math.sin(dir) * speed, sz = Math.cos(dir) * speed;
   for (const o of b.foes) {
     if (o === a || o.state === 'dead') continue; const dx = a.x - o.x, dz = a.z - o.z, d = Math.hypot(dx, dz), r = a.radius + o.radius + 1.1;
     if (d < r && d > 1e-3) { const k = (r - d) / r * 1.6; sx += dx / d * k; sz += dz / d * k; }
   }
-  return b.translate(a, sx * DT, sz * DT);
+  const x = a.x, z = a.z, hit = b.translate(a, sx * DT, sz * DT);
+  if (Math.hypot(a.x - x, a.z - z) < speed * DT * 0.35) { if (++br.stuck > 18) { br.stuck = 0; if (br.detour > 0) br.dir = br.dir === 1 ? -1 : 1; br.detour = 55; } } else if (br.stuck > 0) br.stuck--;
+  return hit;
 }
 const face = (b: Battle, a: Actor, rate = 5) => { a.vx = a.vz = 0; a.face += Math.max(-rate * DT, Math.min(rate * DT, wrap(toPlayer(b, a) - a.face))); };
 
@@ -72,7 +77,7 @@ export const BRAINS: Record<string, (b: Battle, a: Actor) => void> = {
   wolf(b, a) {
     if (!engage(b, a)) return; const d = dist(b, a), m = a.def!.moves;
     if (ready(b, a) && d < 1.9 && b.takeToken('melee', a.id)) { b.begin(a, m.near!); return; }
-    if (ready(b, a) && d > 2.4 && d < 5.2 && Math.abs(wrap(toPlayer(b, a) - a.face)) < 0.5 && b.takeToken('melee', a.id)) { b.begin(a, m.main!); return; }
+    if (ready(b, a) && d > 2.4 && d < 5.2 && b.space.clear(a.x, a.z, b.player.x, b.player.z) && Math.abs(wrap(toPlayer(b, a) - a.face)) < 0.5 && b.takeToken('melee', a.id)) { b.begin(a, m.main!); return; }
     if (!ready(b, a) && d < 4) { walk(b, a, toPlayer(b, a) + Math.PI - 0.5 * a.brain.dir, a.def!.run * 0.7, toPlayer(b, a)); return; }
     if (d > 7) walk(b, a, toPlayer(b, a), a.def!.run); else orbit(b, a, 3.4, 4.8, a.def!.speed * 1.5);
   },
@@ -81,7 +86,7 @@ export const BRAINS: Record<string, (b: Battle, a: Actor) => void> = {
   boar(b, a) {
     if (!engage(b, a)) return; const d = dist(b, a), m = a.def!.moves;
     if (ready(b, a) && d < 2.0 && b.takeToken('melee', a.id)) { b.begin(a, m.near!); return; }
-    if (ready(b, a) && d > 4 && d < 11 && b.space.raycast(a.x, a.z, b.player.x, b.player.z) === 1) {
+    if (ready(b, a) && d > 4 && d < 11 && b.space.clear(a.x, a.z, b.player.x, b.player.z)) {
       face(b, a); if (Math.abs(wrap(toPlayer(b, a) - a.face)) < 0.2 && b.takeToken('melee', a.id)) b.begin(a, m.main!); return;
     }
     if (d > 9) walk(b, a, toPlayer(b, a), a.def!.run); else if (d < 5) walk(b, a, toPlayer(b, a) + Math.PI + 0.6 * a.brain.dir, a.def!.run * 0.55, toPlayer(b, a) + Math.PI * 0.6 * a.brain.dir); else face(b, a, 3);

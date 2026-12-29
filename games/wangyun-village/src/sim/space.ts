@@ -5,6 +5,8 @@ export interface Obb { x: number; z: number; hw: number; hd: number; c: number; 
 export interface Circle { x: number; z: number; r: number; h: number }
 export interface MoveResult { x: number; z: number; hit: boolean }
 
+const SLIDE = [0.52, -0.52, 1.05, -1.05, 1.4, -1.4];
+
 export class Space {
   readonly boxes: Obb[] = []; readonly circles: Circle[] = [];
   readonly height: (x: number, z: number) => number;
@@ -64,10 +66,25 @@ export class Space {
       }
       if (!this.walkable(x, z)) {
         hit = true;
-        if (this.walkable(x, pz)) z = pz; else if (this.walkable(px, z)) x = px; else { x = px; z = pz; }
+        // 沿著斜的邊界滑：依序試偏 30、60、80 度的方向，都不行才停住
+        const ux = dx / steps, uz = dz / steps; let ok = false;
+        for (const a of SLIDE) { const c = Math.cos(a), s = Math.sin(a), nx = px + (ux * c - uz * s) * c, nz = pz + (ux * s + uz * c) * c; if (this.walkable(nx, nz) && !this.solid(nx, nz, r)) { x = nx; z = nz; ok = true; break; } }
+        if (!ok) { x = px; z = pz; }
       }
     }
     return { x, z, hit };
+  }
+  /** 這個圓是否壓在障礙上（容許貼著）。 */
+  private solid(x: number, z: number, r: number): boolean {
+    const g = this.near(x, z); if (!g) return false; const m = r - 0.02;
+    for (const c of g.c) if (Math.hypot(x - c.x, z - c.z) < c.r + m) return true;
+    for (const b of g.b) { const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c; if (Math.hypot(lx - Math.max(-b.hw, Math.min(b.hw, lx)), lz - Math.max(-b.hd, Math.min(b.hd, lz))) < m) return true; }
+    return false;
+  }
+  /** 兩點間能不能直直走過去：沒有障礙，也不越出可走範圍。 */
+  clear(ax: number, az: number, bx: number, bz: number): boolean {
+    if (this.raycast(ax, az, bx, bz) < 1) return false; const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+    for (let i = 1; i < n; i++) if (!this.walkable(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; return true;
   }
   /** 視線：給弓手瞄準、鎖定與相機遮擋用。回傳 0..1 的可達比例。minH 以下的矮物不擋。 */
   raycast(ax: number, az: number, bx: number, bz: number, pad = 0, minH = 0): number {

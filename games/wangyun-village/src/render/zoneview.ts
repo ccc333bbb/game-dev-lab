@@ -6,7 +6,7 @@ import type { Space } from '../sim/space.ts';
 import { trailNearest } from '../sim/terrain.ts';
 import { building, newOut, type Lamp, type Out } from './arch.ts';
 import type { Assets } from './assets.ts';
-import { doorView, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh, flameMesh } from './ambient.ts';
+import { doorView, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh, flameMesh, shaftMesh } from './ambient.ts';
 import { Flora, floatGeo, leafMaterials, speciesOf, trunkMaterial } from './flora.ts';
 import type { Gfx } from './gfx.ts';
 import { buildGround, buildRiver } from './ground.ts';
@@ -57,7 +57,7 @@ export class ZoneView {
       const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); const dv = doorView((zone.size?.[1] ?? 8) / 2 + 2.0, Number(zone.layout.up ?? 0)); this.own.push(dv.geometry, dv.material as THREE.Material); this.group.add(this.petals, dv);
     }
     for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
-    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
+    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
   }
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, force = false) { this.flora.update(cam, hero, force); this.rainM.visible = rain > 0.02; if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
   dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }
