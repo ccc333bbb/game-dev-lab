@@ -114,7 +114,7 @@ BODY = {
  'lu': B('female', hs=1.06, height=.35, extra=E(eye=.5, jaw=-.6, nose_w=-.5, nose_l=.15, cheek=.3, lips=-.1) | slim), 'blade': B(muscle='max', height=.05, extra=E(jaw=.5, nose_w=.3, cheek=.4, eye=-.1)), 'archer': B(height=-.05, weight='min', extra=E(jaw=-.2, cheek=.6, nose_l=.3) | slim), 'wraith': B(height=.3, weight='min', extra=slim)}
 BODY['hero_mianpao'] = BODY['hero_xuanyi'] = BODY['hero']
 def dress(n, r):
-    cl = [T.skin_part(r)]
+    r.sleeve = dict(achui=.52, smith=.50, water=.66, farmer=.70).get(n, 1.0); cl = [T.skin_part(r)]
     if n == 'hero': return robe(r, wide=.55, droop=.0, hem=.30, r_hem=(.27, .23), collar=.046, beltw=.085, tails=.40, plaque='jade', split=9, bracer=.62, pants=dict(gather=.40, wrap=False, loose=.022, low=.16)) + T.shoes(r, 'boot', .36) + cl
     if n == 'hero_mianpao': return robe(r, wide=.7, droop=.0, hem=.16, r_hem=(.31, .27), collar=.055, beltw=.10, tails=.36, plaque='metal', tc=.07) + T.shoes(r, 'boot', .30) + cl
     if n == 'hero_xuanyi': return duanda(r, hem=.30, r_hem=(.24, .21), gather=.42, beltw=.095, tails=.5, collar=.046, wrap=False, bracer=.60) + T.shoes(r, 'boot', .38) + cl

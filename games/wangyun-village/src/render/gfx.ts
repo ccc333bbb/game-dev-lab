@@ -46,7 +46,7 @@ void main(){
     ao=clamp(1.-occ*${(5.2 / S.ao).toFixed(3)},0.,1.); ao=mix(ao*ao*.5+ao*.5,1.,smoothstep(50.,90.,-p.z)); }
   // 體積：燈籠光暈以解析解積分，日光束沿視線取樣陰影圖
   vec3 w=(uInvV*vec4(p,1.)).xyz, dir=w-uEye; float L=length(dir); dir/=L; L=min(L,70.); vec3 sc=vec3(0.);
-  if(uLamp>.02) for(int i=0;i<8;i++){ if(uC[i].w<=0.) continue; vec3 q=uL[i].xyz-uEye; float b=dot(q,dir); float h=sqrt(max(.02,dot(q,q)-b*b)); float I=(atan((L-b)/h)-atan(-b/h))/h; sc+=uC[i].rgb*uC[i].w*I*exp(-h*.55)*.011*uLamp; }
+  if(uLamp>.02) for(int i=0;i<8;i++){ if(uC[i].w<=0.) continue; vec3 q=uL[i].xyz-uEye; float b=dot(q,dir); float h=sqrt(max(.02,dot(q,q)-b*b)); float I=(atan((L-b)/h)-atan(-b/h))/h; sc+=uC[i].rgb*uC[i].w*I*exp(-h*.9)*.012*uLamp; }
 ${march ? /* glsl */`  if(uSunI>.05){ float M=min(L,46.), st=M/${march}., a=0.; for(int i=0;i<${march};i++){ float t=(float(i)+j)*st; vec3 q=uEye+dir*t; float vz=t*max(.05,-dot(dir,vec3(uInvV[2])));
       int c=vz<uSC[0].y?0:1; vec4 s=uSM[c]*vec4(q,1.); float lit=vz>uSC[1].y?1.:texture(tSh,vec3(s.xy,s.z-.0008)); float den=exp(-max(q.y-uFog.z,-1.)/uFog.w)*(.5+vn(q.xz*.12+uTime*.03)); a+=lit*den*st; } float g=max(dot(dir,uSunDir),0.); sc+=uSunCol*uSunI*a*uFog.y*(.010+.17*pow(g,5.)); }` : ''}
   gl_FragColor=vec4(sc,ao); }`, { ...D, uTime: U.uTime.value, uLamp: U.uLamp.value, uSunI: this.sky.sun.intensity, uProj: cam.projectionMatrix, uL: this.lampPos, uC: this.lampCol, uEye: U.uEye.value, uSunDir: U.uSunDir.value, uSunCol: U.uSunCol.value, uFog: U.uFog.value, ...(march ? { tSh: sh.map!.depthTexture, uSM: sh._matrices, uSC: sh._cascadeData } : {}) }, this.half);

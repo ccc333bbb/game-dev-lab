@@ -231,10 +231,13 @@ def skin_normals(r):
     if not hasattr(r, '_sn'): r._sn = G.normals(r.v, [mh.FACES[i] for i in mh.group_faces('body')])
     return r._sn
 def skin_part(r, chest=True, hands=True, neck=True):
-    I = mh.IDX; W = r.b.W; hn = W[:, [i for n, i in I.items() if n.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]].sum(1); wr = W[:, [I['lowerarm_l'], I['lowerarm_r']]].sum(1); hw = W[:, [I[q] for q in ('head', 'jaw', 'eye_l', 'eye_r', 'lid_l', 'lid_r')]].sum(1); out = []; bf = [mh.FACES[i] for i in mh.group_faces('body')]; nk = r.P['neck_01']; sel = []
+    I = mh.IDX; W = r.b.W; hn = W[:, [i for n, i in I.items() if n.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]].sum(1); wr = W[:, [I['lowerarm_l'], I['lowerarm_r']]].sum(1); hw = W[:, [I[q] for q in ('head', 'jaw', 'eye_l', 'eye_r', 'lid_l', 'lid_r')]].sum(1); out = []; bf = [mh.FACES[i] for i in mh.group_faces('body')]; nk = r.P['neck_01']; sel = []; sl = getattr(r, 'sleeve', 1.0)
+    def armt(c):  # 沿手臂的位置（0 肩、1 腕）：短袖露出前臂
+        q = 'l' if c[0] > 0 else 'r'; S, E, H = r.P['upperarm_' + q], r.P['lowerarm_' + q], r.P['hand_' + q]; a, b = np.linalg.norm(E - S), np.linalg.norm(H - E); t1 = np.dot(c - S, E - S) / a; t2 = np.dot(c - E, H - E) / b; return (t1 if t2 < 0 else a + t2) / (a + b)
     for f in bf:
         c = r.v[f].mean(0)
         if hands and (hn[f].min() > .25 or (wr[f].max() > .5 and np.linalg.norm(c - r.P['hand_l' if c[0] > 0 else 'hand_r']) < .075 * r.k)): sel.append(f)
+        elif sl < .95 and r.arm[f].min() > .6 and armt(c) > sl - .16: sel.append(f)
         elif chest and c[2] > nk[2] and abs(c[0]) < .13 * r.k and nk[1] - .21 * r.k < c[1] and W[f][:, I['head']].max() < .3 and r.arm[f].max() < .05: sel.append(f)
         elif neck and c[1] > nk[1] - .03 * r.k and W[f][:, I['neck_01']].max() > .25 and hw[f].max() < .5: sel.append(f)
     v, f, w, u = G.compact(r.v, sel, W); return Part(v, f, w, 'skin', 'skin', np.full((len(v), 2), -1.0), nrm=skin_normals(r)[u], name='skin')

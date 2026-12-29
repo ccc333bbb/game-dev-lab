@@ -109,7 +109,10 @@ const arena: Terrain = {
     const r = Math.hypot(x, z), s = ARENA.steps;
     let y = (fbm(x * 0.35, z * 0.35) - 0.5) * 0.16 - smooth(ARENA.r + 1.6, ARENA.r + 9, r + (fbm(x * 0.2, z * 0.2) - 0.5) * 5) * 26;
     if (Math.abs(x) < s.w + 1.5 && z > s.z0) { const t = Math.max(0, Math.min(1, (z - s.z0) / (s.z1 - s.z0))); const k = smooth(s.w + 1.5, s.w - 0.2, Math.abs(x)); y = y * (1 - k) - s.drop * t * k; }
-    if (z < -ARENA.r) y += smooth(-ARENA.r, -ARENA.r - 12, z) * 34 * smooth(26, 8, Math.abs(x)); // 北面山壁
+    if (z < -ARENA.r + 0.5) { // 北面山壁：錯落的石峰，不是一面圓丘
+      const n = fbm(x * 0.11 + 7, z * 0.09), c = Math.abs(noise2(x * 0.31 + 2, z * 0.27) * 2 - 1), k = smooth(25, 7, Math.abs(x) + (n - 0.5) * 9);
+      y += smooth(-ARENA.r + 0.5, -ARENA.r - 7, z + (c - 0.5) * 3) * (13 + 20 * n - 7 * c) * k + smooth(-ARENA.r - 6, -ARENA.r - 14, z) * 16 * n * k;
+    }
     return y;
   },
   height(x, z) { return arena.ground(x, z); },

@@ -1,0 +1,125 @@
+// 角色身體：姿勢混合之後的程序層——呼吸、看人、眨眼、說話、腳踩地形、下襬與髮尾的布料模擬、受擊抖動。
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { AnimLib, nlerp, Pose } from './anim.ts';
+import { lin, patch, U } from './shared.ts';
+
+const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion();
+const PALN = 16;
+export interface CharMat { mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 } }
+/** 量化座標還原：骨架靜止矩陣 × 反綁定矩陣就是頂點的還原矩陣。 */
+export function dequant(m: THREE.SkinnedMesh): THREE.Vector4 { const e = new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!).elements; return new THREE.Vector4(e[12], e[13], e[14], Math.hypot(e[0], e[1], e[2])); }
+/** 角色材質：調色盤＋種類碼；布有織紋、皮膚有透紅、頭髮有流向高光。 */
+export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
+  const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) };
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide }), {
+    key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq }, vPars: 'attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq;', vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
+    fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
+float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.15,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }`,
+    fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? texture2D(tAtlas,vec2(vU2.x,vU2.y)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
+  if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); hB=vn(vR.xy*620.)*.10; }
+  else if(kd==2.){ float s=aT.r; al=smoothstep(.10,.55,aT.a+ (1.-smoothstep(.0,.012,fwidth(vU2.y)))*0.); c=base*(.45+1.5*s); hB=s*2.; }
+  else if(kd==10.){ c=base*(.55+1.2*aT.r); hB=aT.r*2.; }
+  else if(kd==5.){ c=mix(base,aT.rgb,aT.a); }
+  else if(kd==1.||kd==7.){ float w=weave(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); hB=w*.8+fo*15.+fo2*4.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.88+.24*fo); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
+  else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
+  else if(kd==4.){ c=base*(.8+.4*vn(rp*60.)); hB=vn(rp*90.)*.6; }
+  else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }
+  else if(kd==9.){ float s=vn(vec2(vR.x*170.+vR.z*170.,vR.y*22.)); hB=s*4.; c=base*(.45+1.0*s); }
+  else c=base*(.86+.26*vn(rp*40.));
+  if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; }
+  if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); diffuseColor=vec4(c,al); }`,
+    fRough: `roughnessFactor=kd<.5? .56 : (kd==2.||kd==10.)? .46 : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
+    fNormal: /* glsl */`{ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); float k=(kd==9.||kd==8.)? .0011 : (kd==1.||kd==7.)? .00075 : .0005; vec3 g=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2)*k; vec3 n_=abs(dt)*normal-g*smoothstep(9.,2.,length(vViewPosition)); float l_=dot(n_,n_); if(l_>1e-24&&l_<1e24) normal=n_*inversesqrt(l_); }`,
+    fAO: /* glsl */`{ float a_=mix(1.,cAo,.85); reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; reflectedLight.directDiffuse*=mix(.62,1.,a_);
+  vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(normal,vd),0.,1.), rim=pow(1.-ndv,3.5); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float sky=clamp(dot(normal,up)*.5+.6,0.,1.);
+  if(kd<.5){ vec3 sl=(viewMatrix*vec4(uSunDir,0.)).xyz; float nl=dot(normal,sl); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.06)*reflectedLight.indirectDiffuse*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.02)*(.5+.5*smoothstep(-.3,.3,nl))*(1.-smoothstep(.0,.5,nl))*uFogSun; }
+  reflectedLight.indirectDiffuse+=uFogCol*rim*sky*a_*(kd<.5? .10 : .20)*(diffuseColor.rgb*1.6+.12); }`,
+    fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.)*.98+.01; totalEmissiveRadiance+=mix(vec3(.5,.75,.8),vec3(1.),.4)*smoothstep(uDis+.07,uDis,n)*.9; }`,
+    fEnd: 'if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
+  });
+  return { mat, pal, dis, hit, mist, dq };
+}
+/** 影子也要套布料遮罩：髮片與溶解。 */
+interface Chain { b: THREE.Bone[]; lq: THREE.Quaternion[]; lp: THREE.Vector3[]; len: number[]; x: THREE.Vector3[]; o: THREE.Vector3[]; parent: THREE.Object3D; p0: THREE.Vector3 }
+const G = -9.8, tv = V(), tv2 = V(), tv3 = V(), tq = Qn(), tq2 = Qn(), tq3 = Qn(), tm = new THREE.Matrix4(), one = V().set(1, 1, 1);
+export interface GroundFn { (x: number, z: number): number }
+export class Body {
+  root = new THREE.Group(); inner: THREE.Object3D; lod0: THREE.SkinnedMesh; lod1: THREE.SkinnedMesh | null; bones: (THREE.Bone | null)[]; by = new Map<string, THREE.Object3D>(); pose: Pose; private snap: Pose; private blendT = 1; private blendD = 0.18; ps: number; height: number; cm: CharMat; private chains: Chain[] = []; private tail: Chain | null = null; private inited = false;
+  look: THREE.Vector3 | null = null; private lookK = 0; private yaw = 0; private pitch = 0; talk = 0; private blinkT = 2; private t0 = Math.random() * 100; private rest: Record<string, THREE.Quaternion> = {}; lean = 0; leanF = 0; kick = V(); private kickV = V(); breath = 1; footIK = true; plant = 0; private sink = 0; seat = 0; pelvisY = 0; cloth = true; extra: THREE.SkinnedMesh[] = []; eyesShut = false; private feetY = [0, 0]; private pivot = 0; time = 0; private acc = 0;
+  constructor(gltf: GLTF, public lib: AnimLib, atlas: THREE.Texture, colors: string[]) {
+    const sc = SkeletonUtils.clone(gltf.scene); this.inner = sc; this.root.add(sc); const u = (gltf.scene.userData ?? {}) as { pelvisScale?: number; height?: number }; this.ps = u.pelvisScale ?? 1; this.height = u.height ?? 1.7; this.cm = charMaterial(atlas, colors); let a: THREE.SkinnedMesh | null = null, b: THREE.SkinnedMesh | null = null;
+    sc.traverse(o => { this.by.set(o.name, o); const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { m.material = this.cm.mat; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (/lo$/.test(m.name)) b = m; else a = m; } }); this.lod0 = a!; this.lod1 = b; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !/lo$/.test(m.name)) this.cm.dq.value.copy(dequant(m)); }); if (b) (b as THREE.SkinnedMesh).visible = false;
+    this.bones = lib.bones.map(d => (this.by.get(d.n) as THREE.Bone) ?? null); this.pose = new Pose(lib.bones.length); this.pose.copy(lib.rest); this.snap = new Pose(lib.bones.length);
+    for (const n of ['eye_l', 'eye_r', 'lid_l', 'lid_r', 'jaw']) { const o = this.by.get(n); if (o) this.rest[n] = o.quaternion.clone(); }
+    const chain = (names: string[]): Chain | null => { const bs = names.map(n => this.by.get(n) as THREE.Bone); if (bs.some(x => !x)) return null; const lp = bs.map(x => x.position.clone()), len = bs.map((_, i) => (i + 1 < bs.length ? lp[i + 1]!.length() : lp[i]!.length())); return len[0]! < 0.02 ? null : { b: bs, lq: bs.map(x => x.quaternion.clone()), lp, len, x: bs.map(V), o: bs.map(V), parent: bs[0]!.parent!, p0: V() }; };
+    for (let k = 0; k < 8; k++) { const c = chain([0, 1, 2].map(i => `skirt_${k}_${i}`)); if (c) this.chains.push(c); } this.tail = chain([0, 1, 2, 3].map(i => `tail_${i}`));
+  }
+  /** 把另一件（共用骨架命名）的蒙皮外掛件掛上來：蓑衣、斗笠。 */
+  wear(gltf: GLTF, on: boolean, key: string) {
+    let m = this.extra.find(e => e.userData.key === key); if (!on) { if (m) m.visible = false; return; } if (!m) { let src: THREE.SkinnedMesh | null = null; gltf.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !/lo$/.test(o.name)) src = o as THREE.SkinnedMesh; }); const s = src! as THREE.SkinnedMesh; m = new THREE.SkinnedMesh(s.geometry, this.cm.mat); m.userData.key = key; m.bind(new THREE.Skeleton(s.skeleton.bones.map(b => this.by.get(b.name) as THREE.Bone), s.skeleton.boneInverses), s.bindMatrix); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; this.lod0.parent!.add(m); this.extra.push(m); } m.visible = true;
+  }
+  cut(d = 0.18) { this.snap.copy(this.pose); this.blendT = 0; this.blendD = d; }
+  setLod(lo: boolean) { if (!this.lod1) return; this.lod1.visible = lo; this.lod0.visible = !lo; }
+  push(x: number, z: number, k: number) { this.kickV.x += x * k; this.kickV.z += z * k; }
+  private world(name: string, out: THREE.Vector3) { const o = this.by.get(name); return o ? out.setFromMatrixPosition(o.matrixWorld) : out.set(0, 0, 0); }
+  /** 以世界旋轉改寫某根骨頭。 */
+  private rotW(o: THREE.Object3D, dq: THREE.Quaternion) { o.parent!.getWorldQuaternion(tq2); o.quaternion.premultiply(tq2).premultiply(dq).premultiply(tq2.invert()); }
+  /** 動作端已把目標姿勢寫進 this.pose；此處混合並套用程序層。 */
+  apply(dt: number, ground: GroundFn | null) {
+    this.time += dt; const T = this.time + this.t0, P = this.pose, nb = this.bones.length; if (this.blendT < 1) { this.blendT = Math.min(1, this.blendT + dt / this.blendD); const k = this.blendT * this.blendT * (3 - 2 * this.blendT); if (k < 1) { for (let b = 0; b < nb; b++) nlerp(P.q, b * 4, this.snap.q, b * 4, P.q, b * 4, k); for (let i = 0; i < 3; i++) P.p[i] = this.snap.p[i]! * (1 - k) + P.p[i]! * k; } }
+    for (let b = 0; b < nb; b++) this.bones[b]?.quaternion.fromArray(P.q, b * 4); const pv = this.by.get(this.lib.root)!; pv.position.set(P.p[0]!, P.p[1]!, P.p[2]!).multiplyScalar(this.ps); pv.position.y += 0;
+    // 受擊彈簧
+    this.kickV.addScaledVector(this.kick, -190 * dt).multiplyScalar(Math.exp(-15 * dt)); this.kick.addScaledVector(this.kickV, dt); this.root.updateMatrixWorld(true);
+    const br = Math.sin(T * 1.75) * 0.016 * this.breath, right = tv.set(1, 0, 0).applyQuaternion(this.root.quaternion).clone(), fwd = tv2.set(0, 0, 1).applyQuaternion(this.root.quaternion).clone(), sp = this.by.get('spine_02'), s3 = this.by.get('spine_03');
+    if (sp && s3) { tq.setFromAxisAngle(right, -br + this.leanF * 0.5 + this.kick.dot(fwd) * 0.5); tq3.setFromAxisAngle(fwd, -this.lean * 0.5 - this.kick.dot(right) * 0.5); this.rotW(sp, tq.multiply(tq3)); tq.setFromAxisAngle(right, -br * 1.4 + this.leanF * 0.3 + this.kick.dot(fwd) * 0.5); this.rotW(s3, tq); for (const [n, s] of [['clavicle_l', 1], ['clavicle_r', -1]] as const) { const c = this.by.get(n); if (c) { tq.setFromAxisAngle(fwd, s * br * 1.1); this.rotW(c, tq); } } pv.updateMatrixWorld(true); }
+    if (this.plant > 0) { const lo = Math.min(...['foot_l', 'foot_r', 'ball_l', 'ball_r', 'calf_l', 'calf_r'].map(n => this.world(n, tv).y - (n[0] === 'f' ? 0.085 : n[0] === 'c' ? 0.055 : 0.025))) - this.root.position.y; this.sink += (lo * this.plant - this.sink) * Math.min(1, dt * 24); pv.position.y -= this.sink; pv.updateMatrixWorld(true); } else this.sink = 0; if (ground && this.footIK) this.feet(dt, ground, pv); this.gaze(dt, T);
+    if (this.cloth) { this.acc = Math.min(0.05, this.acc + dt); if (!this.inited) { this.initCloth(); this.inited = true; } let n = 0; while (this.acc >= 1 / 60 && n < 3) { this.simCloth(1 / 60); this.acc -= 1 / 60; n++; } this.applyCloth(); } else this.restCloth();
+    this.root.updateMatrixWorld(true);
+  }
+  private feet(dt: number, ground: GroundFn, pv: THREE.Object3D) {
+    const y0 = this.root.position.y, a = this.world('foot_l', V()), b = this.world('foot_r', V()), H = 0.085; const lift = [a, b].map(p => { const g = ground(p.x, p.z) - y0; return Math.max(-0.38, Math.min(0.38, g)) * Math.max(0, 1 - Math.max(0, p.y - y0 - H - 0.02) * 3.2); }); const k = Math.min(1, dt * 14); this.feetY[0]! += (lift[0]! - this.feetY[0]!) * k; this.feetY[1]! += (lift[1]! - this.feetY[1]!) * k; const drop = Math.min(this.feetY[0]!, this.feetY[1]!, 0); this.pivot += (drop - this.pivot) * Math.min(1, dt * 10); if (Math.abs(this.feetY[0]!) + Math.abs(this.feetY[1]!) + Math.abs(this.pivot) < 0.006) return;
+    pv.position.y += this.pivot; pv.parent!.updateMatrixWorld(true); for (const [i, s] of [[0, 'l'], [1, 'r']] as const) this.leg(s, (i ? b : a).clone().setY((i ? b : a).y + this.feetY[i]!));
+  }
+  /** 兩段骨 IK：把腳踝帶到目標點，膝蓋維持原朝向。 */
+  private leg(s: 'l' | 'r', tgt: THREE.Vector3) {
+    const th = this.by.get('thigh_' + s)!, ca = this.by.get('calf_' + s)!, ft = this.by.get('foot_' + s)!; if (!th) return; const fq = ft.getWorldQuaternion(Qn()), A = V().setFromMatrixPosition(th.matrixWorld), B = V().setFromMatrixPosition(ca.matrixWorld), C = V().setFromMatrixPosition(ft.matrixWorld), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = Math.min(l1 + l2 - 0.003, Math.max(0.12, A.distanceTo(tgt))), dir = tgt.clone().sub(A).normalize(), pole = B.clone().sub(A); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1).applyQuaternion(this.root.quaternion); pole.normalize(); const c = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), K = A.clone().addScaledVector(dir, c * l1).addScaledVector(pole, Math.sqrt(1 - c * c) * l1), E = A.clone().addScaledVector(dir, d);
+    tq.setFromUnitVectors(tv.copy(B).sub(A).normalize(), tv2.copy(K).sub(A).normalize()); this.rotW(th, tq); th.updateMatrixWorld(true); const B2 = V().setFromMatrixPosition(ca.matrixWorld), C2 = V().setFromMatrixPosition(ft.matrixWorld); tq.setFromUnitVectors(tv.copy(C2).sub(B2).normalize(), tv2.copy(E).sub(B2).normalize()); this.rotW(ca, tq); ca.updateMatrixWorld(true); ca.getWorldQuaternion(tq2); ft.quaternion.copy(tq2.invert().multiply(fq)); ft.updateMatrixWorld(true);
+  }
+  private gaze(dt: number, T: number) {
+    const hd = this.by.get('head'); if (!hd) return; const h = V().setFromMatrixPosition(hd.matrixWorld); let ty = 0, tp = 0, on = 0; if (this.look) { const d = this.look.clone().sub(h).applyQuaternion(tq.copy(this.root.quaternion).invert()), y = Math.atan2(d.x, d.z), p = Math.atan2(d.y, Math.hypot(d.x, d.z)); if (Math.abs(y) < 1.9) { ty = Math.max(-1.0, Math.min(1.0, y)); tp = Math.max(-0.5, Math.min(0.5, p)); on = 1; } }
+    this.lookK += (on - this.lookK) * Math.min(1, dt * 5); const sac = Math.sin(T * 0.37) * 0.5 + Math.sin(T * 0.83 + 2) * 0.5, iy = (1 - this.lookK) * sac * 0.12; this.yaw += (ty - this.yaw) * Math.min(1, dt * 6); this.pitch += (tp - this.pitch) * Math.min(1, dt * 6); const up = V().set(0, 1, 0), r = V().set(1, 0, 0).applyQuaternion(this.root.quaternion), nod = this.talk * (Math.sin(T * 5.1) * 0.028 + Math.sin(T * 2.3) * 0.02);
+    for (const [n, k] of [['neck_01', 0.38], ['head', 0.42]] as const) { const o = this.by.get(n); if (!o) continue; tq.setFromAxisAngle(up, (this.yaw + iy) * k); tq3.setFromAxisAngle(r, -this.pitch * k + nod * k); this.rotW(o, tq.multiply(tq3)); o.updateMatrixWorld(true); }
+    const ex = (this.yaw * 0.28 + iy * 0.5 + (Math.sin(T * 1.9) > 0.93 ? 0.10 : 0)), ey = -this.pitch * 0.25; for (const n of ['eye_l', 'eye_r']) { const o = this.by.get(n); if (o && this.rest[n]) o.quaternion.copy(this.rest[n]!).multiply(tq.setFromEuler(new THREE.Euler(ey, ex, 0))); }
+    this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + Math.random() * 3.6; const bl = this.eyesShut ? 1 : this.blinkT < 0 ? Math.sin(Math.min(1, -this.blinkT / 0.16) * Math.PI) : 0; for (const n of ['lid_l', 'lid_r']) { const o = this.by.get(n); if (o && this.rest[n]) o.quaternion.copy(this.rest[n]!).multiply(tq.setFromEuler(new THREE.Euler(bl * 0.62, 0, 0))); }
+    const j = this.by.get('jaw'); if (j && this.rest.jaw) j.quaternion.copy(this.rest.jaw).multiply(tq.setFromEuler(new THREE.Euler(this.talk * Math.max(0, Math.sin(T * 11) * 0.5 + Math.sin(T * 17.3) * 0.35 + 0.1) * 0.13, 0, 0)));
+  }
+  private each(f: (c: Chain, tail: boolean) => void) { for (const c of this.chains) f(c, false); if (this.tail) f(this.tail, true); }
+  private restCloth() { this.each(c => c.b.forEach((b, i) => b.quaternion.copy(c.lq[i]!))); this.inited = false; }
+  private initCloth() { this.each(c => { c.b.forEach((b, i) => b.quaternion.copy(c.lq[i]!)); c.b[0]!.updateMatrixWorld(true); c.p0.setFromMatrixPosition(c.b[0]!.matrixWorld); c.b.forEach((b, i) => { const nx = c.b[i + 1]; if (nx) c.x[i]!.setFromMatrixPosition(nx.matrixWorld); else c.x[i]!.copy(c.lp[i]!).applyMatrix4(b.matrixWorld); c.o[i]!.copy(c.x[i]!); }); }); }
+  private caps: [THREE.Vector3, THREE.Vector3, number][] = Array.from({ length: 6 }, () => [V(), V(), 0]);
+  private simCloth(h: number) {
+    const w = U.uWind.value, T = this.time + this.t0, sk = this.height / 1.7; let n = 0; const cap = (a: string, b: string, r: number) => { const c = this.caps[n++]!; this.world(a, c[0]); this.world(b, c[1]); c[2] = r * sk; }; cap('thigh_l', 'calf_l', 0.092); cap('thigh_r', 'calf_r', 0.092); cap('calf_l', 'foot_l', 0.066); cap('calf_r', 'foot_r', 0.066); cap('spine_03', 'neck_01', 0.135); { const c = this.caps[n++]!; this.world('neck_01', c[0]); this.world('head', c[1]); tv.copy(c[1]).sub(c[0]).normalize(); c[0].copy(c[1]).addScaledVector(tv, 0.045 * sk); c[1].addScaledVector(tv, 0.115 * sk); c[2] = 0.092 * sk; }
+    const rf = tq.identity(); this.by.get('pelvis')!.getWorldQuaternion(rf); const pq = Qn(), gx = (0.7 + 0.5 * Math.sin(T * 1.7)) * w.z;
+    this.each((c, tail) => {
+      c.parent.getWorldQuaternion(pq); const p0 = tv.copy(c.lp[0]!).applyMatrix4(c.parent.matrixWorld).clone(); const mvx = (p0.x - c.p0.x) * (tail ? 0.6 : 0.5), mvy = (p0.y - c.p0.y) * 0.8, mvz = (p0.z - c.p0.z) * (tail ? 0.6 : 0.5); c.p0.copy(p0); let prev = p0, wq = pq.multiply(c.lq[0]!); const stiff = tail ? 0.035 : 0.10;
+      for (let i = 0; i < c.x.length; i++) {
+        const x = c.x[i]!, o = c.o[i]!, L = c.len[i]!, vx = x.x - o.x, vy = x.y - o.y, vz = x.z - o.z; o.copy(x); x.x += mvx; x.y += mvy; x.z += mvz; o.x += mvx; o.y += mvy; o.z += mvz; const D = tail ? 0.94 : 0.90, wp = 0.6 * (i + 1) / c.x.length; x.x += vx * D + w.x * gx * wp * 1.6 * h * h; x.y += vy * D + G * h * h * (tail ? 0.8 : 0.85); x.z += vz * D + w.y * gx * wp * 1.6 * h * h;
+        const cp = c.lp[i + 1] ?? c.lp[i]!, rd = tv2.copy(cp).applyQuaternion(wq).normalize(); tv3.copy(prev).addScaledVector(rd, L); x.lerp(tv3, stiff * (1 - i * 0.22));
+        for (let k = tail ? 4 : 0; k < (tail ? 6 : 4); k++) { const [a, b, r0] = this.caps[k]!, r = r0 + (tail ? 0.02 : 0.024), abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1.08, ((x.x - a.x) * abx + (x.y - a.y) * aby + (x.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz || 1))), dx = x.x - a.x - abx * t, dy = x.y - a.y - aby * t, dz = x.z - a.z - abz * t, d = Math.hypot(dx, dy, dz); if (d < r && d > 1e-5) { const m = (r - d) / d; x.x += dx * m; x.y += dy * m; x.z += dz * m; } }
+        const dx = x.x - prev.x, dy = x.y - prev.y, dz = x.z - prev.z, d = Math.hypot(dx, dy, dz) || 1, s = L / d; x.set(prev.x + dx * s, prev.y + dy * s, prev.z + dz * s); const gy = this.root.position.y + 0.03; if (x.y < gy) x.y = gy;
+        // 下一節的靜止方向跟著這一節轉
+        const cur = tv.copy(x).sub(prev).normalize(); tq3.setFromUnitVectors(rd, cur); wq = Qn().copy(tq3).multiply(wq); if (c.lq[i + 1]) wq.multiply(c.lq[i + 1]!); prev = x;
+      }
+      if (p0.distanceToSquared(c.x[0]!) > 1.5) this.inited = false;
+    });
+  }
+  private applyCloth() {
+    this.each(c => { c.parent.getWorldQuaternion(tq); const wq = Qn().copy(tq), inv = Qn(); let prev = tv.copy(c.lp[0]!).applyMatrix4(c.parent.matrixWorld).clone();
+      for (let i = 0; i < c.b.length; i++) { inv.copy(wq).invert(); const rw = Qn().copy(wq).multiply(c.lq[i]!), cp = c.lp[i + 1] ?? c.lp[i]!, rd = tv2.copy(cp).applyQuaternion(rw).normalize(), cur = tv3.copy(c.x[i]!).sub(prev).normalize(); tq3.setFromUnitVectors(rd, cur); rw.premultiply(tq3); c.b[i]!.quaternion.copy(inv.multiply(rw)); wq.copy(rw); prev = c.x[i]!; } });
+  }
+  teleport() { this.inited = false; }
+  dispose() { this.cm.mat.dispose(); this.root.removeFromParent(); }
+}
+void tm; void one;

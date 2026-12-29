@@ -12,7 +12,7 @@ export const BUFFER_FRAMES = 9;            // 輸入緩衝 150ms
 export const PARRY_FRAMES = 9;             // 精準格擋窗 150ms
 const DODGE = { frames: 27, i0: 2, i1: 15, dist: 3.5, cancelAt: 17 };
 const STAGGER = 130, STAGGER_BONUS = 1.5;
-const RUN = 4.7, WALK = 1.9;
+const RUN = 4.7, WALK = 1.6;
 
 export type ActorState = 'free' | 'attack' | 'dodge' | 'guard' | 'hurt' | 'stagger' | 'drink' | 'dead' | 'yield';
 export interface PlayerInput {

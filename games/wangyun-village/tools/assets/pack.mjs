@@ -35,22 +35,20 @@ async function chars(src, only) {
   }
 }
 /** 動作：同骨架的片段併成一檔。只留旋轉與骨盆位移，其餘骨長由各角色自己決定。 */
+/** 動作合輯：[u32 JSON 長][JSON][對齊 4][u16 時間（1/1920 秒）][i16 四元數][f32 位移]。只留旋轉與根骨位移。 */
 async function anims(src, out, list, rootBones) {
-  const doc = new Document(), buf = doc.createBuffer(), base = await io.read(path.join(src, list[0][1] + '.glb')), nodes = {}, scene = doc.createScene();
-  const skin = base.getRoot().listSkins()[0], joints = skin ? skin.listJoints() : base.getRoot().listNodes();
-  for (const j of joints) nodes[j.getName()] = doc.createNode(j.getName()).setTranslation(j.getTranslation()).setRotation(j.getRotation()).setScale(j.getScale());
-  for (const j of joints) for (const c of j.listChildren()) if (nodes[c.getName()]) nodes[j.getName()].addChild(nodes[c.getName()]);
-  for (const j of joints) if (!joints.some(q => q.listChildren().includes(j))) scene.addChild(nodes[j.getName()]);
-  for (const [name, file, t0 = 0, t1 = 1e9] of list) {
-    const d = await io.read(path.join(src, file + '.glb')), a = d.getRoot().listAnimations().sort((x, y) => y.listChannels().length - x.listChannels().length)[0]; if (!a) throw new Error('no anim ' + file); const A = doc.createAnimation(name);
+  const base = await io.read(path.join(src, list[0] + '.glb')), skin = base.getRoot().listSkins()[0], js = skin.listJoints(), id = new Map(js.map((j, i) => [j.getName(), i]));
+  const bones = js.map(j => { const p = js.findIndex(q => q.listChildren().includes(j)), r = v => +v.toFixed(5); return [j.getName(), p, j.getTranslation().map(r), j.getRotation().map(r)]; }), T = [], Q = [], P = [], clips = [];
+  for (const name of list) {
+    const d = await io.read(path.join(src, name + '.glb')), a = d.getRoot().listAnimations().sort((x, y) => y.listChannels().length - x.listChannels().length)[0], tr = []; let dur = 0; await d.transform(resample({ tolerance: 4e-4 }));
     for (const ch of a.listChannels()) {
-      const tn = ch.getTargetNode()?.getName(), tp = ch.getTargetPath(); if (!nodes[tn] || tp === 'scale' || (tp === 'translation' && !rootBones.includes(tn))) continue;
-      const s = ch.getSampler(), T = s.getInput().getArray(), V = s.getOutput().getArray(), k = V.length / T.length, keep = [...T.keys()].filter(i => T[i] >= t0 - 1e-4 && T[i] <= t1 + 1e-4); if (keep.length < 1) continue;
-      const S = doc.createAnimationSampler().setInterpolation(s.getInterpolation() === 'CUBICSPLINE' ? 'LINEAR' : s.getInterpolation()).setInput(doc.createAccessor().setType('SCALAR').setArray(Float32Array.from(keep, i => T[i] - Math.max(t0, 0))).setBuffer(buf)).setOutput(doc.createAccessor().setType(k === 4 ? 'VEC4' : 'VEC3').setArray(Float32Array.from(keep.flatMap(i => [...V.slice(i * k, i * k + k)]))).setBuffer(buf));
-      A.addSampler(S).addChannel(doc.createAnimationChannel().setTargetNode(nodes[tn]).setTargetPath(tp).setSampler(S));
-    }
+      const n = ch.getTargetNode()?.getName(), tp = ch.getTargetPath(), b = id.get(n); if (b === undefined || tp === 'scale' || (tp === 'translation' && !rootBones.includes(n))) continue; const s = ch.getSampler(), t = s.getInput().getArray(), o = s.getOutput(); let cnt = t.length; dur = Math.max(dur, t[cnt - 1]);
+      const get = i => { const e = []; o.getElement(i, e); return e; }; if (tp === 'rotation') { const f = get(0); if ([...t.keys()].every(i => Math.abs(get(i).reduce((s, v, k) => s + v * f[k], 0)) > 0.999999)) cnt = 1; }
+      for (let i = 0; i < cnt; i++) { T.push(Math.round(t[i] * 1920)); const e = get(i); if (tp === 'rotation') { const l = Math.hypot(...e); Q.push(...e.map(v => Math.round(v / l * 32767))); } else P.push(...e); } tr.push([b, tp === 'rotation' ? 0 : 1, cnt]);
+    } clips.push([name, +dur.toFixed(4), tr.flat()]);
   }
-  await doc.transform(resample({ tolerance: 4e-4 }), dedup()); await write(doc, out, {}, true);
+  let h = Buffer.from(JSON.stringify({ bones, clips, nt: T.length, nq: Q.length, np: P.length })); const pad = b => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, 32)]); h = pad(h); const len = Buffer.alloc(4); len.writeUInt32LE(h.length);
+  const f = path.join(OUT, out); await fs.writeFile(f, Buffer.concat([len, h, pad(Buffer.from(Uint16Array.from(T).buffer)), pad(Buffer.from(Int16Array.from(Q).buffer)), Buffer.from(Float32Array.from(P).buffer)])); console.log(out, await kb(f));
 }
 async function plants(src) {
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene();
@@ -66,7 +64,7 @@ spell-simple-enter spell-simple-shoot spell-simple-idle spell-simple-exit power-
 import { existsSync } from "node:fs";
 const [cmd, src, extra] = process.argv.slice(2);
 if (cmd === 'chars') await chars(src, extra?.split(','));
-if (cmd === 'anims') { await anims(src + '/human/animations', 'chars/human_anims.glb', HUMAN.map(n => [n, n]), ['pelvis']); await anims(src + '/fox/animations', 'chars/beast_anims.glb', 'idle idle-alert walk trot run bark bite sneak howl death sleep shake-off jump sit scratch-ear'.split(' ').map(n => [n, n]), ['root', 'hips']); await anims(src + '/bird/animations', 'chars/bird_anims.glb', 'flap glide idle hop walk take-off land'.split(' ').map(n => [n, n]), ['root', 'hips']); }
+if (cmd === 'anims') { await anims(src + '/human/animations', 'chars/human.anim', HUMAN, ['pelvis']); await anims(src + '/fox/animations', 'chars/beast.anim', 'idle idle-alert walk trot run bark bite sneak howl death sleep shake-off jump sit scratch-ear'.split(' '), ['root', 'hips']); await anims(src + '/bird/animations', 'chars/bird.anim', 'flap glide idle hop walk take-off land'.split(' '), ['root', 'hips']); }
 if (cmd === 'plants') await plants(src);
 if (cmd === 'rocks') { const d = await io.read(src); await write(d, 'env/rocks.glb', { quantizePosition: 13 }); }
 if (cmd === 'atlas') { await tex(src + '/env/foliage_a.png', 'env/foliage_a.ktx2', { srgb: true, q: 190 }); await tex(src + '/env/foliage_n.png', 'env/foliage_n.ktx2', { srgb: false, q: 90 }); await tex(src + '/face_atlas.png', 'chars/atlas.ktx2', { srgb: true, q: 200 }); await fs.copyFile(src + '/env/foliage.json', path.join(OUT, 'env/foliage.json')); }

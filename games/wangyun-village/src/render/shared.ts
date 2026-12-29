@@ -7,7 +7,7 @@ export const U = {
   uFogCol: { value: new THREE.Color(0.7, 0.75, 0.78) }, uFogSun: { value: new THREE.Color(1, 0.85, 0.7) },
   uFog: { value: new THREE.Vector4(0.008, 0.05, 0, 3.5) },   // 遠霧密度、地霧密度、地霧底高、地霧衰減高
   uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.35 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
-  uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
+  uWin: { value: new THREE.Color(0, 0, 0) }, uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
 };
 export type Shared = typeof U;
 
@@ -24,7 +24,7 @@ float mistAmt(vec3 w){
   float patchy=.55+.9*vn(w.xz*.045+vec2(uTime*.018,uTime*.011));
   return min(uFogMax,1.-exp(-L*uFog.x-min(L,140.)*uFog.y*avg*patchy));
 }
-vec3 mistCol(vec3 dir){ float s=max(dot(dir,uSunDir),0.); return mix(uFogCol,uFogSun,.65*pow(s,3.)+.35*pow(s,18.)); }
+vec3 mistCol(vec3 dir){ float s=max(dot(dir,uSunDir),0.); return mix(uFogCol,uFogSun,.45*pow(s,4.)+.40*pow(s,18.)); }
 vec3 applyMist(vec3 c,vec3 w){ return mix(c,mistCol(normalize(w-uEye)),mistAmt(w)); }`;
 export const WIND = /* glsl */`
 uniform vec4 uWind;
