@@ -117,7 +117,10 @@ export class Kit {
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv'), st = this.n, ix = g.getIndex(); for (let i = 0; i < p.count; i++) this.vert(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, s, o.ao?.(p.getX(i), p.getY(i), p.getZ(i)) ?? 1);
     if (ix) for (let i = 0; i < ix.count; i += 3) this.tri(st + ix.getX(i), st + ix.getX(i + 1), st + ix.getX(i + 2)); else for (let i = 0; i < p.count; i += 3) this.tri(st + i, st + i + 1, st + i + 2);
   }
+  /** 以頂點法線為準統一三角形繞向：掃掠與鏡射會讓部分面反掉，單面材質會看穿、雙面材質會變成掠射反光。 */
+  private wind() { const P = this.pos, N = this.nrm, I = this.idx; for (let t = 0; t < I.length; t += 3) { const a = I[t]!, b = I[t + 1]!, c = I[t + 2]!, ax = P[a * 3]!, ay = P[a * 3 + 1]!, az = P[a * 3 + 2]!, ex = P[b * 3]! - ax, ey = P[b * 3 + 1]! - ay, ez = P[b * 3 + 2]! - az, fx = P[c * 3]! - ax, fy = P[c * 3 + 1]! - ay, fz = P[c * 3 + 2]! - az; const nx = N[a * 4]! + N[b * 4]! + N[c * 4]!, ny = N[a * 4 + 1]! + N[b * 4 + 1]! + N[c * 4 + 1]!, nz = N[a * 4 + 2]! + N[b * 4 + 2]! + N[c * 4 + 2]!; if ((ey * fz - ez * fy) * nx + (ez * fx - ex * fz) * ny + (ex * fy - ey * fx) * nz < 0) { I[t + 1] = c; I[t + 2] = b; } } }
   build(): THREE.BufferGeometry {
+    this.wind();
     const g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.nrm.slice(0, n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
     g.setAttribute('aT', new THREE.BufferAttribute(this.at.slice(0, n * 4), 4)); g.setAttribute('aC', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx) : new Uint32Array(this.idx), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }

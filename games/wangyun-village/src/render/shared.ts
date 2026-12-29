@@ -1,6 +1,8 @@
 // 全場共用的 uniform 與 GLSL：霧、風、燈光脈動、濕度。所有材質都經過 patch()，天色一變全部同步。
 import * as THREE from 'three';
 
+// 點光貼近時不讓亮度衝到無限大：以 1/(d^k+0.8) 取代 1/d^k，爐口與燈籠旁的臉不會燒白。
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '1.25 / ( pow( lightDistance, decayExponent ) + 0.8 )');
 export const U = {
   uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, // 風向 xz、強度、陣風相位
   uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4) }, uSunCol: { value: new THREE.Color(1, 1, 1) },

@@ -19,6 +19,7 @@ export const FOOTPRINT: Record<string, [number, number] | [number]> = {
 };
 /** 亭子四柱離中心的距離。 */
 const TALL = new Set(['stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'rock_l', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'dead_pine', 'pine']);
+const MID: Record<string, number> = { rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6 };
 export const PAVILION = 1.75;
 export const TREE_R: Record<string, number> = { tree_a: 0.42, tree_b: 0.42, pine_a: 0.4, pine_b: 0.4, plum: 0.32, willow: 0.5, rock: 0.8 };
 
@@ -88,9 +89,9 @@ export function spaceOf(zoneId: string, zone: Zone, layout = layoutOf(zoneId, zo
   const cs: Collider[] = [...zone.colliders];
   for (const b of layout.buildings) if (!b.open) cs.push({ box: [b.x, b.z, b.w + 1.0, b.d + 1.0], rot: b.rot, h: 3.2 * b.floors + 2 });
   for (const p of layout.props) {
-    if (p.k === 'pavilion') { const a = p.rot ?? 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) cs.push({ circle: [p.x + (Math.cos(a) * sx + Math.sin(a) * sz) * PAVILION, p.z + (-Math.sin(a) * sx + Math.cos(a) * sz) * PAVILION, 0.24] }); continue; }
+    if (p.k === 'pavilion') { const a = p.rot ?? 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) cs.push({ circle: [p.x + (Math.cos(a) * sx + Math.sin(a) * sz) * PAVILION, p.z + (-Math.sin(a) * sx + Math.cos(a) * sz) * PAVILION, 0.24] }); cs.push({ box: [p.x - Math.sin(a) * PAVILION, p.z - Math.cos(a) * PAVILION, 3.4, 0.4], rot: a, h: 1.1 }); continue; }
     const f = FOOTPRINT[p.k], s = p.s ?? 1; if (!f || (f.length === 2 && f[0] === 0)) continue;
-    const h = TALL.has(p.k) ? 3 : 1.1; // 矮物不擋鏡頭與視線
+    const h = TALL.has(p.k) ? 3 : (MID[p.k] ?? 1.1); // 矮物不擋鏡頭與視線
     cs.push(f.length === 1 ? { circle: [p.x, p.z, f[0] * s], h } : { box: [p.x, p.z, f[0] * s, f[1] * s], rot: p.rot ?? 0, h });
   }
   for (const t of layout.trees) { const r = TREE_R[t.k]; if (r) cs.push({ circle: [t.x, t.z, r * t.s] }); }
@@ -99,5 +100,7 @@ export function spaceOf(zoneId: string, zone: Zone, layout = layoutOf(zoneId, zo
     for (const sx of [-1, 1]) cs.push({ box: [STEPS.x + sx * (STEPS.w / 2 + 7.2), -17.4, 14.2, 0.9], h: 3 }, { box: [STEPS.x + sx * (STEPS.w / 2 + 0.25), -15, 0.5, 5] , h: 3 });
     for (const sx of [-1, 1]) cs.push({ box: [BRIDGE.x + sx * (BRIDGE.w / 2 + 0.1), BRIDGE.z, 0.24, BRIDGE.len], h: 1 });
   }
-  return new Space(cs, layout.terrain.height, layout.terrain.walkable);
+  // 亭子有台基：站上去腳要踩在磚面，邊緣留一階緩坡。
+  const pv = layout.props.filter(p => p.k === 'pavilion').map(p => ({ x: p.x, z: p.z, c: Math.cos(p.rot ?? 0), s: Math.sin(p.rot ?? 0), y: layout.terrain.ground(p.x, p.z) + 0.43 })); const height = !pv.length ? layout.terrain.height : (x: number, z: number) => { let y = layout.terrain.height(x, z); for (const q of pv) { const dx = x - q.x, dz = z - q.z, e = Math.max(Math.abs(dx * q.c - dz * q.s), Math.abs(dx * q.s + dz * q.c)); if (e < 2.95) y = Math.max(y, e < 2.5 ? q.y : y + (q.y - y) * (2.95 - e) / 0.45); } return y; };
+  return new Space(cs, height, layout.terrain.walkable);
 }

@@ -28,7 +28,7 @@ export const LOOKS: Record<string, ZoneLook> = {
 };
 const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
 export class ZoneView {
-  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; private own: { dispose(): void }[] = []; lib: Lib;
+  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; cloths: Out['cloths'] = []; private own: { dispose(): void }[] = []; lib: Lib;
   constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {
     this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
     this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
@@ -56,7 +56,7 @@ export class ZoneView {
       const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); this.group.add(this.petals);
     }
     for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
-    const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
+    const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths; const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 500 : 1400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
   }
   update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, force = false) { this.flora.update(cam, hero, force); this.rainM.visible = rain > 0.02; if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
   dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }

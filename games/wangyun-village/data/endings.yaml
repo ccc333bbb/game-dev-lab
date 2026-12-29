@@ -36,3 +36,12 @@ common:
     - { scene: village_dawn, when: { quest: kite, stage: remade }, text: 有一只紙鳶越過祠堂，肚皮上寫著半句詩。書生追著它跑出了村口，那年他考上了。 }
     - { scene: village_dawn, when: { quest: chess, stage: solved }, text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
     - { scene: village_dawn, when: { quest: tea, stage: swindled }, text: 許掌櫃始終沒提那包粗茶的事。只是後來每回給你倒的，都是白水。 }
+# 開場與結局共用同一套演出頁
+opening:
+  name: 望雲
+  pages:
+    - { scene: black, text: 師父走的那夜，下著雪。 }
+    - { scene: black, text: 他把一截斷了的劍穗塞進我手裡，說：望雲村若再起劍聲，替我去看一眼。 }
+    - { scene: trail, text: 我問他，那是什麼地方。 }
+    - { scene: overview, text: 他想了很久。說，是個有霧的地方。茶很好。 }
+    - { scene: gate_in, text: 我走了十九天。第二十天卯時，霧裡有燈。 }

@@ -33,7 +33,7 @@ class Trail {
     for (let j = 0; j < n; j++) { const x = Math.min(m - 1.0001, j / (n - 1) * (m - 1)), i = Math.floor(x), u = x - i, o = j * 6; (['x', 'y', 'z'] as const).forEach((k, q) => { this.pos[o + q] = cr(this.A, i, u, k); this.pos[o + 3 + q] = cr(this.B, i, u, k); }); const age = Math.min(1, (t - (this.T[i]! * (1 - u) + this.T[Math.min(m - 1, i + 1)]! * u)) / 0.17); this.uv.set([age, 0, age, 1], j * 4); } this.g.attributes.position!.needsUpdate = this.g.attributes.uv!.needsUpdate = true; }
 }
 /** 地面貼花：預警扇形／直線／圓、火域、水紋、落雷焦痕。貼著地形起伏。 */
-const DECAL_FS = `varying vec2 v; varying vec3 vW; uniform vec4 uS; uniform vec4 uC; uniform float uK,uM,uTime; ${NOISE} ${FOG}
+const DECAL_FS = `varying vec2 v; varying vec3 vW; uniform vec4 uS; uniform vec4 uC; uniform float uK,uM; ${NOISE} ${FOG}
 void main(){ vec2 p=v; float r=length(p),a=0.; vec3 c=uC.rgb; float n=fbm3(vW.xz*3.1),add=0.;
 if(uM<.5){ float an=abs(atan(p.x,p.y)); float in_=smoothstep(uS.y+.02,uS.y-.03,an)*smoothstep(1.,.985,r); float front=smoothstep(.06,.0,abs(r-uK))*in_; float rim=in_*(smoothstep(.93,.985,r)+smoothstep(uS.y-.07,uS.y-.02,an)); a=in_*(.10+.30*step(r,uK))*(.6+.6*n)+rim*.55+front*.7; }
 else if(uM<1.5){ float in_=step(abs(p.x),1.)*step(0.,p.y)*step(p.y,1.); float rim=in_*(smoothstep(.86,.97,abs(p.x))+smoothstep(.985,.998,p.y)); a=in_*(.10+.30*step(p.y,uK))*(.6+.6*n)+rim*.55+in_*smoothstep(.03,.0,abs(p.y-uK))*.7; }

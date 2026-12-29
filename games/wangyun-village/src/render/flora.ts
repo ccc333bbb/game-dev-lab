@@ -11,12 +11,14 @@ import { splat } from './ground.ts';
 import type { TierSpec } from './gfx.ts';
 
 const WINDV = (k: string) => `{ vec4 o_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n o_=instanceMatrix*o_;\n#endif\n vec3 w_=(modelMatrix*o_).xyz; vec3 q_=windAt(w_,${k});\n#ifdef USE_INSTANCING\n q_=transpose(mat3(instanceMatrix))*q_/dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz);\n#endif\n transformed+=q_; }`;
+/** 鏡頭到主角之間、以及貼近鏡頭的枝葉以網點溶掉，不擋視線。 */
+const FADE = `if(uHero.y>-50.){ vec3 e=cameraPosition, h=uHero+vec3(0.,1.05,0.), s=h-e; float L=length(s), t=clamp(dot(vW-e,s)/(L*L),0.,1.); float d=length(vW-(e+s*t)), r=mix(1.5,.95,t); float f=1.-smoothstep(r*.55,r,d)*1.; f=max(f*step(t,.93),1.-smoothstep(.9,2.1,length(vW-e))); float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(f>g*.98+.01) discard; }`;
 export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
   const sway = WINDV('color.b,color.a*.34'), push = `{ vec4 h_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n h_=instanceMatrix*h_; vec2 dh=h_.xz-uHero.xz; float k_=smoothstep(.75,.15,length(dh))*step(abs(h_.y-uHero.y),1.1)*color.a; vec2 pd=normalize(dh+1e-4)*k_*.45; vec3 pl=transpose(mat3(instanceMatrix))*vec3(pd.x,-k_*.18,pd.y); transformed+=pl/dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz);\n#endif\n }`;
   const mk = (grass: boolean) => patch(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.78, side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.02, alphaToCoverage: true }), {
     key: 'leaf' + grass, uniforms: { tNl: { value: nmap }, uWet: U.uWet, uHero: U.uHero }, vPars: `uniform vec3 uHero; varying float vH;`, vMain: `vH=position.y; ${sway} ${grass ? push : ''}`,
-    fPars: 'uniform sampler2D tNl; uniform float uWet; varying float vH; float lAo;',
-    fMap: `{ vec2 ts=vec2(textureSize(map,0)); vec2 dx=dFdx(vMapUv*ts),dy=dFdy(vMapUv*ts); float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=diffuseColor.a*(1.+mip*.28); float fw=max(fwidth(a),.0001); diffuseColor.a=clamp((a-.42)/fw+.5,0.,1.); }`,
+    fPars: 'uniform sampler2D tNl; uniform float uWet; uniform vec3 uHero; varying float vH; float lAo;',
+    fMap: `{ vec2 ts=vec2(textureSize(map,0)); vec2 dx=dFdx(vMapUv*ts),dy=dFdy(vMapUv*ts); float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=diffuseColor.a*(1.+mip*.28); float fw=max(fwidth(a),.0001); diffuseColor.a=clamp((a-.42)/fw+.5,0.,1.); ${grass ? '' : FADE} }`,
     fRough: 'roughnessFactor=mix(.72,.38,uWet);',
     fNormal: `{ vec3 n0=normalize(vNormal); vec3 tx=texture2D(tNl,vMapUv).xyz*2.-1.; vec3 sv=(viewMatrix*vec4(uSunDir,0.)).xyz; normal=normalize(n0+vec3(tx.xy*.55,0.)+sv*${grass ? '.55' : '.42'}); }`,
     fEnd: '',

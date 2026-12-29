@@ -50,6 +50,6 @@ export function heldMaterial(glow = { value: new THREE.Vector4() }): THREE.MeshS
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide }), { key: 'held', uniforms: { uGlow: glow },
     vPars: 'attribute vec4 aT,aC; varying vec4 vT,vC; varying vec3 vR;', vMain: 'vT=aT; vC=aC; vR=position;', fPars: 'varying vec4 vT,vC; varying vec3 vR; uniform vec4 uGlow; float hL,hH;',
     fMap: `{ hL=mod(floor(vT.x+.5),32.); vec3 c=pow(vC.rgb,vec3(2.2)); float a=vn(vR.xy*vec2(60.,9.)+vR.z*31.),b=vn(vR.xy*vec2(240.,240.)+vR.z*200.); if(hL==${LY.iron}.){ c*=.82+.3*a; float r=smoothstep(.62,.9,fbm3(vR.xy*vec2(26.,12.)+vR.z*9.)); c=mix(c,vec3(.10,.055,.03),r*.35*step(.5,vC.a*2.)); hH=a*.4; } else if(hL==${LY.furn}.){ c*=.7+.55*vn(vec2(vR.x*90.+vR.z*90.,vR.y*7.)); hH=b*.4; } else if(hL==${LY.plaster}.){ c*=.86+.22*vn(vR.xy*40.); hH=0.; } else { c*=.68+.5*b; hH=b*1.4; } diffuseColor.rgb=c; }`,
-    fRough: `roughnessFactor=hL==${LY.iron}.? .30+.18*hH : hL==${LY.furn}.? .34 : hL==${LY.plaster}.? .20 : .88; metalnessFactor=hL==${LY.iron}.? .92 : 0.;`,
+    fRough: `roughnessFactor=hL==${LY.iron}.? .30+.18*hH : hL==${LY.furn}.? .46 : hL==${LY.plaster}.? .20 : .88; metalnessFactor=hL==${LY.iron}.? .92 : 0.;`,
     fEmis: `if(uGlow.a>0.&&hL==${LY.iron}.&&vR.y>.085) totalEmissiveRadiance=uGlow.rgb*uGlow.a*(.5+.5*sin(vR.y*14.-uTime*3.));`, fAO: 'if(metalnessFactor>.5) reflectedLight.indirectSpecular+=uFogCol*.10*material.specularColor;' });
 }

@@ -1,17 +1,21 @@
-import * as THREE from 'three';
+// 進入點：載入、主迴圈、畫質。網址帶 ?view 時改開場景檢視器（tools/shoot.mjs 用）；帶 ?test 時把物件掛到 window 供自動通關使用。
 import { DATA } from './data/index.ts';
+import { GameAudio } from './audio.ts';
+import { Game } from './game.ts';
 import { Assets } from './render/assets.ts';
+import { Director } from './render/director.ts';
+import { Doll } from './render/doll.ts';
 import { Gfx } from './render/gfx.ts';
 import { Sky } from './render/sky.ts';
-import { U } from './render/shared.ts';
-import { LampPool, loadLib, ZoneView } from './render/zoneview.ts';
+import { Ui } from './ui/ui.ts';
 
-const cv = document.createElement('canvas'); document.body.style.cssText = 'margin:0;overflow:hidden;background:#111'; cv.style.cssText = 'width:100vw;height:100vh;display:block'; document.body.append(cv);
-const gfx = new Gfx(cv); gfx.sky = new Sky(gfx.renderer, gfx.scene); gfx.setTier('high'); gfx.resize(innerWidth, innerHeight);
-const assets = new Assets(gfx.renderer); const lib = await loadLib(assets, gfx); const lamps = new LampPool(gfx.scene, gfx); let view: ZoneView | null = null;
-(window as never as Record<string, unknown>).shoot = (zone: string, shot: string, hour: number, rain = 0, time = 12) => {
-  const t0 = performance.now(); if (view?.id !== zone) { view?.dispose(); view = new ZoneView(zone, DATA.zones[zone]!, lib, gfx); gfx.scene.add(view.group); } const s = view.zone.shots[shot]!; const t1 = performance.now();
-  U.uTime.value = time; U.uWind.value.w = time; U.uWet.value = rain; gfx.sky.set(hour, rain, view.look); const c = gfx.camera; c.fov = s.fov ?? 50; c.position.set(...s.eye); c.lookAt(...s.look); c.updateProjectionMatrix(); c.updateMatrixWorld(); const dir = new THREE.Vector3(); c.getWorldDirection(dir); const hero = s.player ? new THREE.Vector3(s.player[0], 0, s.player[1]) : c.position.clone().addScaledVector(dir, 6); U.uHero.value.set(0, -99, 0); view.update(c, hero, rain, true); lamps.update(view.lamps, c.position, hero, 1, true); gfx.render(); return { build: Math.round(t1 - t0), ...gfx.stats, lamps: view.lamps.length };
-};
-(window as never as Record<string, unknown>).sheet = async (o: Parameters<typeof import('./debug.ts')['sheet']>[3]) => { const m = await import('./debug.ts'); (window as never as { shoot(z: string, s: string, h: number): void }).shoot('arena', 'wide', 9); return m.sheet(assets, gfx, view!, o); };
-(window as never as Record<string, unknown>).ready = true;
+const q = new URLSearchParams(location.search);
+async function start() {
+  const ui = new Ui(DATA), cv = document.getElementById('view') as HTMLCanvasElement; let gfx: Gfx; try { gfx = new Gfx(cv); } catch { ui.fail('這個瀏覽器開不了 WebGL 2。請更新瀏覽器，或開啟硬體加速。'); return; }
+  gfx.sky = new Sky(gfx.renderer, gfx.scene); const assets = new Assets(gfx.renderer), dir = new Director(gfx, assets, DATA), audio = new GameAudio(), game = new Game(DATA, dir, ui, audio, cv); ui.attach(game); audio.volumes(game.opt); const coarse = matchMedia('(pointer: coarse)').matches; game.guess = coarse ? 'mid' : 'high'; const tier = q.get('tier') as 'low' | 'mid' | 'high' | null; if (tier) { game.opt.tier = tier; game.freezeTier(); } gfx.setTier(game.opt.tier === 'auto' ? game.guess : game.opt.tier);
+  const fit = () => gfx.resize(innerWidth, innerHeight); fit(); addEventListener('resize', fit); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, () => audio.unlock(), { passive: true }); addEventListener('contextmenu', e => e.preventDefault());
+  await dir.load(['hero', 'fubo', 'innkeeper'], k => ui.progress(0.08 + k * 0.82)); await dir.dress(game.core); dir.doll = new Doll(gfx); await game.title(); ui.progress(1); gfx.render(); let last = performance.now(); const step = (now: number) => { const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now; game.frame(now); draw(dt); }; const draw = (dt: number) => { if (dir.dollOn) { dir.doll!.sync(game.core, dir.chars); dir.doll!.render(dt); } else gfx.render(); };
+  let manual = false; const loop = (now: number) => { if (!manual) step(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.suspend(true); if (game.mode === 'play') game.open('gear'); } else audio.suspend(false); });
+  if (q.has('test')) { game.freezeTier(); (window as never as Record<string, unknown>).__wy = { game, dir, gfx, ui, audio, manual(on: boolean) { manual = on; last = performance.now(); }, step(dt: number, n = 1, render = true) { for (let i = 0; i < n; i++) game.tick(dt); if (render) draw(dt); } }; }
+}
+if (q.has('view')) { document.getElementById('ui')!.remove(); document.getElementById('view')!.remove(); void import('./viewer.ts'); } else void start().catch(e => { console.error(e); const t = document.querySelector('.boot .tip'); if (t) t.textContent = '載入失敗，請重新整理。' + String((e as Error).message ?? e); });
