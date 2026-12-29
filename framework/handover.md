@@ -19,6 +19,7 @@ three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。
 - 分支與 PR：`task/wangyun-foundation`（PR #1）→ `task/wangyun-slice`（PR #2，疊在 #1 上）。都還沒合併，合併由 owner 決定。
 - 看得到的東西改完一定要截圖看：`npm run build && npm run shoot`；戰鬥與走動用 `npm run clip` 逐格錄。容器只有軟體算圖，幀率不算數。
 - 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
+- 狼與村狗沿骨架放樣（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
 - 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
 
 ## 架構地圖

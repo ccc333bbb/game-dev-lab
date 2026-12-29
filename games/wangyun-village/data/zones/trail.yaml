@@ -66,7 +66,16 @@ layout:
     - { k: signpost, x: -4.6, z: 21.6, rot: 0.9, t: 山泉 }
     - { k: log, x: 9.2, z: 3.4, rot: 2.3, l: 2.6 }
     - { k: stump, x: 17.6, z: 3.0 }
-    - { k: cairn, x: 20.6, z: -5.8 }
+    - { k: cairn, x: 20.1, z: -5.6 }
+    - { k: incense, x: 20.5, z: -2.2, rot: -1.571, s: 0.8 }
+    - { k: stone_lantern, x: 19.2, z: 1.9 }
+    - { k: prayer_rail, x: 17.90, z: -9.73, rot: -0.441 }
+    - { k: prayer_rail, x: 19.60, z: -8.70, rot: -0.644 }
+    - { k: prayer_rail, x: 20.90, z: -7.25, rot: -1.039 }
+    - { k: prayer_rail, x: 21.65, z: -5.45, rot: -1.313 }
+    - { k: prayer_rail, x: 21.98, z: -3.50, rot: -1.496 }
+    - { k: prayer_rail, x: 22.00, z: -1.50, rot: -1.621 }
+    - { k: prayer_rail, x: 21.57, z: 0.43, rot: -1.956 }
     - { k: log, x: -4.6, z: -31.2, rot: 1.9 }
     - { k: log, x: -11.6, z: -33.4, rot: 0.6 }
     - { k: stump, x: -2.0, z: -33.4 }
@@ -76,6 +85,6 @@ layout:
     - { k: stone_lantern, x: -0.4, z: -63.0 }
 shots:
   entry: { eye: [2.4, 3.4, 64.5], look: [-2, 3.6, 42], fov: 52, player: [0.6, 57, 3.14] }
-  cliff: { eye: [13.6, 9.6, 1.6], look: [24, 8.4, -16], fov: 54 }
+  cliff: { eye: [16.9, 9.45, 1.2], look: [21.6, 8.5, -9.5], fov: 54 }
   camp: { eye: [2.6, 15.4, -19.6], look: [-11, 11.8, -29], fov: 50 }
   stele: { eye: [-0.6, 18.4, -48.2], look: [-9.6, 16.4, -60], fov: 50 }

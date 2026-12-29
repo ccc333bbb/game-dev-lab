@@ -68,6 +68,7 @@ export function roof(k: Kit, o: RoofSpec) {
   if (t0 === 0) for (const sx of [1, -1]) {
     const x = sx * (Wg / 2 - (hip ? 0.12 : 0.62)), te = Math.min(tb, 0.92), pts: V3[] = []; for (let i = 0; i <= 8; i++) { const t = te * (1 - i / 8); pts.push([x, Y(t) - 0.13, sx > 0 ? t * D / 2 : -t * D / 2]); } for (let i = 1; i <= 8; i++) { const t = te * i / 8; pts.push([x, Y(t) - 0.13, sx > 0 ? -t * D / 2 : t * D / 2]); }
     const surf = o.gableWall ?? S('plank', WOOD, { ao: 0.8 }), c: V3 = [x, (Y(0) + Y(te)) / 2 - 0.2, 0]; for (let i = 0; i + 1 < pts.length; i++) k.poly([c, pts[i]!, pts[i + 1]!], surf, [sx, 0, 0], [[0, 0, 1], [0, 1, 0]]); k.poly([c, pts[pts.length - 1]!, pts[0]!], surf, [sx, 0, 0], [[0, 0, 1], [0, 1, 0]]);
+    if (hip) k.box(sx * (Wg / 2 - 0.05), Y(te) - 0.11, 0, 0.26, 0.1, te * D + 0.16, S('timber', DARK)); // 山花腳與側坡之間的縫
     if (!hip) { k.beam([x + sx * 0.02, Y(te) - 0.2, -te * D / 2], [x + sx * 0.02, Y(te) - 0.2, te * D / 2], 0.12, 0.2, S('timber', WOOD)); k.beam([x + sx * 0.02, Y(te) - 0.2, 0], [x + sx * 0.02, Y(0) - 0.2, 0], 0.12, 0.14, S('timber', WOOD)); }
     for (const sg of [1, -1]) k.sweep(Array.from({ length: 8 }, (_, i) => { const q = main(sx * (Wg / 2 - 0.02), (hip ? tb * 0.98 : 0.985) * i / 7, sg); return [q[0], q[1] - 0.13, q[2]] as V3; }), [[0.03, -0.17], [0.03, 0.08], [-0.03, 0.08], [-0.03, -0.17], [0.03, -0.17]], S('timber', DARK));
     k.in(sx * (Wg / 2 + 0.03), Y(0) - 0.32, 0, 0, () => { k.box(0, 0, 0, 0.04, 0.3, 0.16, S('timber', DARK)); k.box(0, -0.17, 0, 0.04, 0.14, 0.3, S('timber', DARK)); }); // 懸魚
