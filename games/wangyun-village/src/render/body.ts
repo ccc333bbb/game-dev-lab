@@ -36,7 +36,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }
   else if(kd==9.){ float hx=vR.x*1.1+vR.z*.9; float s=vn(vec2(hx*170.,vR.y*20.))*.45+vn(vec2(hx*430.+vR.y*30.,vR.y*34.))*.55; hB=s*3.; c=base*(.50+.95*s)*(.82+.36*vn(vR.xy*9.)); }
   else c=base*(.86+.26*vn(rp*40.));
-  if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ float nd=smoothstep(.65,1.65,length(vViewPosition)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
+  if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ float nd=smoothstep(.65,1.65,length(vViewPosition)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
   if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); diffuseColor=vec4(c,al); }`,
     fRough: `roughnessFactor=kd<.5? .56 : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
     /* 衣褶被推開後，看得見的面可能帶著背對鏡頭的法線：彎回可見側，免得出現黑條 */
@@ -47,7 +47,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(normal,vd),0.,1.), rim=pow(1.-ndv,3.5); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float sky=clamp(dot(normal,up)*.5+.6,0.,1.);
   if(kd<.5){ vec3 sl=(viewMatrix*vec4(uSunDir,0.)).xyz; float nl=dot(normal,sl); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.06)*reflectedLight.indirectDiffuse*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.02)*(.5+.5*smoothstep(-.3,.3,nl))*(1.-smoothstep(.0,.5,nl))*uFogSun; }
   reflectedLight.indirectDiffuse+=uFogCol*rim*sky*a_*(kd<.5? .10 : .20)*(diffuseColor.rgb*1.6+.12); }`,
-    fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.)*.98+.01; totalEmissiveRadiance+=mix(vec3(.5,.75,.8),vec3(1.),.4)*smoothstep(uDis+.07,uDis,n)*.9; }`,
+    fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.)*.98+.01; totalEmissiveRadiance+=vec3(.42,.70,.74)*pow(smoothstep(uDis+.045,uDis,n),2.)*.7; }`,
     fEnd: 'if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
   });
   return { mat, pal, dis, hit, mist, dq, leg, legR, fwd, sit };

@@ -78,16 +78,17 @@ export const CLEARINGS: { id: string; x: number; z: number; r: number; y: number
   { id: 'spring', x: -15, z: 19, r: 4.6, y: 5.0 }, { id: 'pine', x: 19, z: -21, r: 4.0, y: 10.4 }, { id: 'gate', x: 3, z: -82, r: 5.5, y: 19.6 }];
 const NOOKS: [number, number, number, number, number, number][] = [[-2, 21, 4.8, -15, 19, 5.0], [6, -19, 10.2, 19, -21, 10.4]];
 export const TRAIL_HALF = 2.5;
+/** 離山道多遠，以及那裡該有的高度。各路段、空地的高度按遠近混合，交界不會跳階。 */
 export function trailNearest(x: number, z: number): { d: number; y: number } {
-  let d = Infinity, y = 0;
+  let d = Infinity, sw = 0, sy = 0; const put = (q: number, y: number) => { if (q < d) d = q; const w = 1 / (q + 0.7) ** 4; sw += w; sy += w * y; };
   const seg = (ax: number, az: number, ay: number, bx: number, bz: number, by: number, slack: number) => {
     const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    const q = Math.hypot(x - ax - dx * t, z - az - dz * t) + slack; if (q < d) { d = q; y = ay + (by - ay) * t; }
+    put(Math.hypot(x - ax - dx * t, z - az - dz * t) + slack, ay + (by - ay) * t);
   };
   for (let i = 1; i < TRAIL.length; i++) { const a = TRAIL[i - 1]!, b = TRAIL[i]!; seg(...a, ...b, 0); }
   for (const n of NOOKS) seg(...n, 1.1);
-  for (const c of CLEARINGS) { const q = Math.max(0, Math.hypot(x - c.x, z - c.z) - c.r + TRAIL_HALF); if (q < d) { d = q; y = c.y; } }
-  return { d, y };
+  for (const c of CLEARINGS) put(Math.max(0, Math.hypot(x - c.x, z - c.z) - c.r + TRAIL_HALF), c.y);
+  return { d, y: sy / sw };
 }
 const trail: Terrain = {
   ground(x, z) {
