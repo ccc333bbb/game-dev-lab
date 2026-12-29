@@ -18,6 +18,7 @@ export const FOOTPRINT: Record<string, [number, number] | [number]> = {
   sword_l: [0.45], sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], dead_pine: [0.7], pine: [0.45], campfire: [0.7], crate: [0.8, 0.8], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
 };
 /** 亭子四柱離中心的距離。 */
+const TALL = new Set(['stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'rock_l', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'dead_pine', 'pine']);
 export const PAVILION = 1.75;
 export const TREE_R: Record<string, number> = { tree_a: 0.42, tree_b: 0.42, pine_a: 0.4, pine_b: 0.4, plum: 0.32, willow: 0.5, rock: 0.8 };
 
@@ -89,7 +90,8 @@ export function spaceOf(zoneId: string, zone: Zone, layout = layoutOf(zoneId, zo
   for (const p of layout.props) {
     if (p.k === 'pavilion') { const a = p.rot ?? 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) cs.push({ circle: [p.x + (Math.cos(a) * sx + Math.sin(a) * sz) * PAVILION, p.z + (-Math.sin(a) * sx + Math.cos(a) * sz) * PAVILION, 0.24] }); continue; }
     const f = FOOTPRINT[p.k], s = p.s ?? 1; if (!f || (f.length === 2 && f[0] === 0)) continue;
-    cs.push(f.length === 1 ? { circle: [p.x, p.z, f[0] * s] } : { box: [p.x, p.z, f[0] * s, f[1] * s], rot: p.rot ?? 0 });
+    const h = TALL.has(p.k) ? 3 : 1.1; // 矮物不擋鏡頭與視線
+    cs.push(f.length === 1 ? { circle: [p.x, p.z, f[0] * s], h } : { box: [p.x, p.z, f[0] * s, f[1] * s], rot: p.rot ?? 0, h });
   }
   for (const t of layout.trees) { const r = TREE_R[t.k]; if (r) cs.push({ circle: [t.x, t.z, r * t.s] }); }
   for (const b of layout.bamboo) if (h(b.x, b.z) < 0.4) cs.push({ circle: [b.x, b.z, 0.16] });

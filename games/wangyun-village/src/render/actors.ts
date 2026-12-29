@@ -57,7 +57,7 @@ function gripOf(g: GLTF): Record<string, THREE.Matrix4> {
   grips.set(g, r); return r;
 }
 export class Human {
-  body: Body; lib: AnimLib; st: Style; gait = new Gait(); key = ''; time = Math.random() * 20; private kt = 0; held = new Map<string, THREE.Object3D>(); armed = 0; wantArmed = false; private swap = 0; id: string; talking = false; private lastRel = 0; swordTip = new THREE.Vector3(); swordBase = new THREE.Vector3(); sword: string | null = null; hipSword: THREE.Object3D | null = null; ragY = 0; private alt = 0;
+  body: Body; lib: AnimLib; st: Style; gait = new Gait(); key = ''; time = Math.random() * 20; private kt = 0; held = new Map<string, THREE.Object3D>(); armed = 0; wantArmed = false; private swap = 0; id: string; talking = false; private lastRel = 0; swordTip = new THREE.Vector3(); swordBase = new THREE.Vector3(); sword: string | null = null; bladeLen = 0; private alt = 0;
   constructor(public cl: CharLib, id: string, g: GLTF, colors?: string[]) { this.id = id; this.lib = cl.human; this.g = g; this.body = new Body(g, cl.human, cl.atlas, colors ?? (COLORS as Record<string, string[]>)[id] ?? (COLORS as Record<string, string[]>).hero!); this.st = { ...DEF, ...STYLES[id.replace(/_.*/, '')] }; UPPER ??= upperMask(cl.human); }
   private g: GLTF;
   /** 掛件：手（握把座標）或任意骨頭。 */
@@ -99,7 +99,7 @@ export class Human {
     if (mv || !A.c) { this.go('walk' + (mv ? 1 : 0), 0.28); this.gait.write(this.body, L, d, dt, this.talking && !mv ? this.st.talk : this.st.idle, this.st.walk, this.st.run, this.time); twistLegs(this.body, L, this.gait.twist); } else { this.go('act' + act + (this.talking && !A.seat ? 't' : ''), 0.35); const c = this.talking ? (A.seat ? 'sitting-talking' : act === 'guard' || act === 'kneel' ? A.c : this.st.talk) : A.c; L.sample(c, this.time * (A.rate ?? 1), P); this.inPlace(0.25); }
     this.body.plant = !mv && /kneel|crouch/.test(act) ? 1 : 0; this.body.footIK = (!A.seat && !this.body.plant) || mv; if (A.seat && !mv) P.p[1] = P.p[1]! + seatY / this.body.ps; this.body.apply(dt, ground); this.track();
   }
-  private track() { const h = this.held.get('hand'); if (h && this.sword) { const L = SWORDS[this.sword]!.len; h.updateWorldMatrix(true, false); this.swordBase.set(0, 0.2, 0).applyMatrix4(h.matrixWorld); this.swordTip.set(0, 0.085 + L, 0).applyMatrix4(h.matrixWorld); } }
+  private track() { const h = this.held.get('hand'); if (h && (this.sword || this.bladeLen)) { const L = this.sword ? SWORDS[this.sword]!.len : this.bladeLen; h.updateWorldMatrix(true, false); this.swordBase.set(0, 0.2, 0).applyMatrix4(h.matrixWorld); this.swordTip.set(0, 0.085 + L, 0).applyMatrix4(h.matrixWorld); } }
   head(out: THREE.Vector3) { return out.setFromMatrixPosition(this.body.by.get('head')!.matrixWorld); }
   dispose() { this.body.dispose(); }
 }

@@ -28,13 +28,14 @@ export const LOOKS: Record<string, ZoneLook> = {
 };
 const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
 export class ZoneView {
-  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; private own: { dispose(): void }[] = []; lib: Lib;
+  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; private own: { dispose(): void }[] = []; lib: Lib;
   constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {
     this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
     this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
     for (const b of this.layout.buildings) { const y = Math.min(G(b.x, b.z), ...[-1, 1].flatMap(sx => [-1, 1].map(sz => G(b.x + sx * b.w / 2 * Math.cos(b.rot) + sz * b.d / 2 * Math.sin(b.rot), b.z - sx * b.w / 2 * Math.sin(b.rot) + sz * b.d / 2 * Math.cos(b.rot))))) + 0.02, k = ks.at(b.x, b.z); k.base = y; k.in(b.x, y, b.z, b.rot, () => building(k, b, out)); k.base = 0; }
     this.layout.props.forEach((p, i) => {
       const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
+      if (p.k === 'dummy') { const k = new Kit(); PROPS.dummy!(k, ctx, p, i); const g = k.build(), m = new THREE.Mesh(g, lib.tile); m.castShadow = m.receiveShadow = true; m.position.set(p.x, G(p.x, p.z), p.z); m.rotation.y = p.rot ?? 0; this.group.add(m); this.own.push(g); this.dummies.push(m); return; }
       const f = PROPS[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
     });
     if (!this.indoor) {

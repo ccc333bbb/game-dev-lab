@@ -60,6 +60,8 @@ export class Body {
   wear(gltf: GLTF, on: boolean, key: string) {
     let m = this.extra.find(e => e.userData.key === key); if (!on) { if (m) m.visible = false; return; } if (!m) { let src: THREE.SkinnedMesh | null = null; gltf.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !/lo$/.test(o.name)) src = o as THREE.SkinnedMesh; }); const s = src! as THREE.SkinnedMesh; m = new THREE.SkinnedMesh(s.geometry, this.cm.mat); m.userData.key = key; m.bind(new THREE.Skeleton(s.skeleton.bones.map(b => this.by.get(b.name) as THREE.Bone), s.skeleton.boneInverses), s.bindMatrix); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; this.lod0.parent!.add(m); this.extra.push(m); } m.visible = true;
   }
+  /** 換鞋只換配色：鞋面。 */
+  setShoes(c: string) { this.cm.pal.value.set(lin(c), 4 * 3); }
   cut(d = 0.18) { this.snap.copy(this.pose); this.blendT = 0; this.blendD = d; }
   setLod(lo: boolean) { if (!this.lod1) return; this.lod1.visible = lo; this.lod0.visible = !lo; }
   push(x: number, z: number, k: number) { this.kickV.x += x * k; this.kickV.z += z * k; }

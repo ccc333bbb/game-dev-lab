@@ -69,10 +69,11 @@ export class Space {
     }
     return { x, z, hit };
   }
-  /** 視線：給弓手瞄準、鎖定與相機遮擋用。回傳 0..1 的可達比例。 */
-  raycast(ax: number, az: number, bx: number, bz: number, pad = 0): number {
+  /** 視線：給弓手瞄準、鎖定與相機遮擋用。回傳 0..1 的可達比例。minH 以下的矮物不擋。 */
+  raycast(ax: number, az: number, bx: number, bz: number, pad = 0, minH = 0): number {
     let best = 1; const dx = bx - ax, dz = bz - az;
     for (const b of this.boxes) {
+      if (b.h < minH) continue;
       const ox = (ax - b.x) * b.c - (az - b.z) * b.s, oz = (ax - b.x) * b.s + (az - b.z) * b.c;
       const vx = dx * b.c - dz * b.s, vz = dx * b.s + dz * b.c;
       let t0 = 0, t1 = best;
@@ -84,7 +85,7 @@ export class Space {
       if (t0 <= t1 && t0 > 0) best = Math.min(best, t0);
     }
     for (const c of this.circles) {
-      if (c.r < 0.35) continue;
+      if (c.r < 0.35 || c.h < minH) continue;
       const fx = ax - c.x, fz = az - c.z, a = dx * dx + dz * dz, h = fx * dx + fz * dz, q = fx * fx + fz * fz - (c.r + pad) ** 2, disc = h * h - a * q;
       if (disc < 0 || a < 1e-9) continue; const t = (-h - Math.sqrt(disc)) / a; if (t > 0 && t < best) best = t;
     }
