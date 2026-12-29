@@ -63,13 +63,15 @@ export class ZoneView {
   dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }
 }
 /** 燈光池：依距離與亮度把最重要的燈指派給有限的點光源，切換時淡入淡出。 */
+/** 室內滿屋都是暖光，眼睛會適應：燈色往中性靠，木地板才不會整片發紅。 */
+const NEUTRAL = new THREE.Color('#ffe9cc');
 export class LampPool {
   lights: { l: THREE.PointLight; lamp: Lamp | null; k: number }[] = [];
   constructor(scene: THREE.Scene, private gfx: Gfx, n = 7) { for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffaa66, 0, 8, 1.7); scene.add(l); this.lights.push({ l, lamp: null, k: 0 }); } }
   update(lamps: Lamp[], eye: THREE.Vector3, hero: THREE.Vector3, dt: number, snap = false) {
     const n = Math.min(this.gfx.spec.lights, this.lights.length), night = U.uLamp.value, t = U.uTime.value; const sc = lamps.map(p => ({ p, s: (p.night ? night : p.flick ? 1 : 0.4 + 0.6 * night) * p.i / (3 + Math.hypot(p.x - hero.x, p.z - hero.z) + 0.35 * Math.hypot(p.x - eye.x, p.z - eye.z)) })).filter(q => q.s > 0.02).sort((a, b) => b.s - a.s), want = new Set(sc.slice(0, n).map(q => q.p));
     for (const q of this.lights) if (q.lamp && want.has(q.lamp)) want.delete(q.lamp); else q.lamp && (q.k -= dt * 3, (snap || q.k <= 0) && ((q.lamp = null), (q.k = 0)));
-    const rest = [...want]; this.lights.forEach((q, i) => { if (i < n && !q.lamp && rest.length) { q.lamp = rest.shift()!; q.k = snap ? 1 : 0; } if (q.lamp && sc.slice(0, n).some(s => s.p === q.lamp)) q.k = Math.min(1, q.k + dt * 3); const p = q.lamp, I = p ? p.i * (p.night ? night : p.flick ? 1 : 0.4 + 0.6 * night) * q.k * (1 - (p.flick ?? 0) * 0.28 * (0.5 + 0.5 * Math.sin(t * 11 + p.x) * Math.sin(t * 7.3 + p.z))) * (0.97 + 0.03 * Math.sin(t * 5 + p.x * 3)) : 0; q.l.intensity = I * 1.5; if (p) { q.l.position.set(p.x, p.y, p.z); q.l.color.set(p.c); q.l.distance = p.r * 1.35; } });
+    const rest = [...want]; this.lights.forEach((q, i) => { if (i < n && !q.lamp && rest.length) { q.lamp = rest.shift()!; q.k = snap ? 1 : 0; } if (q.lamp && sc.slice(0, n).some(s => s.p === q.lamp)) q.k = Math.min(1, q.k + dt * 3); const p = q.lamp, I = p ? p.i * (p.night ? night : p.flick ? 1 : 0.4 + 0.6 * night) * q.k * (1 - (p.flick ?? 0) * 0.28 * (0.5 + 0.5 * Math.sin(t * 11 + p.x) * Math.sin(t * 7.3 + p.z))) * (0.97 + 0.03 * Math.sin(t * 5 + p.x * 3)) : 0; q.l.intensity = I * 1.5; if (p) { q.l.position.set(p.x, p.y, p.z); q.l.color.set(p.c); if (this.gfx.sky?.look.interior) q.l.color.lerp(NEUTRAL, 0.30); q.l.distance = p.r * 1.35; } });
     const glow = sc.filter(q => q.p.i > 5.5).slice(0, 8); this.gfx.lampPos.forEach((v, i) => { const g = glow[i]; if (!g) { this.gfx.lampCol[i]!.w = 0; return; } v.set(g.p.x, g.p.y, g.p.z, 1); const c = new THREE.Color(g.p.c); this.gfx.lampCol[i]!.set(c.r, c.g, c.b, g.p.i * (this.gfx.sky?.look.interior ? 0.16 : 0.35) * (g.p.night ? 1 : 0.5 / Math.max(0.35, night)) * (this.lights.length ? 1 : 0)); });
   }
 }
