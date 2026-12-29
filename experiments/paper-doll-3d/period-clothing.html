@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>唐代 / 明代服飾人物試作 · 紙娃娃</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#d6e2d8;font-family:serif}
+#hud{position:fixed;left:16px;top:12px;color:#26323a;pointer-events:none;text-shadow:0 1px 8px #fff9;z-index:3}
+#hud b{font-size:22px;letter-spacing:.25em}#hud span{display:block;font-size:12px;opacity:.88;margin-top:3px;max-width:92vw}
+#bar{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:8px;z-index:4}
+#bar button{font-family:serif;font-size:15px;padding:7px 20px;border-radius:999px;border:1px solid #5a6e5e;
+ background:rgba(38,50,58,.85);color:#f2e7c9;cursor:pointer}
+#bar button.on{background:#a03a2e}
+#cards{position:fixed;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;z-index:3}
+.card{background:rgba(248,243,228,.92);border:1px solid #8a9a8e;border-radius:10px;padding:6px 8px;
+ color:#26323a;font-size:11px;line-height:1.45;max-height:24vh;overflow:auto}
+.card b{font-size:13px;color:#7a2e24}
+@media(max-width:820px){#cards{grid-template-columns:repeat(3,1fr)}.card{font-size:10px}}
+#err{position:fixed;left:16px;bottom:26vh;color:#7a2e24;font-size:13px;white-space:pre-wrap;z-index:5}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#26323a;
+ font-size:17px;letter-spacing:.2em;background:#d6e2d8;z-index:6}</style></head><body>
+<div id="hud"><b>唐 · 明服飾人物</b>
+<span>老人 / 小孩 / 年輕男子 / 年輕女子 / 官員 / 武士 — 同 65 關節骨架，程序化衣物蒙皮。拖曳旋轉、滾輪縮放；上方切換朝代對照。</span></div>
+<div id="bar"><button data-d="ming" class="on">明代</button><button data-d="tang">唐代</button>
+<button id="rot" class="on">緩慢旋轉</button></div>
+<div id="cards"></div><div id="err"></div><div id="load">載入骨架與衣物…</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+// ===== 場景（晨霧色板，同望雲村 / chinese-clothing 試稿台）=====
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xd6e2d8);
+scene.fog=new THREE.Fog(0xd6e2d8,18,44);
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,120);
+camera.position.set(0,2.1,10.2);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,.92,0);controls.enableDamping=true;controls.autoRotate=true;
+controls.autoRotateSpeed=.55;
+controls.maxPolarAngle=1.52;controls.minDistance=2.5;controls.maxDistance=22;
+const sun=new THREE.DirectionalLight(0xffdfae,2.7);
+sun.position.set(-5,8,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-8,right:8,top:6,bottom:-3});
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xc4d8ea,0x8a7a5f,.95));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(70,34),
+ new THREE.MeshStandardMaterial({color:0x8aa06e,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(70,2.6),
+ new THREE.MeshStandardMaterial({color:0xc9b184,roughness:1}));
+path.rotation.x=-Math.PI/2;path.position.y=.01;path.receiveShadow=true;scene.add(path);
+
+// ===== 資產：基底身體 + Idle 動畫子集（UAL_IdleOnly 由 UAL1_Standard 抽出，
+// 全檔 7.3MB 超部署單檔上限；同骨架契約，動畫按骨名綁定）=====
+const loader=new GLTFLoader();
+const load=u=>new Promise((res,rej)=>loader.load(u,res,undefined,rej));
+let idleClip=null;
+const hairCache={};
+await Promise.all(['Hair_SimpleParted','Hair_Buns','Hair_Long','Hair_Beard','Hair_Buzzed']
+ .map(async n=>{try{hairCache[n]=await load('assets/'+n+'.gltf');}catch(e){}}));
+try{
+ const animG=await load('assets/UAL_IdleOnly.glb');
+ idleClip=animG.animations.find(a=>a.name==='Idle_Loop')||animG.animations[0];
+}catch(e){document.getElementById('err').textContent='動畫載入失敗，改靜態站姿：'+e.message;}
+
+// ===== 程序化衣物核心（沿用 chinese-clothing.html：幾何拼裝 + 按骨段蒙皮）=====
+// 骨架 bind pose：pelvis .95 / spine_01 1.07 / spine_02 1.18 / spine_03 1.31 /
+// neck 1.52 / Head 1.60；肩 x±.21 y1.46，肘 x±.46，腕 x±.71；髖 x±.114 y.97，膝 y.54，踝 y.09。
+const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+function blend(pairs){const s=pairs.reduce((a,p)=>a+p[1],0)||1;
+ return pairs.filter(p=>p[1]>.001).map(p=>[p[0],p[1]/s]);}
+const torsoW=y=>{
+ const pts=[['pelvis',.95],['spine_01',1.07],['spine_02',1.18],['spine_03',1.31],['neck_01',1.52]];
+ if(y<=pts[0][1])return[[pts[0][0],1]];
+ for(let i=1;i<pts.length;i++)if(y<=pts[i][1]){
+  const t=sstep(pts[i-1][1],pts[i][1],y);
+  return blend([[pts[i-1][0],1-t],[pts[i][0],t]]);}
+ return[[pts.at(-1)[0],1]];};
+const skirtW=(x,y)=>{
+ const side=x<0?'thigh_l':'thigh_r',k=.34*sstep(1.0,.45,y)*Math.min(1,Math.abs(x)/.18);
+ return blend([['pelvis',1-k],[side,k]]);};
+const sleeveW=side=>x=>{const ax=Math.abs(x);
+ const a=sstep(.24,.40,ax),b=sstep(.52,.68,ax);
+ return blend([[side==='l'?'clavicle_l':'clavicle_r',(1-a)*.6],
+  [side==='l'?'upperarm_l':'upperarm_r',(1-b)*Math.max(a,.4)],
+  [side==='l'?'lowerarm_l':'lowerarm_r',b]]);};
+const legW=side=>y=>{
+ const a=sstep(.62,.42,y),b=sstep(.20,.08,y);
+ return blend([[side==='l'?'thigh_l':'thigh_r',1-a],
+  [side==='l'?'calf_l':'calf_r',a*(1-b)],[side==='l'?'foot_l':'foot_r',a*b]]);};
+const headW=()=>[['Head',1]];
+const pelvisW=()=>[['pelvis',1]];
+
+class Garment{
+ constructor(){this.pos=[];this.idx=[];this.skin=[];this.uv=[];}
+ push(geo,matrix,wFn){
+  const g=geo.index?geo.toNonIndexed():geo;
+  const p=g.attributes.position,base=this.pos.length/3,v=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(matrix);
+   this.pos.push(v.x,v.y,v.z);this.skin.push(wFn(v));
+   const u=g.attributes.uv;u?this.uv.push(u.getX(i),u.getY(i)):this.uv.push(0,0);}
+  for(let i=0;i<p.count;i++)this.idx.push(base+i);
+  return this;}
+ rings(rings,seg,wFn,opt={}){ // 橢圓截面環帶；opt.pleatN/pleatAmp 做裙褶波紋
+  const t0=opt.thetaStart||0,t1=opt.thetaLength||Math.PI*2;
+  const rows=rings.map(r=>{const row=[];
+   for(let i=0;i<=seg;i++){const t=t0+t1*i/seg;
+    const pl=1+(opt.pleatAmp||0)*Math.sin(t*(opt.pleatN||0));
+    row.push([(r.cx||0)+Math.cos(t)*r.rx*pl,r.y,(r.cz||0)+Math.sin(t)*r.rz*pl]);}
+   return row;});
+  return this._grid(rows,wFn);}
+ tubeX(rings,seg,wFn,cy=1.455){
+  const rows=rings.map(r=>{const row=[];
+   for(let i=0;i<=seg;i++){const t=Math.PI*2*i/seg;
+    row.push([r.x,(r.cy||cy)+Math.cos(t)*r.ry,(r.cz||-.065)+Math.sin(t)*r.rz]);}
+   return row;});
+  return this._grid(rows,wFn);}
+ _grid(rows,wFn){
+  const base=this.pos.length/3,cols=rows[0].length;
+  rows.forEach((row,r)=>row.forEach((p,c)=>{this.pos.push(...p);
+   this.skin.push(wFn(new THREE.Vector3(...p)));
+   this.uv.push(c/(cols-1),r/(rows.length-1));}));
+  for(let r=0;r<rows.length-1;r++)for(let c=0;c<cols-1;c++){
+   const a=base+r*cols+c,b=a+1,d=a+cols,e=d+1;
+   this.idx.push(a,d,b,b,d,e);}
+  return this;}
+ box(cx,cy,cz,sx,sy,sz,rot,wFn){
+  const m=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(rot||[0,0,0])));
+  m.setPosition(cx,cy,cz);
+  return this.push(new THREE.BoxGeometry(sx,sy,sz),m,wFn);}
+ sphere(cx,cy,cz,r,sx,sy,sz,wFn,phiLen=Math.PI*2,thetaLen=Math.PI){
+  const m=new THREE.Matrix4().makeScale(sx,sy,sz);m.setPosition(cx,cy,cz);
+  return this.push(new THREE.SphereGeometry(r,18,12,0,phiLen,0,thetaLen),m,wFn);}
+ cyl(cx,cy,cz,rTop,rBot,hgt,rot,wFn,seg=14){
+  const m=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(rot||[0,0,0])));
+  m.setPosition(cx,cy,cz);
+  return this.push(new THREE.CylinderGeometry(rTop,rBot,hgt,seg),m,wFn);}
+ build(root,mat,rig){
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(this.pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
+  const si=[],sw=[];
+  this.skin.forEach(pairs=>{const p=[...pairs];
+   while(p.length<4)p.push([pairs[0][0],0]);
+   p.slice(0,4).forEach(([n,w])=>{si.push(rig.boneIndex[n]);sw.push(w);});});
+  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
+  geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+  geo.setIndex(this.idx);geo.computeVertexNormals();
+  const mesh=new THREE.SkinnedMesh(geo,mat);
+  const joints=Object.keys(rig.boneIndex).sort((a,b)=>rig.boneIndex[a]-rig.boneIndex[b])
+   .map(n=>rig.bones[n]);
+  mesh.bind(new THREE.Skeleton(joints,rig.boneInverses),mesh.matrixWorld);
+  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+  root.add(mesh);return mesh;}
+}
+const clothMat=(c,opt={})=>new THREE.MeshStandardMaterial(
+ {color:c,roughness:.95,flatShading:true,side:THREE.DoubleSide,...opt});
+function bonesOf(root){const b={};root.traverse(o=>{if(o.isBone)b[o.name]=o;});return b;}
+function rigOf(root){
+ let base=null;root.traverse(o=>{if(o.isSkinnedMesh&&!base)base=o;});
+ const boneIndex={};base.skeleton.bones.forEach((b,i)=>boneIndex[b.name]=i);
+ return{boneIndex,boneInverses:base.skeleton.boneInverses,bones:bonesOf(root)};
+}
+const G=(root,rig)=>{const g=new Garment();
+ return{add:(mat)=>g.build(root,mat,rig),g};};
+
+// ===== 紋樣貼圖（canvas 程序繪製：補子仙鶴 / 飛魚 / 馬面裙褶）=====
+function canvasTex(w,h,draw){
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+ draw(cv.getContext('2d'),w,h);
+ const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const buziTex=canvasTex(256,256,(c,w,h)=>{ // 方補子：緋地金框，仙鶴立於海水江崖（簡化剪影）
+ c.fillStyle='#8e2f26';c.fillRect(0,0,w,h);
+ c.strokeStyle='#d9b45c';c.lineWidth=10;c.strokeRect(10,10,w-20,h-20);
+ c.fillStyle='#3d6e8e';c.beginPath(); // 海水
+ for(let x=0;x<=w;x+=16)c.arc(x,h-38,14,Math.PI,0,true);
+ c.fillRect(0,h-38,w,38);c.fill();
+ c.fillStyle='#e8e2d0'; // 鶴身
+ c.beginPath();c.ellipse(128,138,58,34,-.25,0,7);c.fill();
+ c.strokeStyle='#e8e2d0';c.lineWidth=15;c.beginPath(); // 頸
+ c.moveTo(168,122);c.quadraticCurveTo(205,95,198,58);c.stroke();
+ c.fillStyle='#e8e2d0';c.beginPath();c.arc(198,54,14,0,7);c.fill(); // 頭
+ c.fillStyle='#c03a2e';c.beginPath();c.arc(198,44,7,0,7);c.fill(); // 丹頂
+ c.fillStyle='#2c2c34';c.beginPath(); // 喙+尾羽
+ c.moveTo(210,50);c.lineTo(238,58);c.lineTo(210,64);c.fill();
+ c.beginPath();c.moveTo(76,120);c.lineTo(28,92);c.lineTo(66,150);c.fill();
+ c.strokeStyle='#2c2c34';c.lineWidth=6;c.beginPath(); // 腿
+ c.moveTo(120,168);c.lineTo(118,212);c.moveTo(142,166);c.lineTo(150,212);c.stroke();
+ c.fillStyle='#f2d98c';c.beginPath();c.arc(52,52,20,0,7);c.fill(); // 日
+ c.fillStyle='#d9b45c';[[40,120],[222,150],[60,196]].forEach(([x,y])=>{ // 雲紋點
+  c.beginPath();c.arc(x,y,12,0,7);c.arc(x+16,y+4,9,0,7);c.fill();});});
+const feiyuTex=canvasTex(256,256,(c,w,h)=>{ // 飛魚紋：魚身+雙翼+卷尾（簡化）
+ c.fillStyle='#9e2b20';c.fillRect(0,0,w,h);
+ c.strokeStyle='#d9b45c';c.lineWidth=6;c.strokeRect(8,8,w-16,h-16);
+ c.fillStyle='#d9b45c';
+ c.beginPath();c.ellipse(128,140,44,66,.35,0,7);c.fill(); // 魚身
+ c.beginPath();c.moveTo(96,110);c.quadraticCurveTo(18,60,26,140);
+ c.quadraticCurveTo(60,150,92,148);c.fill(); // 左翼
+ c.beginPath();c.moveTo(162,108);c.quadraticCurveTo(238,56,232,138);
+ c.quadraticCurveTo(198,148,166,146);c.fill(); // 右翼
+ c.beginPath();c.moveTo(112,198);c.quadraticCurveTo(80,238,128,246);
+ c.quadraticCurveTo(172,238,146,196);c.fill(); // 卷尾
+ c.fillStyle='#9e2b20';c.beginPath();c.arc(146,92,9,0,7);c.fill(); // 眼
+ c.strokeStyle='#9e2b20';c.lineWidth=5;
+ for(let i=0;i<4;i++){c.beginPath();c.arc(122,128+i*22,26,.2,2.6);c.stroke();} // 鱗弧
+ c.fillStyle='#f2d98c';[[44,44],[212,44],[44,216],[212,216]].forEach(([x,y])=>{
+  c.beginPath();c.arc(x,y,11,0,7);c.fill();});});
+const mamianTex=canvasTex(256,256,(c,w,h)=>{ // 馬面裙：光面中幅 + 兩側細褶
+ c.fillStyle='#4e6e7e';c.fillRect(0,0,w,h);
+ c.fillStyle='#5d8091';c.fillRect(88,0,80,h); // 中幅光面
+ c.strokeStyle='#d9c98a';c.lineWidth=4;
+ c.strokeRect(92,10,72,h-20);
+ for(let x=6;x<84;x+=10){c.fillStyle=x%20?'#42606f':'#597b8b';c.fillRect(x,0,5,h);}
+ for(let x=176;x<250;x+=10){c.fillStyle=x%20?'#42606f':'#597b8b';c.fillRect(x,0,5,h);}
+ c.fillStyle='#d9c98a';c.fillRect(0,h-26,w,6);}); // 膝襴/裙襴
+mamianTex.wrapS=THREE.RepeatWrapping;
+mamianTex.offset.x=-.25; // 裙環 u=.25 為正面，光面中幅對正前方
+
+// ===== 部件庫 =====
+function sleeves(root,rig,S,color,opt={}){ // 袖：wide 寬袖 / narrow 窄袖 / pipa 琵琶袖 / half 半臂
+ const w=S.w,h=S.h,kind=opt.kind||'wide',mat=clothMat(color);
+ const prof={wide:[[.16,.105],[.32,.12],[.48,.135],[.62,.155],[.67,.16]],
+  narrow:[[.16,.098],[.32,.088],[.48,.076],[.62,.064],[.66,.06]],
+  pipa:[[.16,.10],[.30,.135],[.44,.15],[.56,.105],[.65,.062]],
+  half:[[.16,.11],[.28,.125],[.40,.135],[.45,.14]]}[kind];
+ for(const s of[1,-1]){const side=s>0?'l':'r',g=new Garment();
+  g.tubeX(prof.map(([x,r])=>({x:s*x*w,ry:r,rz:r*.96})),16,
+   v=>sleeveW(side)(v.x),1.455*h);
+  g.build(root,mat,rig);
+  if(opt.trim){const cuff=new Garment(),last=prof.at(-1),prev=prof.at(-2);
+   cuff.tubeX([{x:s*(last[0]-.035)*w,ry:last[1]+.004,rz:last[1]*.96+.004},
+    {x:s*last[0]*w,ry:last[1]+.004,rz:last[1]*.96+.004}],16,
+    v=>sleeveW(side)(v.x),1.455*h);
+   cuff.build(root,clothMat(opt.trim),rig);}}
+}
+function crossCollar(root,rig,S,topY,trim,inner=0xe8e0cc){ // 交領右衽斜襟+內領
+ const w=S.w;
+ for(const sx of[1,-1]){const g=new Garment();
+  g.box(sx*.075*w,topY-.13,.163*w,.055,.34,.016,[.10,0,sx*.62],v=>torsoW(v.y));
+  g.build(root,clothMat(trim),rig);}
+ const g=new Garment();
+ g.box(.052*w,topY-.10,.169*w,.026,.30,.012,[.10,0,.62],v=>torsoW(v.y));
+ g.build(root,clothMat(inner),rig);
+}
+function belt(root,rig,S,color,opt={}){ // 腰帶/絲縧/革帶/玉帶
+ const w=S.w,h=S.h,y=opt.y||1.06,g=new Garment();
+ g.rings([{y:(y-.035)*h,rx:.198*w,rz:.158*w},{y:(y+.035)*h,rx:.195*w,rz:.155*w}],
+  22,v=>torsoW(v.y));
+ if(opt.knot)g.box(0,(y-.02)*h,.168*w,.07,.10,.03,[.2,0,0],v=>torsoW(v.y));
+ if(opt.plates)for(let i=0;i<9;i++){const t=Math.PI*(.15+.7*i/8); // 銙/玉銙
+  g.box(Math.cos(t)*.20*w,y*h,Math.sin(t)*.16*w,.045,.05,.018,
+   [0,-t+Math.PI/2,0],v=>torsoW(v.y));}
+ g.build(root,clothMat(color,opt.mat||{}),rig);
+ if(opt.hang){const hg=new Garment(); // 蹀躞七事：垂掛小袋/刀子/算袋
+  [[-.17,.10],[.17,.10],[-.20,.07],[.20,.07]].forEach(([x,hh])=>{
+   hg.box(x*w,(y-.10)*h,.10*w,.05,hh,.03,[.1,0,x>0?.12:-.12],pelvisW);});
+  hg.build(root,clothMat(0x5c4630),rig);}
+}
+function robeBody(root,rig,S,color,opt={}){ // 袍身：hemY 下襬高，flare 下襬寬
+ const w=S.w,h=S.h,hem=opt.hemY??.52,g=new Garment();
+ const prof=[[.40,.315],[.62,.278],[.80,.238],[.92,.215],[1.08,.188],
+  [1.24,.208],[1.40,.228],[1.50,.20],[1.54,.105]];
+ const hemRx=opt.flare??prof.reduce((a,p)=>p[0]<=hem?p[1]:a,.30);
+ const rings=[{y:hem*h,rx:hemRx*w,rz:hemRx*.78*w},
+  ...prof.filter(p=>p[0]>hem+.03).map(([y,rx])=>
+   ({y:y*h,rx:rx*w,rz:rx*.76*w}))];
+ g.rings(rings,24,v=>v.y<1.02?skirtW(v.x,v.y):torsoW(v.y),
+  opt.pleat?{pleatN:26,pleatAmp:.05}:{});
+ g.build(root,clothMat(color,opt.mat||{}),rig);
+ if(opt.hemTrim){const hg=new Garment();
+  hg.rings([{y:hem*h,rx:(opt.flare??.30)*w+.003,rz:(opt.flare??.30)*.78*w+.003},
+   {y:(hem+.055)*h,rx:.293*w,rz:.228*w}],24,v=>skirtW(v.x,v.y));
+  hg.build(root,clothMat(opt.hemTrim),rig);}
+}
+function roundCollar(root,rig,S,color){ // 圓領/盤領：領圈+前襟線
+ const w=S.w,h=S.h,g=new Garment();
+ const m=new THREE.Matrix4().makeRotationX(Math.PI/2);
+ m.setPosition(0,1.525*h,-.01);
+ g.push(new THREE.TorusGeometry(.085*w,.028,8,20),m,v=>torsoW(v.y));
+ g.box(0,1.30*h,.163*w,.018,.42,.012,[.06,0,0],v=>torsoW(v.y));
+ g.build(root,clothMat(color),rig);
+}
+function standCollar(root,rig,S,color){ // 明中後期立領+子母扣
+ const w=S.w,h=S.h,g=new Garment();
+ g.rings([{y:1.50*h,rx:.095*w,rz:.082*w},{y:1.585*h,rx:.092*w,rz:.08*w}],
+  18,v=>torsoW(v.y));
+ g.build(root,clothMat(color),rig);
+ const btn=new Garment();
+ [1.46,1.36,1.26].forEach(y=>btn.sphere(0,y*h,.168*w,.016,1,1,.6,
+  v=>torsoW(v.y)));
+ btn.build(root,clothMat(0xd9b45c,{metalness:.6,roughness:.4}),rig);
+}
+function skirt(root,rig,S,color,opt={}){ // 裙：topY 腰高（齊胸=1.34 / 襖裙=1.14）
+ const w=S.w,h=S.h,top=opt.topY??1.14,g=new Garment();
+ g.rings([
+  {y:.15*h,rx:.345*w,rz:.29*w},{y:.42*h,rx:.30*w,rz:.255*w},
+  {y:.72*h,rx:.255*w,rz:.215*w},{y:.98*h,rx:.218*w,rz:.178*w},
+  {y:top*h,rx:.192*w,rz:.152*w}],28,v=>skirtW(v.x,v.y),
+  {pleatN:opt.pleatN??30,pleatAmp:.045});
+ g.build(root,clothMat(color,opt.mat||{}),rig);
+}
+function pantsBoots(root,rig,S,pants,opt={}){ // 寬腿褲+綁腿 / 皂靴
+ const w=S.w,h=S.h,hip=new Garment();
+ hip.rings([{y:.84*h,rx:.205*w,rz:.16*w},{y:.98*h,rx:.20*w,rz:.155*w},
+  {y:1.04*h,rx:.19*w,rz:.148*w}],20,v=>torsoW(v.y));
+ hip.build(root,clothMat(pants),rig);
+ for(const s of[1,-1]){const side=s>0?'l':'r',leg=new Garment();
+  leg.rings([
+   {y:.13*h,rx:.09*w,rz:.09,cx:s*.114*w,cz:-.04},
+   {y:.34*h,rx:.108*w,rz:.105,cx:s*.114*w,cz:-.04},
+   {y:.56*h,rx:.118*w,rz:.112,cx:s*.114*w,cz:-.04},
+   {y:.80*h,rx:.122*w,rz:.115,cx:s*.114*w,cz:-.04},
+   {y:.98*h,rx:.115*w,rz:.11,cx:s*.10*w,cz:-.04}],16,v=>legW(side)(v.y));
+  leg.build(root,clothMat(pants),rig);
+  if(opt.boot){const bg=new Garment(); // 靴筒+靴面
+   bg.rings([{y:.05*h,rx:.082*w,rz:.082,cx:s*.114*w,cz:-.04},
+    {y:.30*h,rx:.088*w,rz:.088,cx:s*.114*w,cz:-.04}],14,v=>legW(side)(v.y));
+   bg.sphere(s*.114*w,.05*h,.015,.062,1,.6,1.9,
+    v=>blend([[side==='l'?'foot_l':'foot_r',.6],[side==='l'?'ball_l':'ball_r',.4]]));
+   bg.build(root,clothMat(0x24262c,{roughness:.6}),rig);
+  }else{const wrap=new Garment();
+   [.16,.22,.28].forEach(y=>wrap.rings([
+    {y:y*h,rx:.096*w,rz:.096,cx:s*.114*w,cz:-.04},
+    {y:(y+.032)*h,rx:.096*w,rz:.096,cx:s*.114*w,cz:-.04}],14,v=>legW(side)(v.y)));
+   wrap.build(root,clothMat(opt.wrap||0x8a7a5c),rig);
+   shoe(root,rig,S,s,opt.shoe||0x3a3f45);}}
+}
+function shoe(root,rig,S,s,color){
+ const side=s>0?'l':'r',g=new Garment();
+ g.sphere(s*.114*S.w,.045*S.h,.01,.062,1,.55,1.9,
+  v=>blend([[side==='l'?'foot_l':'foot_r',.6],[side==='l'?'ball_l':'ball_r',.4]]));
+ g.build(root,clothMat(color),rig);
+}
+function chestPatch(root,rig,S,tex,y=1.30,size=.30){ // 補子/飛魚紋方片（胸前）
+ const g=new Garment();
+ g.box(0,y*S.h,.168*S.w,size,size,.014,[.05,0,0],v=>torsoW(v.y));
+ g.build(root,new THREE.MeshStandardMaterial({map:tex,roughness:.9}),rig);
+ const back=new Garment(); // 背後同紋（補子前後各一）
+ back.box(0,y*S.h,-.168*S.w,size,size,.014,[-.05,Math.PI,0],v=>torsoW(v.y));
+ back.build(root,new THREE.MeshStandardMaterial({map:tex,roughness:.9}),rig);
+}
+// —— 首服 ——
+function wushaHat(root,rig,S){ // 明烏紗帽：帽身+兩側短橢圓帽翅
+ const h=S.h,g=new Garment(),dark=clothMat(0x1e2026,{roughness:.55});
+ g.sphere(0,1.715*h,-.015,.132,1,.86,1.05,headW,Math.PI*2,Math.PI*.60);
+ g.rings([{y:1.685*h,rx:.128,rz:.132,cz:-.015},{y:1.73*h,rx:.124,rz:.128,cz:-.015}],
+  20,headW);
+ for(const s of[1,-1])g.sphere(s*.185,1.70*h,-.075,.085,1.25,.78,.22,headW); // 短翅
+ g.build(root,dark,rig);
+}
+function futouHat(root,rig,S,wing='up'){ // 唐幞頭：軟裹+雙腳（up 翹腳 / flat 展角 / droop 軟腳垂）
+ const h=S.h,g=new Garment(),dark=clothMat(0x26242e,{roughness:.7});
+ g.sphere(0,1.72*h,-.02,.13,1,.88,1.06,headW,Math.PI*2,Math.PI*.62);
+ g.rings([{y:1.68*h,rx:.126,rz:.13,cz:-.015},{y:1.735*h,rx:.12,rz:.124,cz:-.015}],
+  20,headW);
+ for(const s of[1,-1]){
+  if(wing==='flat')g.box(s*.24,1.715*h,-.06,.24,.035,.09,[0,s*.15,s*-.04],headW);
+  else if(wing==='droop')g.box(s*.15,1.60*h,-.10,.07,.24,.03,[.25,0,s*.28],headW);
+  else g.box(s*.155,1.80*h,-.085,.075,.20,.032,[-.35,0,s*-.30],headW);}
+ g.build(root,dark,rig);
+}
+function squareCap(root,rig,S){ // 明四方平定巾
+ const h=S.h,g=new Garment();
+ g.box(0,1.76*h,-.02,.20,.13,.21,[0,0,0],headW);
+ g.rings([{y:1.675*h,rx:.125,rz:.128,cz:-.015},{y:1.72*h,rx:.122,rz:.125,cz:-.015}],
+  20,headW);
+ g.build(root,clothMat(0x2c2e38,{roughness:.7}),rig);
+}
+function clothWrap(root,rig,S,color){ // 幅巾/頭巾：包裹+後結垂尾
+ const h=S.h,g=new Garment();
+ g.sphere(0,1.715*h,-.015,.128,1,.82,1.05,headW,Math.PI*2,Math.PI*.62);
+ const m=new THREE.Matrix4().makeRotationX(Math.PI/2-.18);m.setPosition(0,1.70*h,-.01);
+ g.push(new THREE.TorusGeometry(.118,.026,8,20),m,headW);
+ g.box(0,1.66*h,-.135,.07,.06,.05,[.3,0,0],headW);
+ g.box(.035,1.52*h,-.145,.055,.20,.014,[.14,0,.10],headW);
+ g.box(-.04,1.545*h,-.145,.055,.17,.014,[.14,0,-.12],headW);
+ g.build(root,clothMat(color),rig);
+}
+function bigHat(root,rig,S){ // 錦衣衛大帽+紅纓
+ const h=S.h,g=new Garment();
+ g.cyl(0,1.745*h,-.01,.105,.185,.09,[0,0,0],headW,22);
+ g.sphere(0,1.815*h,-.01,.045,1,1.25,1,headW);
+ g.build(root,clothMat(0x33302a,{roughness:.8}),rig);
+ const tassel=new Garment();
+ tassel.sphere(0,1.855*h,-.01,.032,1,1.4,1,headW);
+ tassel.build(root,clothMat(0xb03024),rig);
+}
+function beard(root,rig,S,color=0xe6e2d8){ // 白鬚（老人）
+ const h=S.h,g=new Garment();
+ g.cyl(0,1.50*h,.095,.028,.085,.26,[.18,0,0],headW,12);
+ g.sphere(0,1.615*h,.105,.055,1.15,.55,.6,headW);
+ g.build(root,clothMat(color),rig);
+}
+function hairBun(root,rig,S,opt={}){ // 髮髻：bun 䯼髻 / high 唐高髻 / double 總角雙丫
+ const h=S.h,g=new Garment(),hair=clothMat(opt.color||0x241a12,{roughness:.85});
+ g.sphere(0,1.72*h,-.03,.128,1,.86,1.02,headW,Math.PI*2,Math.PI*.58);
+ if(opt.kind==='double'){
+  for(const s of[1,-1])g.sphere(s*.105,1.80*h,-.01,.058,1,1.05,1,headW);
+ }else if(opt.kind==='high'){
+  g.sphere(0,1.87*h,-.045,.085,.92,1.45,.92,headW);
+ }else g.sphere(0,1.815*h,-.05,.078,1.05,.8,1,headW);
+ g.build(root,hair,rig);
+ const acc=new Garment(); // 簪/花鈿/紅繩
+ if(opt.kind==='double')for(const s of[1,-1])
+  acc.box(s*.105,1.855*h,.02,.035,.09,.02,[0,0,s*.5],headW);
+ else{
+  acc.cyl(.02,1.83*h,-.03,.008,.008,.24,[0,0,Math.PI/2.25],headW,8);
+  if(opt.kind==='high')acc.sphere(.075,1.86*h,.045,.028,1,1,.55,headW);
+  acc.sphere(0,1.715*h,.122,.018,1,1,.45,headW);} // 花鈿/抹額墜
+ acc.build(root,clothMat(opt.kind==='double'?0xb03024:0xd9b45c,
+  {metalness:.5,roughness:.45}),rig);
+ if(opt.moE){const band=new Garment(); // 明抹額
+  band.rings([{y:1.695*h,rx:.126,rz:.13,cz:-.012},
+   {y:1.725*h,rx:.124,rz:.128,cz:-.012}],20,headW,
+   {thetaStart:Math.PI/2-1.25,thetaLength:2.5});
+  band.build(root,clothMat(0x7a4a52),rig);}
+}
+function sword(root,rig,S,opt={}){ // 繡春刀/橫刀：腰側鞘+柄（pelvis 蒙皮）
+ const g=new Garment(),x=-.24*S.w;
+ g.box(x,.80*S.h,.06,.045,.52,.07,[.12,0,.38],pelvisW); // 鞘
+ g.build(root,clothMat(opt.scabbard||0x3a2e22,{roughness:.6}),rig);
+ const hd=new Garment();
+ hd.cyl(x+.115,1.06*S.h,.075,.02,.02,.15,[0,0,.38],pelvisW,10);
+ hd.box(x+.075,1.005*S.h,.07,.09,.022,.05,[0,0,.38],pelvisW); // 護手
+ hd.build(root,clothMat(0x8a6a3a,{metalness:.55,roughness:.4}),rig);
+}
+function cane(char,S){ // 拐杖（掛角色根，不蒙皮）
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(.016,.02,.98,10),
+  clothMat(0x6e5232));
+ m.position.set(.36,.49,.10);m.rotation.z=.06;m.castShadow=true;char.add(m);
+ const knob=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),clothMat(0x8a6a42));
+ knob.position.set(.33,.99,.10);knob.castShadow=true;char.add(knob);
+}
+
+
+// ===== 人物辨識度：頭髮部件 rebind + 臉部貼花 + 身形/膚色 =====
+function bindHair(root,name,tint){
+ const part=hairCache[name];if(!part)return;
+ const bones=bonesOf(root);
+ part.scene.traverse(o=>{if(o.isSkinnedMesh){
+  const m=new THREE.SkinnedMesh(o.geometry,o.material.clone());
+  const joints=o.skeleton.bones.map(b=>bones[b.name]);
+  m.bind(new THREE.Skeleton(joints,o.skeleton.boneInverses),m.matrixWorld);
+  m.castShadow=true;m.frustumCulled=false;
+  if(tint){m.material.map=null;m.material.color=new THREE.Color(tint);}
+  root.add(m);}});
+}
+function sideHair(root,rig,color,opt={}){ // 鬢角+後腦髮片（帽下露出，不再光頭）
+ const g=new Garment(),h=1;
+ g.sphere(0,1.705,-.028,.126,1,.92,1.03,headW,Math.PI*2,Math.PI*.66);
+ for(const sd of[1,-1]) // 鬢角垂片
+  g.box(sd*.117,1.625,.035,.028,opt.long?.20:.13,.07,[.05,0,sd*.06],headW);
+ if(opt.back)g.box(0,1.56,-.115,.16,.26,.035,[.08,0,0],headW); // 披髮後片
+ if(opt.fringe)g.box(0,1.745,.105,.15,.05,.035,[.35,0,0],headW); // 孩童劉海
+ g.build(root,clothMat(color,{roughness:.9}),rig);
+}
+function faceDecal(root,rig,kind){ // 眉/鼻/嘴/腮紅/皺紋 canvas 貼花（眼睛用基底 3D 眼球）
+ const tex=canvasTex(256,256,(c)=>{
+  c.clearRect(0,0,256,256);c.lineCap='round';
+  const brow=(y,thick,arch,color,len=52)=>{
+   c.strokeStyle=color;c.lineWidth=thick;
+   for(const sd of[1,-1]){c.beginPath();
+    c.moveTo(128+sd*22,y+arch);
+    c.quadraticCurveTo(128+sd*(22+len*.55),y-arch,128+sd*(22+len),y+arch*.6);
+    c.stroke();}};
+  const nose=(len,w,color)=>{c.strokeStyle=color;c.lineWidth=w;c.beginPath();
+   c.moveTo(128,108);c.lineTo(124,108+len);
+   c.quadraticCurveTo(128,116+len,137,110+len);c.stroke();};
+  const mouth=(y,w,color,smile=0)=>{c.strokeStyle=color;c.lineWidth=w;
+   c.beginPath();c.moveTo(128-26,y);
+   c.quadraticCurveTo(128,y+smile,128+26,y);c.stroke();};
+  const blush=(a)=>{for(const sd of[1,-1]){
+   const gr=c.createRadialGradient(128+sd*62,158,2,128+sd*62,158,30);
+   gr.addColorStop(0,`rgba(216,110,96,${a})`);gr.addColorStop(1,'rgba(216,110,96,0)');
+   c.fillStyle=gr;c.beginPath();c.arc(128+sd*62,158,30,0,7);c.fill();}};
+  if(kind==='elder'){ // 白眉垂、皺紋、法令紋、薄唇
+   brow(78,9,10,'#e8e2d4',58);nose(38,5,'rgba(120,80,55,.55)');
+   mouth(196,5,'#9a6a58',-3);c.strokeStyle='rgba(120,80,55,.5)';c.lineWidth=3;
+   [52,64].forEach(y=>{c.beginPath();c.moveTo(72,y);
+    c.quadraticCurveTo(128,y-8,184,y);c.stroke();}); // 額紋
+   for(const sd of[1,-1]){c.beginPath();c.moveTo(128+sd*30,158);
+    c.quadraticCurveTo(128+sd*46,182,128+sd*34,202);c.stroke();} // 法令
+  }else if(kind==='child'){ // 短眉、圓鼻頭、櫻桃小口、腮紅重
+   brow(86,6,7,'#3a2a1c',40);nose(22,5,'rgba(150,100,70,.5)');
+   mouth(186,7,'#c05a4a',7);blush(.5);
+  }else if(kind==='woman'){ // 柳眉彎、朱唇、腮紅、花鈿下
+   brow(80,5,13,'#2c1e14',56);nose(32,4,'rgba(150,100,70,.45)');
+   c.fillStyle='#b83a34';c.beginPath();
+   c.ellipse(128,192,17,7,0,0,7);c.fill();blush(.42);
+  }else if(kind==='official'){ // 濃眉壓眼、嚴肅直口、八字鬚
+   brow(82,10,3,'#241a12',56);nose(36,6,'rgba(120,80,55,.55)');
+   mouth(200,6,'#8a5a4a',-2);c.strokeStyle='#3a2c20';c.lineWidth=8;
+   for(const sd of[1,-1]){c.beginPath();c.moveTo(128+sd*6,184);
+    c.quadraticCurveTo(128+sd*34,182,128+sd*44,194);c.stroke();}
+  }else if(kind==='warrior'){ // 劍眉斜飛、絡腮短髯影
+   c.strokeStyle='#1e140c';c.lineWidth=10;
+   for(const sd of[1,-1]){c.beginPath();c.moveTo(128+sd*20,88);
+    c.lineTo(128+sd*78,70);c.stroke();}
+   nose(36,6,'rgba(110,70,45,.6)');mouth(198,6,'#7e4e3e',-1);
+   c.fillStyle='rgba(40,28,18,.28)';
+   c.beginPath();c.ellipse(128,214,58,30,0,0,Math.PI);c.fill();
+  }else{ // youngman 清眉
+   brow(82,7,8,'#2c1e14',52);nose(34,5,'rgba(130,90,60,.5)');
+   mouth(194,6,'#a06854',4);}
+ });
+ const g=new Garment(); // 弧面貼花包住臉前
+ const m=new THREE.Matrix4();m.setPosition(0,1.668,0);
+ g.push(new THREE.CylinderGeometry(.117,.108,.235,20,1,true,
+  Math.PI/2-.78,1.56),m,headW);
+ const mesh=g.build(root,new THREE.MeshStandardMaterial({map:tex,
+  transparent:true,roughness:.85,polygonOffset:true,polygonOffsetFactor:-2}),rig);
+ mesh.castShadow=false;
+}
+const IDENTITY={
+ elder:{hair:'Hair_Beard',hairTint:0xe8e2d4,side:0xded6c6,face:'elder',sx:.92},
+ child:{hair:'Hair_Buns',hairTint:0x2c1e14,side:0x2c1e14,face:'child',sx:1.22,fringe:true},
+ youngman:{hair:'Hair_SimpleParted',hairTint:0x241a12,side:0x241a12,face:'youngman',sx:.94},
+ youngwoman:{hair:'Hair_Long',hairTint:0x1e140e,side:0x1e140e,face:'woman',sx:.88,longHair:true},
+ official:{hair:'Hair_SimpleParted',hairTint:0x2e241a,side:0x2e241a,face:'official',sx:1.05},
+ warrior:{hair:'Hair_Buzzed',hairTint:0x1a120a,side:0x1a120a,face:'warrior',sx:1.14},
+};
+
+// ===== 六人物 × 兩朝代（明為主、唐對照）=====
+const FIGURES=[
+ {id:'elder',name:'老人',base:'Male',scale:.94,skin:0xc99872,hunch:true,
+  ming:{label:'明·老者',parts:'幅巾 · 直裰（交領寬袖、絲縧）· 白鬚 · 拐杖 · 布鞋',
+   basis:'明士庶常服多袍衫，有直裰、道袍等形制，大襟右衽寬袖長過膝，配絲縧；巾帽常見幅巾（《明朝服飾》）。壽衣亦沿此形制流傳。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x5e5648,{shoe:0x3a3630});
+    robeBody(r,rig,S,0x6e5a44,{hemY:.40,hemTrim:0x54432f});
+    sleeves(r,rig,S,0x6e5a44,{kind:'wide',trim:0x54432f});
+    crossCollar(r,rig,S,1.54*S.h,0x54432f);
+    belt(r,rig,S,0x8a7a52,{knot:true});
+    clothWrap(r,rig,S,0x46586e);beard(r,rig,S);cane(r,S);}},
+  tang:{label:'唐·老者',parts:'幞頭（軟腳垂）· 圓領袍（窄袖）· 革帶 · 白鬚 · 拐杖 · 烏皮靴',
+   basis:'唐男子常服以幞頭袍衫為尚，圓領小企領、窄袖、長至小腿，腰繫革帶（《隋唐五代服飾》）；初唐幞頭兩腳尚軟垂。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x5a5348,{boot:true});
+    robeBody(r,rig,S,0x7a6a52,{hemY:.42,hemTrim:0x5e5040});
+    sleeves(r,rig,S,0x7a6a52,{kind:'narrow',trim:0x5e5040});
+    roundCollar(r,rig,S,0x5e5040);
+    belt(r,rig,S,0x4a3826,{plates:true});
+    futouHat(r,rig,S,'droop');beard(r,rig,S);cane(r,S);}}},
+ {id:'child',name:'小孩',base:'Male',scale:.60,skin:0xf2c49c,wide:1.18,
+  ming:{label:'明·學童',parts:'總角（雙丫髻+紅繩）· 右衽小道袍 · 長命鎖 · 寬腿褲 · 布鞋',
+   basis:'明學童束總角、著右衽小道袍配白護領為典型形象；長命鎖、虎頭帽等屬迎祥納吉童飾傳統（虎威祛邪）。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x7a8a9a,{wrap:0xb03024,shoe:0x8a4a42});
+    robeBody(r,rig,S,0x7fa8b8,{hemY:.46,hemTrim:0xe8e0cc});
+    sleeves(r,rig,S,0x7fa8b8,{kind:'wide',trim:0xe8e0cc});
+    crossCollar(r,rig,S,1.54*S.h,0xe8e0cc);
+    belt(r,rig,S,0xb03024,{knot:true});
+    hairBun(r,rig,S,{kind:'double'});
+    const lock=new Garment(); // 長命鎖
+    const m=new THREE.Matrix4().makeRotationX(.25);m.setPosition(0,1.38*S.h,.175*S.w);
+    lock.push(new THREE.TorusGeometry(.045,.013,8,18),m,v=>torsoW(v.y));
+    lock.build(r,clothMat(0xd9b45c,{metalness:.6,roughness:.35}),rig);}},
+  tang:{label:'唐·孩童',parts:'雙丫髻 · 交領短襦 · 半臂 · 褲 · 布鞋',
+   basis:'唐兒童多雙丫髻；上襦下褲、半臂短袖外衣為唐日常組合，半臂男女皆可穿（《隋唐五代服飾》）。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x9a7a5c,{wrap:0x7a5c3e,shoe:0x6e4a3a});
+    robeBody(r,rig,S,0xd9a84e,{hemY:.88,hemTrim:0xb03024});
+    sleeves(r,rig,S,0xd9a84e,{kind:'narrow',trim:0xb03024});
+    sleeves(r,rig,S,0x7a9a6e,{kind:'half',trim:0x5c7a52});
+    crossCollar(r,rig,S,1.54*S.h,0xb03024);
+    belt(r,rig,S,0x8a5c3a,{knot:true});
+    hairBun(r,rig,S,{kind:'double'});}}},
+ {id:'youngman',name:'年輕男子',base:'Male',scale:.99,skin:0xe0b090,
+  ming:{label:'明·文士',parts:'四方平定巾 · 道袍（交領寬袖）· 絲縧 · 摺扇 · 布鞋',
+   basis:'明文士常服道袍、直身配絲縧，巾帽有四方平定巾、儒巾、東坡巾等（《明朝服飾》士庶男子）。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x6e7a86,{shoe:0x2c2e34});
+    robeBody(r,rig,S,0xb8c8c4,{hemY:.38,hemTrim:0x8aa8a2});
+    sleeves(r,rig,S,0xb8c8c4,{kind:'wide',trim:0x8aa8a2});
+    crossCollar(r,rig,S,1.54*S.h,0x8aa8a2);
+    belt(r,rig,S,0x7a8a72,{knot:true});
+    squareCap(r,rig,S);
+    const fan=new Garment(); // 摺扇插腰
+    fan.box(.16*S.w,1.02*S.h,.15*S.w,.035,.24,.05,[.15,0,-.35],pelvisW);
+    fan.build(r,clothMat(0xe8dcc0),rig);}},
+  tang:{label:'唐·士子',parts:'幞頭（翹腳）· 圓領袍（窄袖、襕邊）· 蹀躞帶 · 烏皮靴',
+   basis:'唐圓領袍窄袖束腰，袍下施橫襕稱襕衫，為士人常服；革帶懸算袋、刀子等「蹀躞七事」（《隋唐五代服飾》）。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x5e6a72,{boot:true});
+    robeBody(r,rig,S,0x4e7a8e,{hemY:.44,hemTrim:0x3a5e6e});
+    sleeves(r,rig,S,0x4e7a8e,{kind:'narrow',trim:0x3a5e6e});
+    roundCollar(r,rig,S,0x3a5e6e);
+    const lan=new Garment(); // 下襕橫條
+    lan.rings([{y:.60*S.h,rx:.285*S.w,rz:.222*S.w},
+     {y:.665*S.h,rx:.276*S.w,rz:.215*S.w}],24,v=>skirtW(v.x,v.y));
+    lan.build(r,clothMat(0x3a5e6e),rig);
+    belt(r,rig,S,0x4a3826,{plates:true,hang:true});
+    futouHat(r,rig,S,'up');}}},
+ {id:'youngwoman',name:'年輕女子',base:'Female',scale:.96,skin:0xf4cdb2,wide:.92,
+  ming:{label:'明·閨秀',parts:'䯼髻+抹額 · 立領長襖（琵琶袖、子母扣）· 比甲 · 馬面裙（光面中幅+兩側褶）',
+   basis:'明婦女襖裙：上衣不束入裙，立領、寬衣大袖緊袖口；馬面裙光面中幅兩側打褶；成年女性戴䯼髻插頭面；比甲對襟無袖多年輕婦女穿（《明朝服飾》）。',
+   build(r,rig,S){
+    skirt(r,rig,S,0xffffff,{topY:1.14,mat:{map:mamianTex}});
+    robeBody(r,rig,S,0xd9a8a0,{hemY:1.02,flare:.225,hemTrim:0xb87a72});
+    sleeves(r,rig,S,0xd9a8a0,{kind:'pipa',trim:0xb87a72});
+    standCollar(r,rig,S,0xb87a72);
+    const bijia=new Garment(); // 比甲：無袖對襟外罩
+    bijia.rings([{y:1.04*S.h,rx:.232*S.w,rz:.182*S.w},
+     {y:1.24*S.h,rx:.222*S.w,rz:.172*S.w},
+     {y:1.44*S.h,rx:.238*S.w,rz:.178*S.w},
+     {y:1.52*S.h,rx:.20*S.w,rz:.15*S.w}],22,v=>torsoW(v.y),
+     {thetaStart:Math.PI/2+.55,thetaLength:Math.PI*2-1.1});
+    bijia.build(r,clothMat(0x6e8a7a),rig);
+    hairBun(r,rig,S,{moE:true});
+    shoe(r,rig,S,1,0x8a4a42);shoe(r,rig,S,-1,0x8a4a42);}},
+  tang:{label:'唐·仕女',parts:'高髻+花鈿 · 齊胸襦裙（裙腰束至胸腋）· 半臂 · 披帛',
+   basis:'盛唐齊胸襦裙裙腰高束至胸腋、上襦極短裙長及地；半臂為襦裙標配；披帛搭肩繞臂；高髻花鈿面靥（《隋唐五代服飾》）。',
+   build(r,rig,S){
+    skirt(r,rig,S,0xb03a30,{topY:1.34,pleatN:36});
+    const band=new Garment(); // 高腰裙頭+垂帶
+    band.rings([{y:1.30*S.h,rx:.20*S.w,rz:.16*S.w},
+     {y:1.39*S.h,rx:.198*S.w,rz:.158*S.w}],22,v=>torsoW(v.y));
+    band.box(.05*S.w,1.16*S.h,.165*S.w,.045,.26,.014,[.1,0,.06],v=>torsoW(v.y));
+    band.box(-.03*S.w,1.18*S.h,.17*S.w,.045,.22,.014,[.1,0,-.05],v=>torsoW(v.y));
+    band.build(r,clothMat(0xd9b45c),rig);
+    robeBody(r,rig,S,0xe8d8b8,{hemY:1.30,flare:.21});
+    sleeves(r,rig,S,0xe8d8b8,{kind:'narrow'});
+    sleeves(r,rig,S,0x6e9a6e,{kind:'half',trim:0xd9b45c});
+    crossCollar(r,rig,S,1.54*S.h,0xd9b45c,0xf0e8d8);
+    const pibo=new Garment(); // 披帛：繞肩垂臂兩條輕紗
+    for(const s of[1,-1]){
+     pibo.box(s*.20*S.w,1.24*S.h,.10*S.w,.09,.52,.012,[.12,0,s*.22],v=>torsoW(v.y));
+     pibo.box(s*.24*S.w,1.28*S.h,-.10*S.w,.09,.44,.012,[-.12,0,s*.18],v=>torsoW(v.y));}
+    pibo.build(r,clothMat(0xe8c8d8,{transparent:true,opacity:.85}),rig);
+    hairBun(r,rig,S,{kind:'high'});
+    shoe(r,rig,S,1,0x8a4a42);shoe(r,rig,S,-1,0x8a4a42);}}},
+ {id:'official',name:'官員',base:'Male',scale:1.0,skin:0xdfa87e,
+  ming:{label:'明·文官',parts:'烏紗帽（短橢圓翅）· 盤領袍（緋袍）· 方補子仙鶴（一品文官）· 玉帶 · 皂靴',
+   basis:'明官常服盤領袍，胸背綴方補子別品秩，文官飛禽一品仙鶴；常朝以烏紗帽、團領衫、束帶為公服，一至四品緋袍（《明史·輿服志》）。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x6e3a34,{boot:true});
+    robeBody(r,rig,S,0xa03a2e,{hemY:.30,hemTrim:0x7e2c22});
+    sleeves(r,rig,S,0xa03a2e,{kind:'wide',trim:0x7e2c22});
+    roundCollar(r,rig,S,0x7e2c22);
+    chestPatch(r,rig,S,buziTex,1.30,.31);
+    belt(r,rig,S,0xd8e2d4,{plates:true,mat:{roughness:.35}}); // 玉帶
+    wushaHat(r,rig,S);
+    const hu=new Garment(); // 笏板
+    hu.box(.10*S.w,1.14*S.h,.20*S.w,.075,.34,.018,[.28,0,-.12],v=>torsoW(v.y));
+    hu.build(r,clothMat(0xe8e0cc,{roughness:.5}),rig);}},
+  tang:{label:'唐·官員',parts:'幞頭（展角）· 紫圓領袍（窄袖）· 金銙帶 · 笏板 · 烏皮靴',
+   basis:'唐官服圓領窄袖袍，品色：三品以上紫、五品以上緋、六七品綠、八九品青；晚唐幞頭兩腳成硬展角（《隋唐五代服飾》）。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x4e4258,{boot:true});
+    robeBody(r,rig,S,0x5e3a6e,{hemY:.42,hemTrim:0x472c54});
+    sleeves(r,rig,S,0x5e3a6e,{kind:'narrow',trim:0x472c54});
+    roundCollar(r,rig,S,0xd9b45c);
+    belt(r,rig,S,0x3a2c1e,{plates:true});
+    futouHat(r,rig,S,'flat');
+    const hu=new Garment();
+    hu.box(.10*S.w,1.14*S.h,.20*S.w,.075,.34,.018,[.28,0,-.12],v=>torsoW(v.y));
+    hu.build(r,clothMat(0xe8e0cc,{roughness:.5}),rig);}}},
+ {id:'warrior',name:'武士',base:'Male',scale:1.02,skin:0xc98a5e,
+  ming:{label:'明·錦衣衛',parts:'大帽紅纓 · 飛魚服曳撒（大紅、馬面褶下襬）· 鸞帶 · 繡春刀 · 皂靴',
+   basis:'錦衣衛堂上官大紅蟒衣飛魚、烏紗帽、鸞帶、佩繡春刀（《明史·輿服志》）；曳撒後襟不斷兩旁有擺、前襟兩截下有馬面褶，源自元質孫服；飛魚為賜服紋樣。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x4e3a34,{boot:true});
+    robeBody(r,rig,S,0x9e2b20,{hemY:.52,pleat:true,hemTrim:0xd9b45c});
+    sleeves(r,rig,S,0x9e2b20,{kind:'narrow',trim:0xd9b45c});
+    roundCollar(r,rig,S,0xd9b45c);
+    chestPatch(r,rig,S,feiyuTex,1.31,.30);
+    const seam=new Garment(); // 曳撒腰線+前馬面光面幅
+    seam.rings([{y:1.02*S.h,rx:.20*S.w,rz:.16*S.w},
+     {y:1.07*S.h,rx:.198*S.w,rz:.158*S.w}],22,v=>torsoW(v.y));
+    seam.box(0,.78*S.h,.205*S.w,.17,.48,.014,[.10,0,0],v=>skirtW(v.x,v.y));
+    seam.build(r,clothMat(0x8e261c),rig);
+    belt(r,rig,S,0x3a2c1e,{plates:true}); // 鸞帶
+    bigHat(r,rig,S);sword(r,rig,S);}},
+  tang:{label:'唐·武士',parts:'幞頭（翹腳）· 缺胯袍（兩側開衩便騎）· 明光甲圓護 · 蹀躞帶 · 橫刀 · 靴',
+   basis:'唐缺胯袍胯部開衩方便上下馬，袍下穿褲束靴；蹀躞帶懸刀子等七事；明光甲胸前兩圓護為唐甲胄標誌。',
+   build(r,rig,S){pantsBoots(r,rig,S,0x4e5a52,{boot:true});
+    robeBody(r,rig,S,0x3e6e5e,{hemY:.58,hemTrim:0x2e5448});
+    sleeves(r,rig,S,0x3e6e5e,{kind:'narrow',trim:0x2e5448});
+    roundCollar(r,rig,S,0x2e5448);
+    const armor=new Garment(); // 明光甲：胸前雙圓護+肩吞
+    for(const s of[1,-1]){
+     armor.sphere(s*.095*S.w,1.33*S.h,.145*S.w,.085,1,1.12,.42,
+      v=>torsoW(v.y));
+     armor.sphere(s*.225*S.w,1.47*S.h,-.02,.095,1.05,.8,1.05,
+      v=>sleeveW(s>0?'l':'r')(v.x));}
+    armor.build(r,clothMat(0x9aa4ae,{metalness:.75,roughness:.35}),rig);
+    belt(r,rig,S,0x4a3826,{plates:true,hang:true});
+    futouHat(r,rig,S,'up');sword(r,rig,S,{scabbard:0x2c2620});}}},
+];
+
+// ===== 組裝：兩朝代各六人，toggle 顯示 =====
+const groups={ming:new THREE.Group(),tang:new THREE.Group()};
+const mixers={ming:[],tang:[]},hunchBones=[];
+scene.add(groups.ming,groups.tang);groups.tang.visible=false;
+function nameSprite(text,y){
+ const cv=document.createElement('canvas');cv.width=384;cv.height=72;
+ const cx=cv.getContext('2d');cx.fillStyle='rgba(38,50,58,.87)';
+ cx.beginPath();cx.roundRect(32,8,320,56,14);cx.fill();
+ cx.fillStyle='#f2e7c9';cx.font='30px serif';cx.textAlign='center';
+ cx.fillText(text,192,47);
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+ sp.scale.set(1.45,.27,1);sp.position.y=y;return sp;
+}
+try{
+ for(const dyn of['ming','tang']){
+  for(let i=0;i<FIGURES.length;i++){
+   const f=FIGURES[i],d=f[dyn];
+   const fresh=await load(`assets/Superhero_${f.base}_FullBody.gltf`);
+   const char=fresh.scene;
+   char.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+    if(o.name==='Eyebrows')o.visible=false; // 眉改貼花分人繪製
+    if(o.isSkinnedMesh&&o.geometry.attributes.position.count>2000)
+     o.material=new THREE.MeshStandardMaterial({color:f.skin,roughness:.8});}});
+   const S={w:f.wide||(f.base==='Female'?.92:1),h:1};
+   const rig=rigOf(char),id=IDENTITY[f.id];
+   sideHair(char,rig,id.side,{long:id.longHair,back:id.longHair,fringe:id.fringe});
+   bindHair(char,id.hair,id.hairTint);
+   faceDecal(char,rig,id.face);
+   d.build(char,rig,S);
+   const wrap=new THREE.Group();
+   char.scale.set(f.scale*id.sx,f.scale,f.scale*Math.sqrt(id.sx)); // 身形：肩寬/腰身分人
+   wrap.add(char);
+   wrap.position.set(-4.4+i*1.76,0,(i%2)*.5-.25);
+   wrap.rotation.y=.18;
+   const sp=nameSprite(d.label,2.02*f.scale+.12);
+   wrap.add(sp);
+   groups[dyn].add(wrap);
+   if(idleClip){
+    const mixer=new THREE.AnimationMixer(char);
+    const act=mixer.clipAction(idleClip);
+    act.time=i*.7;act.play();mixers[dyn].push(mixer);}
+   if(f.hunch)hunchBones.push({dyn,bones:bonesOf(char)});
+  }
+ }
+ document.getElementById('load').remove();
+}catch(e){
+ document.getElementById('load').textContent='載入失敗：'+e.message;
+ document.getElementById('err').textContent=e.stack||e.message;
+ console.error(e);
+}
+// ===== 朝代切換 + 部件卡片 =====
+let curDyn='ming';
+function renderCards(){
+ document.getElementById('cards').innerHTML=FIGURES.map(f=>{
+  const d=f[curDyn];
+  return `<div class="card"><b>${d.label}</b><br>${d.parts}<br><span style="opacity:.8">${d.basis}</span></div>`;
+ }).join('');
+}
+renderCards();
+document.querySelectorAll('#bar button[data-d]').forEach(btn=>{
+ btn.onclick=()=>{
+  document.querySelectorAll('#bar button[data-d]').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');curDyn=btn.dataset.d;
+  groups.ming.visible=curDyn==='ming';
+  groups.tang.visible=curDyn==='tang';
+  renderCards();};
+});
+const rotBtn=document.getElementById('rot');
+rotBtn.onclick=()=>{controls.autoRotate=!controls.autoRotate;
+ rotBtn.classList.toggle('on',controls.autoRotate);};
+renderer.domElement.addEventListener('pointerdown',()=>{
+ if(controls.autoRotate){controls.autoRotate=false;rotBtn.classList.remove('on');}});
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05);
+ mixers[curDyn].forEach(m=>m.update(dt));
+ // 老人駝背：動畫後疊加脊柱前傾、頭微抬
+ hunchBones.filter(h=>h.dyn===curDyn).forEach(({bones:b})=>{
+  if(b.spine_01)b.spine_01.rotation.x+=.08;
+  if(b.spine_02)b.spine_02.rotation.x+=.09;
+  if(b.spine_03)b.spine_03.rotation.x+=.07;
+  if(b.Head)b.Head.rotation.x-=.12;});
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>
