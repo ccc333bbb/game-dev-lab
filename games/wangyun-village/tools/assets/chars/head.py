@@ -79,19 +79,28 @@ class Head:
         if part: # 補滿中分線，免得頭頂露出凹槽
             for i in range(7):
                 a = (i / 6 * 2 - 1) * 9; d0 = s.az_dir(a, s.hairline(a)); om = math.acos(np.clip(d0 @ T, -1, 1)); ds = [(math.sin((1 - t) * om) * d0 + math.sin(t * om) * T) / math.sin(om) for t in np.linspace(0, 1, 9)]; s.strand([s.surf(d, lift * min(1, .15 + t * 4) + bulge * .72 * math.sin(math.pi * min(1, t * 1.1))) for d, t in zip(ds, np.linspace(0, 1, 9))], w * s.k, ds, taper=(.55, .55))
-    def loose(s, start, dirs, length, w, sway=.8, n=8, W=None, nrm=None, curl=.12, taper=(.7, .25), xlim=None): # 由起點依方向場往下垂
-        p = np.asarray(start, float); pts = [p.copy()]
+    def loose(s, start, dirs, length, w, sway=.8, n=8, W=None, nrm=None, curl=.12, taper=(.7, .25), xlim=None, snap=.09, back=False): # 由起點依方向場往下垂
+        p = np.array(start, float)
+        for _ in range(12 if back else 0): # 起點要在後腦上；太低時往上找
+            h = s.tree.ray_cast(Vector((p[0], p[1], -.6)), Vector((0, 0, 1)))
+            if h[0] is not None and h[0][2] < s.C[2] - .055 * s.k: p[2] = h[0][2] - .008; break
+            p[1] += .006
+        pts = [p.copy()]
         for i in range(1, n):
             d = np.array([np.interp(i / (n - 1), np.linspace(0, 1, len(dirs)), [q[k] for q in dirs]) for k in range(3)]); d /= np.linalg.norm(d); p = p + d * length / (n - 1)
             for tr in (s.tree, getattr(s.r, 'top_tree', None)):
+                if back: # 後髮一律停在背後：從正後方往前找表面，不會從喉嚨穿出來
+                    h = tr.ray_cast(Vector((p[0], p[1], -.6)), Vector((0, 0, 1))) if tr else (None,)
+                    if h[0] is not None and p[2] > h[0][2] - .012: p[2] = h[0][2] - .012 - s.rng.uniform(0, .006)
+                    continue
                 q = tr.find_nearest(Vector(p)) if tr else (None,)
-                if q[0] is not None and (Vector(p) - q[0]).dot(q[1]) < .012 and q[3] < .09: p = np.array(q[0] + q[1] * (.012 + s.rng.uniform(0, .006)))
+                if q[0] is not None and (Vector(p) - q[0]).dot(q[1]) < .012 and q[3] < snap: p = np.array(q[0] + q[1] * (.012 + s.rng.uniform(0, .006)))
             if xlim is not None: x = xlim[0] + (xlim[1] - xlim[0]) * i / (n - 1); p[0] = np.clip(p[0], -x, x)
             pts.append(p.copy())
         N = np.tile(nrm if nrm is not None else [0, 0, 1.], (n, 1)); s.strand(pts, w, N, sway=sway, W=W, curl=curl, taper=taper); return np.array(pts)
     def side_locks(s, length=.19, w=.0105, both=True):
         for q in (1, -1) if both else (1,):
-            for j in range(2): p = s.surf(s.az_dir(q * (66 + j * 6), s.hairline(66) + .012), .006); s.loose(p, [[q * .25, -.7, .25], [q * .05, -1, .12], [-q * .08, -1, -.02]], (length - j * .03) * s.k, w * s.k, nrm=[q, 0, .5], sway=1.0)
+            for j in range(2): p = s.surf(s.az_dir(q * (66 + j * 6), s.hairline(66) + .012), .006); s.loose(p, [[q * .25, -.7, .25], [q * .05, -1, .12], [-q * .08, -1, -.02]], (length - j * .03) * s.k, w * s.k, nrm=[q, 0, .5], sway=1.0, snap=.03)
     def bun(s, c, size=(.036, .034, .036), pin=True, band='belt', tilt=0):
         out = []; m, n = 14, 9; v, f = sphere(m, n); a = np.arctan2(v[:, 0], v[:, 2]); v = v * (1 + .05 * np.sin(a * 5 + v[:, 1] * 3.2))[:, None]; uv = np.stack([.05 + (np.tile(np.arange(m), n) / m) * .4, .25 + .5 * np.repeat(np.linspace(0, 1, n), m)], 1)
         R = mh.rot('x', tilt); q = v * np.array(size) * s.k @ R.T + c; out.append(Part(q, f, np.tile(one('head'), (len(q), 1)), 'hair', 'scalp', cell(np.clip(uv, .02, .97), 'hair'), name='bun'))
@@ -103,10 +112,10 @@ class Head:
         for i in range(n if full else n // 2):
             q = (i + .5) / (n if full else n // 2) * 2 - 1; span = .046 if full else .018; x = q * span * s.k; y = s.chin + (.012 + (.040 * abs(q) ** 1.8 if full else .004)) * s.k; h = T.ray_cast(Vector((x * 1.25, y, .5)), Vector((-x * .5, 0, -1)).normalized())
             if not h[0]: continue
-            p = np.array(h[0]) + np.array(h[1]) * .002; L = length * s.k * (1 - .55 * abs(q) ** 1.5) * s.rng.uniform(.8, 1.1); s.loose(p, [[q * .15, -.7, .45], [q * .02, -1, .08], [-q * .15, -1, -.05]], L, .016 * s.k, n=6, nrm=[q * .8, .1, 1], sway=.5)
+            p = np.array(h[0]) + np.array(h[1]) * .002; L = length * s.k * (1 - .55 * abs(q) ** 1.5) * s.rng.uniform(.8, 1.1); s.loose(p, [[q * .15, -.7, .45], [q * .02, -1, .08], [-q * .15, -1, -.05]], L, .016 * s.k, n=6, nrm=[q * .8, .1, 1], sway=.5, snap=.016)
         if must:
             for q in (-1, 1):
-                for j in range(7): h = T.ray_cast(Vector((q * (.002 + j * .0036) * s.k, s.mouth[1] + (.0125 - j * .0007) * s.k, .5)), Vector((0, 0, -1))); p = np.array(h[0]) + [0, 0, .001]; s.loose(p, [[q * .95, -.35, .1], [q * .8, -.7, -.1], [q * .35, -1, -.1]], (.021 + .0035 * j) * s.k, .0085 * s.k, n=6, nrm=[q * .4, .2, 1], sway=.2, taper=(.6, .10), curl=.05)
+                for j in range(7): h = T.ray_cast(Vector((q * (.002 + j * .0036) * s.k, s.mouth[1] + (.0125 - j * .0007) * s.k, .5)), Vector((0, 0, -1))); p = np.array(h[0]) + [0, 0, .001]; s.loose(p, [[q * .95, -.35, .1], [q * .8, -.7, -.1], [q * .35, -1, -.1]], (.021 + .0035 * j) * s.k, .0085 * s.k, n=6, nrm=[q * .4, .2, 1], sway=.2, taper=(.6, .10), curl=.05, snap=.016)
     def style(s, kind, seed=3, band='belt', pin=True, flat=False):
         s.flat = flat
         s.rng = rnd(seed); s.S = []; out = [s.cap()]; k = s.k; up = np.array([0, .86, -.52]); crown = s.surf(up, .004)
@@ -122,12 +131,13 @@ class Head:
                 s.tail0 = c + np.array([0, -.012, -.03]) * k; s.tailL = (.36 if kind == 'hero' else .46) * k
         elif kind in ('long', 'lu'):
             s.combed(np.array([0, .55, -.84]), n=48, w=.032, part=.22, bulge=.012); c = s.surf(np.array([0, .8, -.6]), .012); out += s.bun(c, (.030, .024, .028), pin='jade', band=None, tilt=-35) if kind == 'long' else s.bun(c + np.array([0, .02, 0]), (.022, .030, .022), pin='jade', band='metal', tilt=-20)
-            n = 10; s.side_locks(.24 if kind == 'long' else .30, .012); sp = s.r
+            n = 10; s.side_locks(.19 if kind == 'long' else .30, .012); sp = s.r
             for L in range(2):
                 for i in range(18):
-                    q = (i + .5 * L) / 17 * 2 - 1; az = 180 + q * 44; d = s.az_dir(az if az < 180 else az - 360, s.eye[1] + (.02 - .06 * (1 - abs(q)) - L * .02)); p = s.surf(d, .010 + L * .003); ln = (.46 if kind == 'long' else .62) * k * s.rng.uniform(.88, 1.05); W = np.zeros((n * 3, len(ALLJ)), np.float32); t = np.repeat(np.linspace(0, 1, n), 3) * 4 - .5
+                    q = (i + .5 * L) / 17 * 2 - 1; az = 180 + q * 44; yy = s.eye[1] + (.02 - .06 * (1 - abs(q)) - L * .02); d = s.az_dir(az if az < 180 else az - 360, yy); p = s.surf(d, .010 + L * .003)
+                    ln = (.46 if kind == 'long' else .62) * k * s.rng.uniform(.88, 1.05); W = np.zeros((n * 3, len(ALLJ)), np.float32); t = np.repeat(np.linspace(0, 1, n), 3) * 4 - .5
                     for m in range(4): W[:, J[TAIL[m]]] = np.clip(1 - abs(t - m - .2), 0, 1)
-                    W[:, J['head']] = np.clip(1 - W.sum(1), 0, 1); W /= W.sum(1, keepdims=True); sx = d[0]; s.loose(p, [[sx * .1, -1, -.30], [-sx * .35, -1, -.30], [-sx * .45, -1, -.10], [-sx * .12, -1, .04], [0, -1, .04]], ln, .034 * k, n=n, nrm=[sx * .8, 0, -1], sway=.5, W=W, xlim=(.085 * k, .045 * k))
+                    W[:, J['head']] = np.clip(1 - W.sum(1), 0, 1); W /= W.sum(1, keepdims=True); sx = d[0]; s.loose(p, [[sx * .1, -1, -.30], [-sx * .35, -1, -.30], [-sx * .45, -1, -.10], [-sx * .12, -1, .04], [0, -1, .04]], ln, .034 * k, n=n, nrm=[sx * .8, 0, -1], sway=.5, W=W, xlim=(.085 * k, .045 * k), back=True)
             s.tail0 = s.surf(np.array([0, -.1, -1]), .01); s.tailL = (.40 if kind == 'long' else .55) * k
         elif kind == 'buns':
             s.combed(np.array([.75, .55, -.35]), n=22, az=(0, 180), w=.032); s.combed(np.array([-.75, .55, -.35]), n=22, az=(-180, 0), w=.032)
@@ -157,5 +167,6 @@ class Head:
     def douli(s, pal='hat', r=.30):
         c = s.surf(np.array([0, 1, -.1]), 0); m = 40; k = s.k; pr = [(.0, .118), (.03, .112), (.10, .072), (.20, .022), (r, -.028), (r + .004, -.034), (r - .004, -.036), (.20, .012), (.10, .060), (.0, .100)]; v, f = lathe([(a * k, b * k) for a, b in pr], m); a = np.arctan2(v[:, 0], v[:, 2]); rr = np.hypot(v[:, 0], v[:, 2]); v[:, 1] += np.sin(a * 20) * .0022 * np.clip(rr / .1, 0, 1); v[:, 1] += np.cos(a * 2) * .008 * np.clip(rr / r, 0, 1) ** 2; R = mh.rot('x', -6); v = v @ R.T + c + np.array([0, .0, -.01]); uv = np.stack([a / (2 * np.pi) * 14, rr / .06], 1)
         out = [Part(v, f, None, pal, 'straw', uv, bone='head', name='hat')]
-        for q in (1, -1): p = np.array([c + np.array([q * .09, -.02, 0]), s.C + np.array([q * .088, -.06, .02]), np.array([0, s.chin - .004, s.mouth[2] - .02])]); tt = np.linspace(0, 1, 7); pp = np.stack([np.interp(tt, [0, .5, 1], p[:, i]) for i in range(3)], 1); v, f = G.ribbon(pp, np.tile([q, 0, .3], (7, 1)), .006, .0015); out.append(Part(v, f, None, 'belt', 'cloth', bone='head'))
+        for q in (1, -1): # 繫帶貼著鬢角、臉頰繞到下巴底
+            top = s.C[1] + (c[1] - s.C[1]) * .72; tt = np.linspace(0, 1, 11); d = [s.az_dir(q * np.interp(t, [0, .55, 1], [80, 62, 4]), np.interp(t, [0, .55, 1], [top, s.mouth[1] - .004, s.chin - .006])) for t in tt]; pp = np.array([s.surf(e, .010 if t < .3 else .005) for e, t in zip(d, tt)]); v, f = G.ribbon(pp, np.array(d), .007, .0015); out.append(Part(v, f, None, 'belt', 'cloth', bone='head'))
         return out

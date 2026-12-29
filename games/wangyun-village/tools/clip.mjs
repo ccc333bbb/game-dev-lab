@@ -18,6 +18,6 @@ const SCENES = {
   night: async () => { await h.clock('20:40'); await h.goto('village', 'plaza'); await h.step(60); await key.down('ShiftLeft'); await key.down('KeyW'); await roll(4, () => yaw(0.005)); await key.up('KeyW'); await key.up('ShiftLeft'); },
   boss: async () => { await h.ev(() => { const s = window.__wy.game.core.state; s.quests.main = 'tomb'; s.level = 5; s.vars.global.boss_ready = true; s.vars.global.boss_active = true; }); await h.clock('17:40'); await h.goto('arena', 'gate'); await h.put(0, 3, Math.PI); await h.step(20); await press('lock'); await roll(9, async i => { if (i % Math.round(fps * 1.3) === 4) await press('dodge'); if (i % Math.round(fps * 1.3) === 16) await press('light'); await h.ev(() => { const g = window.__wy.game; g.core.state.hp = g.core.stats.hp; }); }); },
 };
-const want = av.length ? av : ['plaza', 'talk', 'inn', 'gear', 'fight', 'night']; await h.fresh(); await h.step(30);
+const want = av.length ? av : ['plaza', 'talk', 'inn', 'gear', 'fight', 'night']; await h.fresh(); await h.ev(() => { const g = window.__wy.game; for (const k of ['move', 'look', 'talk', 'fight', 'skill', 'lock', 'guard', 'gear']) g.tut.add(k); g.teach = () => {}; }); await h.step(30); /* 錄影不要教學紙條 */
 for (const n of want) { console.log(n); try { await SCENES[n](); } catch (e) { console.log('✗', n, e.message.slice(0, 300)); process.exitCode = 1; } }
 ff.stdin.end(); await new Promise(r => ff.on('close', r)); await b.browser.close(); srv.stop(); process.exit();

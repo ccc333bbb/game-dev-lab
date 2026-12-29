@@ -48,7 +48,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   if(kd<.5){ vec3 sl=(viewMatrix*vec4(uSunDir,0.)).xyz; float nl=dot(normal,sl); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.06)*reflectedLight.indirectDiffuse*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.02)*(.5+.5*smoothstep(-.3,.3,nl))*(1.-smoothstep(.0,.5,nl))*uFogSun; }
   reflectedLight.indirectDiffuse+=uFogCol*rim*sky*a_*(kd<.5? .10 : .20)*(diffuseColor.rgb*1.6+.12); }`,
     fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.)*.98+.01; totalEmissiveRadiance+=vec3(.42,.70,.74)*pow(smoothstep(uDis+.045,uDis,n),2.)*.7; }`,
-    fEnd: 'if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
+    fEnd: /* 直射日光下膚色與白衣會糊成一片：亮部收肩，留住五官與衣褶 */ 'float lm=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), kn=kd<.5? .42 : .55; if(lm>kn&&kd!=5.&&kd!=4.) outgoingLight*=(kn+(lm-kn)/(1.+(lm-kn)*1.8))/lm; if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
   });
   return { mat, pal, dis, hit, mist, dq, leg, legR, fwd, sit };
 }

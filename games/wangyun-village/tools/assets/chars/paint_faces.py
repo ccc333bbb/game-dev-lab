@@ -26,10 +26,10 @@ def face(sex='m', age=0, brow=(.022, .85), lip=(150, 84, 74), lipa=.5, blush=.0,
     # 眉：一根根的筆觸
     for q in (-1, 1):
         im = layer(); d = ImageDraw.Draw(im); th, al = brow
-        for i in range(460):
-            t = rng.random(); x = .070 + t * .215; y = .322 - arch * np.sin(min(1, t * 1.25) * np.pi * .62) + .034 * max(0, t - .62) * 2 + brow_tilt * (t - .3); w = th * (.55 + .75 * np.sin(np.pi * min(1, t * .95 + .12))) * (1 if t < .75 else (1 - t) / .25 * .8 + .2); o = (rng.random() - .5) * 2 * w; ang = -.9 + t * 1.15 + rng.normal() * .12; L = .020 + .012 * rng.random()
-            x0, y0 = .5 + q * x, y + o; d.line([P(x0, y0), P(x0 + q * L * np.cos(ang), y0 + L * np.sin(ang) * .8)], fill=int(200 + 55 * rng.random()), width=4)
-        f.add(im, brow_c, al, 2.0); f.add(im, brow_c, al * .7, 7)
+        for i in range(430):
+            t = rng.random(); x = .072 + t * .213; y = .322 - arch * np.sin(min(1, t * 1.25) * np.pi * .62) + .034 * max(0, t - .62) * 2 + brow_tilt * (t - .3); w = th * np.interp(t, [0, .12, .4, .75, 1], [.55, .95, 1, .62, .06]); o = np.clip(rng.normal() * .52, -1, 1) * w; ang = np.interp(t, [0, .3, .7, 1], [-1.05, -.55, .10, .42]) + rng.normal() * .10; L = (.017 + .008 * rng.random()) * (1 - .25 * t)
+            x0, y0 = .5 + q * x, y + o; d.line([P(x0, y0), P(x0 + q * L * np.cos(ang), y0 + L * np.sin(ang) * .8)], fill=int((150 + 105 * rng.random()) * np.interp(t, [0, .15], [.55, 1])), width=3)
+        f.add(im, brow_c, al, 1.6); f.add(im, brow_c, al * .42, 6)
         # 眼線（重彩）：上緣濃、尾端微揚
         c = curve((.5 + q * .085, .412), (.5 + q * .165, .360), (.5 + q * (.262 + wing), .398 - wing * .7)); f.add(line(c, 9), (26, 16, 15), liner, 3); f.add(line(curve((.5 + q * .10, .425), (.5 + q * .17, .437), (.5 + q * .245, .412)), 4), (70, 38, 34), liner * .5, 3); f.add(line(curve((.5 + q * .090, .388), (.5 + q * .165, .343), (.5 + q * .262, .383)), 4), (92, 52, 44), .5, 3)
     if age: # 皺紋
@@ -69,8 +69,8 @@ def misc():
     for i in range(16): d.line([(i * 64 + 10, 512 + 128), (i * 64 + 44, 512 + 128)], fill=255, width=12)
     for i in range(8): d.arc([i * 128 - 20, 800, i * 128 + 148, 960], 180, 360, fill=255, width=12); d.arc([i * 128 + 14, 836, i * 128 + 114, 940], 180, 360, fill=255, width=10)
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.5)), float); return np.stack([np.full_like(a, 255)] * 3 + [a], 2)
-CELLS = [face('m', brow=(.020, .92), stubble=.05, bags=.05, liner=.75, brow_tilt=-.05), face('m', .55, (.022, .85), stubble=.20, tan=.16, liner=.5, bags=.3), face('m', 1.0, (.018, .55), brow_c=(120, 112, 104), tan=.10, liner=.35, bags=.6, lipa=.4),
-         face('f', brow=(.010, .80), lip=(186, 66, 62), lipa=.78, blush=.16, liner=.95, wing=.022, bags=0, brow_tilt=.03, arch=.024), face('c', brow=(.011, .7), lip=(190, 92, 84), lipa=.55, blush=.22, liner=.65, bags=0, brow_tilt=.03, arch=.026), eyes(), hair(), misc()]
+CELLS = [face('m', brow=(.0155, .95), stubble=.05, bags=.05, liner=.75, brow_tilt=-.05), face('m', .55, (.0185, .92), stubble=.20, tan=.16, liner=.5, bags=.3), face('m', 1.0, (.0145, .80), brow_c=(112, 104, 96), tan=.10, liner=.35, bags=.6, lipa=.4),
+         face('f', brow=(.0112, .90), lip=(186, 66, 62), lipa=.78, blush=.16, liner=.95, wing=.022, bags=0, brow_tilt=.03, arch=.024), face('c', brow=(.0115, .8), lip=(190, 92, 84), lipa=.55, blush=.22, liner=.65, bags=0, brow_tilt=.03, arch=.026), eyes(), hair(), misc()]
 S = 512; out = Image.new('RGBA', (S * 4, S * 2))
 for i, c in enumerate(CELLS): out.paste(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA').resize((S, S), Image.LANCZOS), (i % 4 * S, i // 4 * S))
 out.save(sys.argv[1])

@@ -33,8 +33,8 @@ layout:
     # 陳設（不擋路，或腳印另見 sim/layout.ts）
     - { k: candle_row, x: -2.35, z: -3.7, rot: 0.25 }
     - { k: candle_row, x: 2.35, z: -3.7, rot: -0.25 }
-    - { k: banner, x: -1.6, y: 4.1, z: -1.2, h: 2.0, c: '#a08c5a' }
-    - { k: banner, x: 1.6, y: 4.1, z: -1.2, h: 2.0, c: '#a08c5a' }
+    - { k: banner, x: -2.15, y: 4.1, z: -1.2, h: 1.7, c: '#a08c5a' }
+    - { k: banner, x: 2.15, y: 4.1, z: -1.2, h: 1.7, c: '#a08c5a' }
     - { k: banner, x: -3.0, y: 4.1, z: 0.35, h: 1.5, c: '#7a3a30' }
     - { k: banner, x: 3.0, y: 4.1, z: 0.35, h: 1.5, c: '#7a3a30' }
     - { k: fret, x: 0, y: 4.0, z: -1.2, w: 5.6 }

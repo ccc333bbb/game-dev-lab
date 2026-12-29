@@ -16,6 +16,11 @@
 three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。接手先讀
 該目錄的 `PROGRESS.md`。`experiments/` 保留原樣，只當參考。
 
+- 分支與 PR：`task/wangyun-foundation`（PR #1）→ `task/wangyun-slice`（PR #2，疊在 #1 上）。都還沒合併，合併由 owner 決定。
+- 看得到的東西改完一定要截圖看：`npm run build && npm run shoot`；戰鬥與走動用 `npm run clip` 逐格錄。容器只有軟體算圖，幀率不算數。
+- 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
+- 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
+
 ## 架構地圖
 ### 村莊版本演進（experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）
 - v2 地面 splat+水體 shader+植被合併（清晨色板定調）

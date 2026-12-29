@@ -61,6 +61,12 @@ def smooth_v(v, f, mask, it=4):
             for a, b in zip(q, q[1:] + q[:1]): s[a] += v[b]; s[b] += v[a]; c[a] += 1; c[b] += 1
         v += (s / np.maximum(c, 1)[:, None] - v) * (.6 * mask)[:, None]
     return v
+def spread_W(v, f, w, mask, it=24):
+    """把權重沿網格抹勻：肩頭從軀幹交給手臂的過程拉長，放下手臂時布面才不會折成一道硬邊。"""
+    e = np.array(sorted({(min(a, b), max(a, b)) for q in f for a, b in zip(q, list(q[1:]) + [q[0]])})); c = np.bincount(e.ravel(), minlength=len(v)).astype(float); w = w.astype(np.float64).copy(); m = mask[:, None] * .7
+    for _ in range(it):
+        s = np.zeros_like(w); np.add.at(s, e[:, 0], w[e[:, 1]]); np.add.at(s, e[:, 1], w[e[:, 0]]); w += (s / np.maximum(c, 1)[:, None] - w) * m
+    return (w / np.maximum(w.sum(1, keepdims=True), 1e-9)).astype(np.float32)
 def top(r, flare=1.0, cuff=0.0, sleeve=1.0, loose=0.02, hem=0.10, frames=40, trim_cuff=0.05, vneck=True, droop=0.0, bracer=None):
     """交領上衣。flare 袖口放寬倍率、sleeve 袖長（1＝到腕）、hem 腰下長度、droop 廣袖下垂量（公尺）、bracer 護腕起點（沿臂 0–1）。"""
     P, k = r.P, r.k; y0 = r.waist - hem; W = r.b.W
@@ -81,6 +87,8 @@ def top(r, flare=1.0, cuff=0.0, sleeve=1.0, loose=0.02, hem=0.10, frames=40, tri
     if cuff: pin = np.maximum(pin, np.clip((T - .82) / .06, 0, 1) * .9)
     if bracer: pin = np.maximum(pin, np.clip((br - .6) / .4, 0, 1))
     s = G.simulate(off, f, np.clip(pin, 0, 1), [(r.cv, r.cf)], frames=frames, stiff=9, bend=0.9); s = G.push_out(s, r.cv, r.cf, 0.007)
+    sh = np.clip(A / .12, 0, 1) * np.clip((.42 - T) / .16, 0, 1); s = G.push_out(smooth_v(s, f, sh, 16), r.cv, r.cf, 0.007) # 肩頭的褶子在放下手臂後會疊成一道硬邊，先撫平
+    dS = np.min([np.linalg.norm(s - P['upperarm_' + q], axis=1) for q in 'lr'], 0); w = spread_W(s, f, w, np.clip((.21 * k - dS) / (.08 * k), 0, 1))
     r.full_tree = r.tree(s, f)
     if vneck: # 剪掉 V 領口與領圍以上
         fld = np.array([-1 if A[i] > .3 else np.clip(s[i, 1] - neck_line(r, s[i]), -.05, .05) for i in range(len(s))]); s, f, fld, (w, T, A, br) = cut(s, f, fld, (w, T, A, br)); cen = [fld[q].mean() for q in f]; f = [q for q, c in zip(f, cen) if c <= 0]
@@ -265,7 +273,7 @@ def skin_part(r, chest=True, hands=True, neck=True):
 
 # ---------- 基本形 ----------
 def lathe(prof, m=16, axis='y'):
-    a = np.linspace(0, 2 * np.pi, m, endpoint=False); rg = np.stack([np.stack([np.sin(a) * rr, np.full(m, y), np.cos(a) * rr], 1) for rr, y in [(max(r, 1e-4), y) for r, y in prof]]); v, f = G.tube(rg, flip=prof[-1][1] > prof[0][1])
+    a = np.linspace(0, 2 * np.pi, m, endpoint=False); rg = np.stack([np.stack([np.sin(a) * rr, np.full(m, y), np.cos(a) * rr], 1) for rr, y in [(max(r, 1e-4), y) for r, y in prof]]); v, f = G.tube(rg, flip=prof[-1][1] < prof[0][1])
     if axis == 'z': v = np.stack([v[:, 0], v[:, 2], v[:, 1]], 1); f = [q[::-1] for q in f]
     return v, f
 def sphere(m=14, n=9): return lathe([(math.sin(math.pi * i / (n - 1)), -math.cos(math.pi * i / (n - 1))) for i in range(n)], m)
