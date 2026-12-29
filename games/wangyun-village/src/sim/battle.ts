@@ -5,6 +5,7 @@ import type { GameCore } from './core.ts';
 import type { Space } from './space.ts';
 import { nextRandom, type RngState } from './rng.ts';
 import { rollDamage } from './stats.ts';
+import { evalCondition } from './dsl.ts';
 import { BRAINS, type BrainState, newBrain } from './brains.ts';
 
 export const HZ = 60, DT = 1 / HZ;
@@ -127,7 +128,7 @@ export class Battle {
       if (f.state === 'free' && f.def!.brain !== 'dummy' && this.player.state !== 'dead') BRAINS[f.def!.brain](this, f);
       this.stepActor(f);
     }
-    this.separate(); this.stepProjectiles(); this.stepHazards();
+    this.separate(); this.holdSeal(); this.stepProjectiles(); this.stepHazards();
     if (this.tokens.melee && !this.holds(this.tokens.melee)) { this.tokens.melee = null; this.tokens.gapUntil = this.frame + 26; }
     if (this.tokens.ranged && !this.holds(this.tokens.ranged)) this.tokens.ranged = null;
     this.foes = this.foes.filter(f => f.state !== 'dead' || f.t < 240);
@@ -468,6 +469,13 @@ export class Battle {
         if (v.state !== 'dead' && v.state !== 'yield' && Math.hypot(v.x - h.x, v.z - h.z) <= h.radius + v.radius) this.resolve(null, v, h.move, { x: h.x, z: h.z, owner: h.owner, team: h.team });
     }
     this.hazards = this.hazards.filter(h => h.life > 0);
+  }
+  /** 退路封住沒有。主角進到裡面才封，封上後誰都不能再下去。 */
+  sealed = false;
+  private holdSeal(): void {
+    const q = this.core.data.zones[this.zone]?.seal; if (!q) return; const p = this.player, on = evalCondition(q.when, this.core.state);
+    if (!on) this.sealed = false; else if (!this.sealed && p.z < q.z - 1.2) this.sealed = true;
+    if (on) for (const a of this.sealed ? [p, ...this.foes] : this.foes) if (a.x > q.x[0]! && a.x < q.x[1]! && a.z > q.z) a.z = q.z;
   }
   /** 角色彼此推開，敵人不重疊、也不穿過主角。 */
   private separate(): void {

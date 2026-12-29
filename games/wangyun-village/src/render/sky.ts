@@ -28,6 +28,8 @@ export interface ZoneLook { mist?: number; far?: number; hills?: number; interio
 const FRAG = /* glsl */`
 precision highp float; varying vec3 vD; uniform vec3 uTop,uHor,uGlow,uSunDir,uFogCol,uFogSun,uHill,uSunCol; uniform float uStars,uTime,uRain,uHills,uEnv,uIn; ${NOISE}
 float ridge(float a,float s,float r){ float v=0.,w=.5,f=s; for(int i=0;i<5;i++){ float n=vn(vec2(a*f+r,r*3.7)); v+=w*(i<2? n:abs(n*2.-1.)); w*=.48; f*=2.07; } return v; }
+/** 方位角在正後方由 +π 跳回 −π，靠近時與另一端各半相混，山稜才接得起來。 */
+float ridgeW(float a,float s,float r){ float v=ridge(a*1.6,s,r), b=smoothstep(2.3,3.14159,abs(a))*.5; return b>0.?mix(v,ridge((a-sign(a)*6.28319)*1.6,s,r),b):v; }
 void main(){
   vec3 d=normalize(vD); float y=d.y, s=max(dot(d,uSunDir),0.); float up=clamp(y,0.,1.);
   vec3 col=mix(uHor,uTop,pow(smoothstep(-.02,.62,y),.62)); float az=atan(d.x,-d.z);
@@ -38,8 +40,8 @@ void main(){
   float disc=smoothstep(.9993,.9997,s)*(1.-m)*(1.-uRain); col+=uSunCol*disc*mix(3.,1.2,uStars)*step(uEnv,.5);
   if(uStars>.01&&uEnv<.5){ vec3 g=d*220.; vec3 id=floor(g); float r=h21(id.xy+id.z*17.3); vec3 f=fract(g)-.5; float st=step(.9965,r)*smoothstep(.32,.0,length(f))*(.6+.4*sin(uTime*2.+r*900.)); col+=vec3(.85,.92,1.)*st*uStars*smoothstep(.05,.3,y)*(1.-m); }
   // 遠山：五層，愈遠愈淡，山腳沒入霧
-  if(uHills>0.){ vec3 fogc=mix(uFogCol,uFogSun,.45*pow(s,4.)+.40*pow(s,18.)); for(int i=0;i<5;i++){ float k=float(i), t=1.-k/4.4; float h=(ridge(az*1.6,1.5+k*.55,k*13.7)*(.36-.040*k)-.055+.012*k)*uHills*(.72+.28*sin(az*2.+k*1.3)); float e=.0022+.0014*t;
-      float a=smoothstep(h+e,h-e,y); float foot=smoothstep(-.02,h*.95+.01,y); float tex=.88+.24*fbm3(vec2(az*26.+k*9.,y*60.)); vec3 hc=mix(uHill*tex,fogc,.82*t+.06); hc=mix(fogc,hc,foot*.94); col=mix(col,hc,a); } }
+  if(uHills>0.){ vec3 fogc=mix(uFogCol,uFogSun,.45*pow(s,4.)+.40*pow(s,18.)); for(int i=0;i<5;i++){ float k=float(i), t=1.-k/4.4; float h=(ridgeW(az,1.5+k*.55,k*13.7)*(.36-.040*k)-.055+.012*k)*uHills*(.72+.28*sin(az*2.+k*1.3)); float e=.0022+.0014*t;
+      float a=smoothstep(h+e,h-e,y); float foot=smoothstep(-.02,h*.95+.01,y); float tex=.88+.24*fbm3(vec2(d.x*26.+d.z*11.+k*9.,y*60.)); vec3 hc=mix(uHill*tex,fogc,.82*t+.06); hc=mix(fogc,hc,foot*.94); col=mix(col,hc,a); } }
   col=mix(col,mix(uFogCol,uFogSun,.45*pow(s,4.)+.40*pow(s,18.)),smoothstep(.045,-.05,y)*(uHills>0.?1.:.6));
   if(uEnv>.5&&y<0.){ col=mix(col,uFogCol*vec3(.34,.33,.27),smoothstep(0.,-.35,y)); }
   if(uIn>.5) col=vec3(.012,.010,.009);

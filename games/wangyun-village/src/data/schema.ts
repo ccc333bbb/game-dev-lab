@@ -256,6 +256,7 @@ export const Zone = z.strictObject({
   enemies: z.array(z.strictObject({ id, kind: id, pos: vec2, face: z.number().default(0), when: Condition.optional(), respawn: z.number().optional(), group: z.string().optional() })).default([]),
   pickups: z.array(z.strictObject({ id, pos: vec2, label: z.string(), look: z.string(), effects: z.array(Effect), when: Condition.optional(), respawnHours: z.number().optional() })).default([]),
   inspects: z.array(z.strictObject({ id, pos: vec2, r: z.number().default(1.6), label: z.string(), dialogue: id, when: Condition.optional() })).default([]),
+  seal: z.strictObject({ x: vec2, z: z.number(), when: Condition }).optional(), // 進到裡面後封住的退路（頭目戰）：x 兩端、z 位置
   shots: z.record(z.string(), z.strictObject({ eye: z.tuple([z.number(), z.number(), z.number()]), look: z.tuple([z.number(), z.number(), z.number()]), fov: z.number().optional(), player: z.tuple([z.number(), z.number(), z.number()]).optional() })).default({}),
   layout: z.record(z.string(), z.any()).default({}),        // 建築/道具擺放，渲染層與碰撞層共用
 });
