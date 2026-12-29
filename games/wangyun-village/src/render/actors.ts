@@ -47,7 +47,8 @@ class Gait { ph = Math.random(); v = 0; twist = 0; back = 0;
   }
 }
 /** 骨盆朝移動方向轉、上身轉回來，鎖定目標時側移才不會滑。 */
-function twistLegs(b: Body, lib: AnimLib, a: number) { if (Math.abs(a) < 0.02) return; const P = b.pose, set = (n: string, ang: number) => { const i = lib.index.get(n)! * 4; tq.setFromAxisAngle(UP, ang).multiply(new THREE.Quaternion().fromArray(P.q, i)).normalize().toArray(P.q, i); }; set('pelvis', a); const i = lib.index.get('spine_01')! * 4, pv = new THREE.Quaternion().fromArray(P.q, lib.index.get('pelvis')! * 4), sp = new THREE.Quaternion().fromArray(P.q, i); const w = pv.clone().multiply(sp); w.premultiply(tq.setFromAxisAngle(UP, -a * 0.85)); pv.invert().multiply(w).normalize().toArray(P.q, i); }
+const upOf = (lib: AnimLib): THREE.Vector3 => { let a = axes.get(lib); if (!a) { const q = new THREE.Quaternion(); for (let i = lib.bones[lib.index.get('pelvis')!]!.p; i >= 0; i = lib.bones[i]!.p) q.premultiply(lib.bones[i]!.q); a = UP.clone().applyQuaternion(q.invert()); axes.set(lib, a); } return a; }, axes = new Map<AnimLib, THREE.Vector3>();
+function twistLegs(b: Body, lib: AnimLib, a: number) { if (Math.abs(a) < 0.02) return; const up = upOf(lib), P = b.pose, set = (n: string, ang: number) => { const i = lib.index.get(n)! * 4; tq.setFromAxisAngle(up, ang).multiply(new THREE.Quaternion().fromArray(P.q, i)).normalize().toArray(P.q, i); }; set('pelvis', a); const i = lib.index.get('spine_01')! * 4, pv = new THREE.Quaternion().fromArray(P.q, lib.index.get('pelvis')! * 4), sp = new THREE.Quaternion().fromArray(P.q, i); const w = pv.clone().multiply(sp); w.premultiply(tq.setFromAxisAngle(up, -a * 0.85)); pv.invert().multiply(w).normalize().toArray(P.q, i); }
 
 /** 握把座標：由手骨與指根位置推得，任何體型都貼手。 */
 const grips = new WeakMap<GLTF, Record<string, THREE.Matrix4>>();
