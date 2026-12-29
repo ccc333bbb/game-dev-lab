@@ -26,7 +26,7 @@ export async function loadLib(a: Assets, gfx: Gfx): Promise<Lib> {
 export const LOOKS: Record<string, ZoneLook> = {
   village: { mist: 0.42, far: 0.7, hills: 1, mistY: -1.0 }, trail: { mist: 0.55, far: 1.0, hills: 1.15, mistY: -1, tint: [0.96, 1.0, 1.0] }, arena: { mist: 1.0, far: 1.35, hills: 1.3, mistY: -6, sat: 0.86, tint: [0.92, 0.97, 1.04] }, interior: { interior: true },
 };
-const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
+export const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
 export class ZoneView {
   group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; cloths: Out['cloths'] = []; private own: { dispose(): void }[] = []; lib: Lib;
   constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {

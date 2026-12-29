@@ -4,7 +4,7 @@ import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
 export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; flick?: number }
-export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper'; tilt?: number }
+export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch'; tilt?: number }
 export interface Smoke { x: number; y: number; z: number; k: number }
 export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string }[] }
 export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], cloths: [] });
