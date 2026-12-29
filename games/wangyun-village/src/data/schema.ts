@@ -170,8 +170,9 @@ export const Quest = z.strictObject({
   main: z.boolean().default(false),
   giver: z.string(),
   summary: z.string(),
+  // at：地圖上蓋朱印的去處（村民、出入口、查看點或地點）；[去處, 變數] 表示變數成立後就不再標
   // 五態：inactive（隱含）/ 進行中的各步 / complete / failed / obsolete
-  stages: z.record(id, z.strictObject({ text: z.string(), hint: z.string().optional(), end: z.enum(['complete', 'failed', 'obsolete']).optional() })),
+  stages: z.record(id, z.strictObject({ text: z.string(), hint: z.string().optional(), at: z.array(z.union([id, z.tuple([id, z.string()])])).default([]), end: z.enum(['complete', 'failed', 'obsolete']).optional() })),
 });
 export type Quest = z.infer<typeof Quest>;
 

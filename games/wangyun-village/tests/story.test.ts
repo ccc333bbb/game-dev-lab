@@ -1,3 +1,4 @@
+import { goalsOn } from '../src/sim/goals.ts';
 import { describe, expect, it } from 'vitest';
 import { GameCore } from '../src/sim/core.ts';
 import { stateHash } from '../src/sim/state.ts';
@@ -83,4 +84,11 @@ describe('支線：每條至少兩種結果', () => {
   it('雨天柳樹下的聽雨劍只拿得到一次，平日什麼也沒有', () => {
     const c = newGame(); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBeUndefined(); c.dispatch({ type: 'time', m: 8 * 60 + 30 }); talk(c, 'obj_willow'); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBe(1);
   });
+});
+
+describe('地圖朱印', () => {
+  const at = (stage: string, map: string, more: Record<string, string> = {}) => { const c = newGame(); c.state.quests = { main: stage, ...more }; return goalsOn(DATA, c.state, map); };
+  it('每個進行中的階段，寫了去處的都找得到位置', () => { for (const [q, d] of Object.entries(DATA.quests)) for (const [s, v] of Object.entries(d.stages)) if (!v.end && v.at.length) { const c = newGame(); c.state.quests = { [q]: s }; expect(goalsOn(DATA, c.state, 'village').length, `${q}.${s}`).toBeGreaterThan(0); } });
+  it('去處在別張圖時，指向通往那裡的門；在這張圖就指本人', () => { const door = DATA.zones.village!.portals.find(p => p.id === 'd_inn1')!; expect(at('arrive', 'village')[0]).toMatchObject({ x: door.pos[0], z: door.pos[1], main: true }); const up = DATA.zones.village!.portals.find(p => p.id === 'd_trail')!; expect(at('tomb', 'village')[0]).toMatchObject({ x: up.pos[0], z: up.pos[1] }); });
+  it('問過的人不再標', () => { const c = newGame(); c.state.quests = { main: 'ask' }; const n = goalsOn(DATA, c.state, 'village').length; c.state.vars.npc.water_fog = true; expect(goalsOn(DATA, c.state, 'village').length).toBe(n - 1); });
 });
