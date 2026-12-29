@@ -21,11 +21,11 @@ export const DRAPE_PARS = /* glsl */`attribute vec2 aLeg; uniform vec3 uLeg[6]; 
 void legPush(inout vec3 wp,inout vec3 nn,vec3 N,vec3 a,vec3 b,float r0,float rm,float r1,float m,float k){
   vec3 ab=b-a; float L2=max(dot(ab,ab),1e-5),t=clamp(dot(wp-a,ab)/L2,0.,1.),R=(t<.5?mix(r0,rm,t*2.):mix(rm,r1,t*2.-1.))+m; vec3 q=wp-a-ab*t,ax=ab*inversesqrt(L2); float d=length(q); if(d>=R) return;
   vec3 e=normalize(N-ax*dot(N,ax)*.8+.45*q/max(d,1e-4)); float qe=dot(q,e),s=-qe+sqrt(max(qe*qe-d*d+R*R,0.)); if(qe<0.) s*=smoothstep(R,R*.62,d); s*=k; wp+=e*s; nn=mix(nn,normalize(q+e*s),clamp(s/.05,0.,1.)*.55); }`;
-export const DRAPE_MAIN = /* glsl */`if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,N=normalize(mat3(modelMatrix)*objectNormal); vec3 rf=aLeg.x<1.5? vec3(w.x-.5*(uLeg[0].x+uLeg[3].x),0.,w.z-.5*(uLeg[0].z+uLeg[3].z)) : uFwd; float fl=dot(N,rf)<0.? -1. : 1.; N*=fl; vec3 nn=N; float ky=aLeg.y/255.,m=aLeg.x<1.5? .012 : aLeg.x<2.5? .022 : .032;
+export const DRAPE_MAIN = /* glsl */`if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,N=normalize(mat3(modelMatrix)*objectNormal); vec3 rf=aLeg.x<1.5? vec3(w.x-.5*(uLeg[0].x+uLeg[3].x),0.,w.z-.5*(uLeg[0].z+uLeg[3].z)) : uFwd; float fl=dot(N,rf)<0.? -1. : 1.; N*=fl; float fo=aLeg.x<1.5? 1. : fl; vec3 nn=N*fl*fo; float ky=aLeg.y/255.,m=aLeg.x<1.5? .012 : aLeg.x<2.5? .022 : .032;
   legPush(w,nn,N,uLeg[0],uLeg[1],uLegR[0],uLegR[1],uLegR[2],m,ky); legPush(w,nn,N,uLeg[3],uLeg[4],uLegR[0],uLegR[1],uLegR[2],m,ky); legPush(w,nn,N,uLeg[1],uLeg[2],uLegR[2],uLegR[3],uLegR[4],m,ky); legPush(w,nn,N,uLeg[4],uLeg[5],uLegR[2],uLegR[3],uLegR[4],m,ky);
   transformed=(bindMatrixInverse*vec4(w,1.)).xyz;
 #ifndef FLAT_SHADED
-  vNormal=normalize(mat3(viewMatrix)*nn*fl);
+  vNormal=normalize(mat3(viewMatrix)*nn*fo);
 #endif
  }`;
 /** 褲與鞋在深度上略往後退：殘餘的一兩公分穿插由衣襬蓋住。貼地的鞋底不退，免得陷進地面。 */
