@@ -72,7 +72,7 @@ void main(){ float z=lz(texture2D(tDepth,v).x), c0=coc(z)*uK; vec3 s=g(v)*.6; fl
     this.pass(soft ? 'finD' : 'fin', /* glsl */`uniform sampler2D tC,tA,tB; uniform vec3 uLift,uGain; uniform float uExp,uSat,uTime,uFlash,uHurt,uInk,uLow; uniform vec2 uP; ${NOISE}
 vec3 toe(vec3 x){ // Uchimura：暗部有韌性、亮部柔和收斂
   const float P=1.,a=1.,m=.22,l=.40,c=1.28,b=0.; float l0=((P-m)*l)/a, S0=m+l0, S1=m+a*l0, C2=(a*P)/(P-S1), CP=-C2/P; vec3 w0=1.-smoothstep(0.,m,x), w2=step(m+l0,x), w1=1.-w0-w2; return (m*pow(x/m,vec3(c))+b)*w0+(m+a*(x-m))*w1+(P-(P-S1)*exp(CP*(x-S0)))*w2; }
-void main(){ vec2 q=v; vec3 c=texture2D(tC,q).rgb; ${soft ? '' : AO} c+=texture2D(tB,v).rgb*.22; c*=uExp; vec2 e=v-.5; float vg=dot(e,e);
+void main(){ vec2 q=v; vec3 c=texture2D(tC,q).rgb; { /* 遠處瓦壟與葉緣的單點亮斑、黑點：比上下左右四格都亮（暗）好幾倍就取鄰格平均 */ vec3 a=texture2D(tC,q+vec2(uP.x,0.)).rgb,b=texture2D(tC,q-vec2(uP.x,0.)).rgb,d=texture2D(tC,q+vec2(0.,uP.y)).rgb,e_=texture2D(tC,q-vec2(0.,uP.y)).rgb; const vec3 L=vec3(.3,.58,.12); float l=dot(c,L),la=dot(a,L),lb=dot(b,L),ld=dot(d,L),le=dot(e_,L); if(!(l<=max(max(la,lb),max(ld,le))*2.6+.10)||l<min(min(la,lb),min(ld,le))*.35) c=(a+b+d+e_)*.25; } ${soft ? '' : AO} c+=texture2D(tB,v).rgb*.22; c*=uExp; vec2 e=v-.5; float vg=dot(e,e);
   c=toe(max(c,0.)); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.58,.12)); c=mix(vec3(l),c,uSat*1.06); c=c*uGain+uLift*(1.-c)*1.6; c=mix(c,c*c*(3.-2.*c),.16);
   c*=1.-vg*.42; float g=vn(gl_FragCoord.xy*.55+fract(uTime)*37.)-.5; c+=g*.018*(1.-l*.6);
   c=mix(c,vec3(.96,.93,.86),uFlash); c=mix(c,vec3(.42,.06,.04),uHurt*smoothstep(.10,.55,vg)*.75);

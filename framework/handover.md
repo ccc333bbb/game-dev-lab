@@ -22,6 +22,9 @@ three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。
 - 狼與村狗沿骨架放樣（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
 - 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
 - 改人物：`tools/assets/chars/`（臉在 `head.py`、衣袍在 `parts.py`、配方在 `build.py`），重建後用 `pack.mjs chars` 壓縮；改完拍對話特寫看臉。
+- 貼身戰的人物間距分兩層：判定位置在 `battle.ts`，畫面上的模型由 `director.ts` 的 `yieldBody` 再往外讓，改招式距離時兩邊都要看。
+- 夜裡看得清對手靠三件事：場景的燈（`out.lamps`）、`uRim` 輪廓光、水面燈影（`ground.ts` 的 `waterLamps`）。加燈時優先加真的燈籠，不要只調亮度。
+- 結局一頁要什麼臨時道具、誰站哪裡，都寫在 `data/endings.yaml`；機位在 `src/game.ts`。改完用 `npm run shoot -- ending_` 逐頁看。
 - 品質標準逐條的證據與未達標項目在 `ACCEPTANCE.md`；踩過的坑在 `PROGRESS.md`「試過但不行的做法」。
 
 ## 架構地圖
