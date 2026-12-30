@@ -289,7 +289,12 @@ export class Battle {
     if (m.lunge && a.t > a.startup - 4 && a.t <= end) {
       let step = m.lunge / (m.active + 4);
       if (target && m.lunge < 5 && !m.iframes) { const d = Math.hypot(target.x - a.x, target.z - a.z) - a.radius - target.radius - 0.35; step = Math.min(step, Math.max(0, d)); }
-      const hit = this.translate(a, Math.sin(a.face) * step, Math.cos(a.face) * step);
+      let sx = Math.sin(a.face) * step, sz = Math.cos(a.face) * step;
+      if (foe && target && m.lunge >= 5 && a.def?.brain !== 'boar') { // 長突刺從身側掠過，不從人身上穿過去
+        const dx = target.x - a.x, dz = target.z - a.z, fx = Math.sin(a.face), fz = Math.cos(a.face), ahead = dx * fx + dz * fz, side = dx * fz - dz * fx, need = a.radius + target.radius + 0.42 - Math.abs(side);
+        if (need > 0 && ahead > -0.6 && ahead < 2.6) { const k = Math.min(need, 0.42) * (side > 0 ? -1 : 1); sx += fz * k; sz -= fx * k; }
+      }
+      const hit = this.translate(a, sx, sz);
       if (hit && a.def?.brain === 'boar' && a.moveId === 'boar_charge' && a.t > a.startup + 4) {
         this.events.push({ type: 'crash', id: a.id }); a.poise = 0; a.stun = STAGGER + 20; this.set(a, 'stagger'); return;
       }
@@ -475,7 +480,7 @@ export class Battle {
   private holdSeal(): void {
     const q = this.core.data.zones[this.zone]?.seal; if (!q) return; const p = this.player, on = evalCondition(q.when, this.core.state);
     if (!on) this.sealed = false; else if (!this.sealed && p.z < q.z - 1.2) this.sealed = true;
-    if (on) for (const a of this.sealed ? [p, ...this.foes] : this.foes) if (a.x > q.x[0]! && a.x < q.x[1]! && a.z > q.z) a.z = q.z;
+    if (on) for (const a of this.sealed ? [p, ...this.foes] : this.foes) if (a.x > q.x[0]! && a.x < q.x[1]! && a.z > q.z - (a === p ? 0 : 1)) a.z = q.z - (a === p ? 0 : 1); // 對手離劍影牆再遠一步，不會站到牆外
   }
   /** 角色彼此推開，敵人不重疊、也不穿過主角。 */
   private separate(): void {

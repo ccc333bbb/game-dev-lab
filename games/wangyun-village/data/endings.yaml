@@ -22,7 +22,7 @@ guard:
     - { scene: bridge_high, cast: [], text: 橋頭的劍聲停了。如今，劍聲從山頂傳下來，二更起，五更歇。 }
     - { scene: post, props: [{ k: gift, x: 2.05, z: 57.95, rot: 0.3 }, { k: kite, x: 2.75, z: 57.85, y: 0.42, rot: -0.35, s: 0.85 }], cast: [{ who: girl, at: [1.0, 55.0], face: 2.9, go: [-0.12, -0.55] }, { who: douzi, at: [1.75, 55.6], face: 2.9, go: [-0.12, -0.55] }], text: 每月初一，有人把一包茶、兩個饅頭放在山道口的路牌下。有時候，還有一隻紙鳶。 }
     - { scene: steps, cast: [{ who: hero, at: [-2.7, -12.3], face: 1.0, act: sit }], text: 第三年春天，你發現自己想了很久，才想起掌櫃姓什麼。 }
-    - { scene: carve, props: [{ k: name_stone, x: -2.05, z: -11.05, rot: 0.55 }], cast: [{ who: hero, at: [-1.0, -10.72], face: -1.62, act: carve }], text: 不要緊。你把那個字刻在石頭上。許。 }
+    - { scene: carve, props: [{ k: name_stone, x: -2.05, z: -11.05, rot: 0.8 }, { k: stone_stool_s, x: -1.22, z: -10.86, rot: 0.3, s: 0.8 }], cast: [{ who: hero, at: [-1.22, -10.86], face: -1.75, act: carve }], text: 不要緊。你把那個字刻在石頭上。許。 }
 oath:
   name: 同守
   pages:

@@ -4,7 +4,7 @@ import { U } from './shared.ts';
 
 export interface SeeBox { x: number; z: number; c: number; s: number; hx: number; hz: number; y0: number; y1: number; w: number }
 const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02';
-const BOXES = 'for(int i=0;i<10;i++){ vec4 a_=uSeeA[i],b_=uSeeB[i]; vec2 h_=uSeeY[i]; if(b_.w<0.) continue; vec2 d_=vW.xz-a_.xy; d_=vec2(d_.x*a_.z-d_.y*a_.w,d_.x*a_.w+d_.y*a_.z); if(abs(d_.x)<b_.x&&abs(d_.y)<b_.y&&vW.y>h_.x&&vW.y<h_.y) fd=b_.w; }';
+const BOXES = 'float bx=-1.; for(int i=0;i<10;i++){ vec4 a_=uSeeA[i],b_=uSeeB[i]; vec2 h_=uSeeY[i]; if(b_.w<0.) continue; vec2 d_=vW.xz-a_.xy; d_=vec2(d_.x*a_.z-d_.y*a_.w,d_.x*a_.w+d_.y*a_.z); if(abs(d_.x)<b_.x&&abs(d_.y)<b_.y&&vW.y>h_.x&&vW.y<h_.y) bx=max(bx,b_.w); } if(bx>=0.) fd=bx;';
 export const SEE_BOX_PARS = 'uniform vec4 uSee; uniform vec4 uSeeA[10],uSeeB[10]; uniform vec2 uSeeY[10];';
 /** 只跟著所屬道具整件淡出（掛布、旗）。 */
 export const SEE_BOX = /* glsl */`if(uSee.w>.01){ float fd=0.; ${BOXES} if(fd*uSee.w>${DITHER}) discard; }`;
@@ -13,10 +13,10 @@ export const SEE = /* glsl */`if(uSee.w>.01){ vec3 e_=cameraPosition; float fd=0
  if(vNw.y>.6&&vW.y<max(uHero.y,uSee.y-1.05)+.4) fd=0.; ${BOXES} if(fd*uSee.w>${DITHER}) discard; }`;
 
 /** 由剛寫進 Kit 的頂點算出一件道具在自己座標裡的外框；太大的回傳 null，走逐點化開。 */
-export function seeBox(pos: Float32Array, from: number, to: number, x: number, z: number, rot: number): SeeBox | null {
+export function seeBox(pos: Float32Array, from: number, to: number, x: number, z: number, rot: number, min = 0.45): SeeBox | null {
   if (to <= from) return null; const c = Math.cos(rot), s = Math.sin(rot); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let i = from; i < to; i++) { const dx = pos[i * 3]! - x, dz = pos[i * 3 + 2]! - z, u = dx * c - dz * s, v = dx * s + dz * c, y = pos[i * 3 + 1]!; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < z0) z0 = v; if (v > z1) z1 = v; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  const hx = (x1 - x0) / 2 + 0.03, hz = (z1 - z0) / 2 + 0.03, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (y1 - y0 < 0.45 || Math.max(hx, hz) > 4.2 || Math.min(hx, hz) > 1.7) return null;
+  const hx = (x1 - x0) / 2 + 0.03, hz = (z1 - z0) / 2 + 0.03, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (y1 - y0 < min || Math.max(hx, hz) > 4.2 || Math.min(hx, hz) > 1.7) return null;
   return { x: x + cx * c + cz * s, z: z - cx * s + cz * c, c, s, hx, hz, y0: y0 - 0.05, y1: y1 + 0.05, w: 0 };
 }
 const a = new THREE.Vector3(), b = new THREE.Vector3(), best: { q: SeeBox; d: number }[] = [];
@@ -31,4 +31,10 @@ export function seeUpdate(boxes: SeeBox[], eye: THREE.Vector3, hero: THREE.Vecto
     const to = d < 0.42 ? 1 : 0; q.w += (to - q.w) * Math.min(1, dt * 7); if (Math.abs(to - q.w) < 0.01) q.w = to; if (d < 1.4 || q.w > 0) best.push({ q, d });
   }
   best.sort((p, r) => p.d - r.d); for (let i = 0; i < 10; i++) { const q = best[i]?.q; if (!q) { B[i]!.w = -1; continue; } A[i]!.set(q.x, q.z, q.c, q.s); B[i]!.set(q.hx, q.hz, 0, q.w); Y[i]!.set(q.y0, q.y1); }
+}
+/** 燈擋在視線上時燈體會淡掉，光暈也要跟著淡，不然空中只剩一團光霧；鏡頭湊到燈旁也一樣。 */
+export function seeGlow(x: number, y: number, z: number, eye: THREE.Vector3, hero: THREE.Vector3): number {
+  const near = Math.hypot(x - eye.x, y - eye.y, z - eye.z), k = Math.min(1, Math.max(0, (near - 1) / 3.6)), see = U.uSee.value; let g = k * k * (3 - 2 * k); if (see.w < 0.01) return g; let d = 1e9;
+  for (let j = 0; j < 3; j++) { a.copy(hero); a.y += 1.05; b.set(see.x, see.y, see.z); if (j === 0) b.copy(a); else if (j === 2) { b.lerp(a, 0.5); b.y -= 0.45; } b.sub(eye); const t = Math.min(1, Math.max(0, ((x - eye.x) * b.x + (y - eye.y) * b.y + (z - eye.z) * b.z) / b.lengthSq())); if (t < 0.96) d = Math.min(d, Math.hypot(x - eye.x - b.x * t, y - eye.y - b.y * t, z - eye.z - b.z * t)); }
+  const q = Math.min(1, Math.max(0, (d - 0.55) / 0.9)); return g * (1 - see.w * (1 - q * q * (3 - 2 * q)));
 }

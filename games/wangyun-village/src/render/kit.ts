@@ -22,6 +22,9 @@ export class Kit {
   }
   pop(): this { this.m = this.stack.pop()!; this.sync(); return this; }
   in(x: number, y: number, z: number, ry: number, f: () => void, rx = 0, rz = 0, s: number | V3 = 1): this { this.at_(x, y, z, ry, rx, rz, s); f(); return this.pop(); }
+  /** 大件裡可以單獨淡出的零件（亭柱、橋燈）；top 是淡到多高為止。 */
+  parts: { from: number; to: number; x: number; y: number; z: number; rot: number; top: number }[] = [];
+  part(f: () => void, top = 1e9) { const e = this.m.elements, from = this.n; f(); this.parts.push({ from, to: this.n, x: e[12]!, y: e[13]!, z: e[14]!, rot: Math.atan2(e[8]!, e[10]!), top: e[13]! + top }); }
   rnd(): number { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   world(x: number, y: number, z: number): THREE.Vector3 { return new THREE.Vector3(x, y, z).applyMatrix4(this.m); }
   private grow() {
