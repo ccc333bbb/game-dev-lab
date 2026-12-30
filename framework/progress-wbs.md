@@ -97,12 +97,12 @@ flowchart TD
   S4 --> P3[2D ⏳]
 ```
 
-## L2 望雲村正式版（games/wangyun-village，2026-12-29）
+## L2 望雲村正式版（games/wangyun-village，2026-12-30）
 
 ```mermaid
 flowchart LR
   W[望雲村正式版 🔄] --> W1[地基 ✅ PR 待審]
-  W --> W2[黃金切片 ✅ 送獨立審查]
+  W --> W2[黃金切片 ✅ PR 待審，獨立審查兩輪後修正]
   W --> W3[世界 🔄 已依同一標準做過一輪]
   W --> W4[系統與戰鬥 🔄]
   W --> W5[內容/UI/聲音 🔄 聲音未經人耳確認]

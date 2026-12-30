@@ -1,4 +1,4 @@
-# 交接文件 — 望雲村 / game-dev-lab（2026-12-29）
+# 交接文件 — 望雲村 / game-dev-lab（2026-12-30）
 
 給接手的 LLM Agent：先讀這份，再動手。大目標與驗收標準
 見 [`goal-charter.md`](goal-charter.md)（用戶拍板，不可自行
@@ -21,6 +21,8 @@ three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。
 - 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
 - 狼與村狗沿骨架放樣（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
 - 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
+- 改人物：`tools/assets/chars/`（臉在 `head.py`、衣袍在 `parts.py`、配方在 `build.py`），重建後用 `pack.mjs chars` 壓縮；改完拍對話特寫看臉。
+- 品質標準逐條的證據與未達標項目在 `ACCEPTANCE.md`；踩過的坑在 `PROGRESS.md`「試過但不行的做法」。
 
 ## 架構地圖
 ### 村莊版本演進（experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）
