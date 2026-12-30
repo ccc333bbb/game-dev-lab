@@ -154,7 +154,7 @@ def dress(n, r):
     if n == 'lu': return ruqun(r, wide=2.6, droop=.16, r_hem=(.44, .46), tails=.8, hem=.02, high=.07, collar=.05) + T.shoes(r, 'cloth', .08) + cl
     if n in ('innkeeper', 'fubo', 'doctor', 'chess', 'scholar'): return robe(r, **{'innkeeper': dict(wide=1.1, droop=.02, beltw=.07, r_hem=(.34, .31)), 'fubo': dict(wide=1.0, droop=.02), 'doctor': dict(wide=1.7, droop=.05), 'chess': dict(wide=2.2, droop=.09, tails=.55), 'scholar': dict(wide=1.9, droop=.07, plaque='jade', tails=.55)}[n]) + T.shoes(r, 'cloth', .08) + cl
     if n == 'gu': return robe(r, wide=1.75, droop=.07, hem=.12, r_hem=(.33, .29), beltw=.10, tails=.6, plaque='metal') + mantle(r) + T.shoes(r, 'boot', .34) + cl
-    if n == 'wraith': return robe(r, wide=2.6, droop=.20, hem=.02, r_hem=(.40, .42), pleat=(13, .10), beltw=.05, tails=.7, inner=False) + [T.skin_part(r, chest=False)]
+    if n == 'wraith': return robe(r, wide=1.25, droop=.12, tc=0, hem=.02, r_hem=(.40, .42), pleat=(13, .10), beltw=.05, tails=.7, inner=False) + [T.skin_part(r, chest=False)]
     d = dict(peddler=dict(), achui=dict(tails=0, sleeve=.52, cuff=0, wide=.5, tc=.02), smith=dict(tails=0, sleeve=.50, cuff=0, wide=.5, tc=.02), water=dict(tails=0, sleeve=.66, cuff=0, wide=.5, loose=.035), douzi=dict(hem=.16, loose=.03), farmer=dict(sleeve=.70, cuff=0, wide=.5), shiliu=dict(loose=.03, tails=.4), shigan=dict(bracer=.62, hem=.30, r_hem=(.26, .23)), blade=dict(bracer=.64, hem=.22), archer=dict(bracer=.60, hem=.26))[n]
     out = duanda(r, **d) + T.shoes(r, 'boot' if n in ('shigan', 'blade', 'archer') else 'cloth', .32 if n in ('shigan', 'blade', 'archer') else .10) + cl
     if n in ('achui', 'smith', 'water'): out += apron(r, L=.235, w=.165, kind='leather' if n == 'smith' else 'cloth')
