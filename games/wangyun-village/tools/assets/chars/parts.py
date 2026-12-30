@@ -113,7 +113,7 @@ def top(r, flare=1.0, cuff=0.0, sleeve=1.0, loose=0.02, hem=0.10, frames=40, tri
     elif not cuff and flare >= .8: # 寬袖裡露出一截內袖，抬手時袖口才不是空的
         for q in 'lr':
             E, H = P['lowerarm_' + q], P['hand_' + q]; d = (H - E) / np.linalg.norm(H - E); x = np.cross(d, [0, 0, 1.]); x /= np.linalg.norm(x); y = np.cross(d, x); an = np.linspace(0, 2 * np.pi, 16, endpoint=False); D = np.outer(np.cos(an), x) + np.outer(np.sin(an), y); L2 = np.linalg.norm(H - E); rg = [E + d * (u * L2) + D * (rr * k * (1 + .05 * np.sin(an * 3 + u * 9))[:, None]) for u, rr in ((.40, .030), (.44, .036), (.58, .037), (.70, .036), (.84, .034), (.93, .033), (.94, .028))]
-            vv, ff = G.tube(np.stack(rg)); ff = outward(vv, ff, D[np.tile(np.arange(16), len(rg))]); W2 = np.zeros((len(vv), len(ALLJ)), np.float32); W2[:, J['lowerarm_' + q]] = 1; r.extra.append(Part(vv, ff, W2, 'under', 'cloth', name='inner_sleeve'))
+            vv, ff = G.tube(np.stack(rg)); ff = outward(vv, ff, D[np.tile(np.arange(16), len(rg))]); W2 = np.zeros((len(vv), len(ALLJ)), np.float32); W2[:, J['lowerarm_' + q]] = 1; r.extra.append(Part(vv, ff, W2, 'trim', 'cloth', name='inner_sleeve'))
     return out
 
 def lapel(r, side, d=0.0):

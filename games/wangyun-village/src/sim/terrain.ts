@@ -116,7 +116,8 @@ const arena: Terrain = {
     }
     return y;
   },
-  height(x, z) { return arena.ground(x, z); },
+  /** 石階的踏面比底下的坡高一截（structures.ts 的階石頂面），腳與地上的圖案都要落在踏面上。 */
+  height(x, z) { const s = ARENA.steps; return arena.ground(x, z) + (Math.abs(x) < s.w ? 0.14 * smooth(s.z0 - 0.15, s.z0 + 0.45, z) : 0); },
   walkable: (x, z) => Math.hypot(x, z) < ARENA.r || (Math.abs(x) < ARENA.steps.w - 0.5 && z > 0 && z < ARENA.steps.z1 - 0.5),
   surface: () => 'stone',
 };

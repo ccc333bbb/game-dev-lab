@@ -67,7 +67,7 @@ a*=uM<2.5? uC.a : 1.; if(a<.004) discard; if(add<.1) c=applyMist(c,vW); gl_FragC
 interface Decal { m: THREE.Mesh; u: Record<string, { value: unknown }>; t: number; dur: number; kind: number; key?: string; f?: (d: Decal, k: number) => void }
 /**
  * 把預警圖案貼到地面。從出招者腳下的格子往外鋪：橋邊、崖邊、陡壁就停，不垂進水裡也不爬上山壁；
- * 台階的立面跳過不畫，只畫踏面；可以走的長坡照鋪。
+ * 台階上改鋪成一片貼著階緣的斜面，圖案才不會一級一級錯開；可以走的長坡照鋪。
  */
 export const wrapGeo = (cx: number, cz: number, rot: number, hw: number, z0: number, z1: number, ground: (x: number, z: number) => number, n = 12) => {
   const pos: number[] = [], uv: number[] = [], id: number[] = [], s = Math.sin(rot), c = Math.cos(rot), cu = 2 * hw / n, cv = (z1 - z0) / n, lim = 0.25 + Math.max(cu, cv) * 1.5;
@@ -76,11 +76,17 @@ export const wrapGeo = (cx: number, cz: number, rot: number, hw: number, z0: num
   /** 沿 u 或 v 方向這一段的坡度；超出範圍回傳 0。 */
   const slope = (i: number, j: number, u: boolean) => (i < 0 || j < 0 || i > (u ? n - 1 : n) || j > (u ? n : n - 1) ? 0 : Math.abs(Y(i, j) - (u ? Y(i + 1, j) : Y(i, j + 1))) / (u ? cu : cv));
   const near = (i: number, j: number, u: boolean, k: number) => slope(u ? i + k : i, u ? j : j + k, u);
-  const riser = (i: number, j: number, u: boolean) => { const cell = u ? cu : cv, flat = (k: number) => near(i, j, u, k) < 0.28 + 0.01 / cell; return slope(i, j, u) > 0.9 + 0.05 / cell && (flat(1) || flat(2)) && (flat(-1) || flat(-2)); };
+  const riser = (i: number, j: number, u: boolean) => { const cell = u ? cu : cv, flat = (k: number) => near(i, j, u, k) < 0.28 + 0.01 / cell; return slope(i, j, u) > 0.5 && (flat(1) || flat(2)) && (flat(-1) || flat(-2)); };
   const wall = (i: number, j: number, u: boolean) => slope(i, j, u) > 1.05 && Math.max(near(i, j, u, 1), near(i, j, u, -1)) > 1.05;
   const open = (i: number, j: number) => { const h = [Y(i, j), Y(i + 1, j), Y(i, j + 1), Y(i + 1, j + 1)]; return Math.max(...h) - Math.min(...h) < lim && !wall(i, j, true) && !wall(i, j + 1, true) && !wall(i, j, false) && !wall(i + 1, j, false); };
-  const seen = new Set<number>(), i0 = n >> 1, j0 = Math.min(n - 1, Math.max(0, Math.floor(-z0 / (z1 - z0) * n))), todo: [number, number][] = [[i0, j0]];
-  while (todo.length) { const [i, j] = todo.pop()!, k = j * n + i; if (i < 0 || j < 0 || i >= n || j >= n || seen.has(k) || !open(i, j)) continue; seen.add(k); const a = j * (n + 1) + i; if (!riser(i, j, true) && !riser(i, j + 1, true) && !riser(i, j, false) && !riser(i + 1, j, false)) id.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+  const seen = new Set<number>(), i0 = n >> 1, j0 = Math.min(n - 1, Math.max(0, Math.floor(-z0 / (z1 - z0) * n))), todo: [number, number][] = [[i0, j0]]; let steps = false;
+  while (todo.length) { const [i, j] = todo.pop()!, k = j * n + i; if (i < 0 || j < 0 || i >= n || j >= n || seen.has(k) || !open(i, j)) continue; seen.add(k); const a = j * (n + 1) + i; steps ||= riser(i, j, true) || riser(i, j, false); id.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+  if (steps) { // 先把高度抹平成坡，再整片抬到不低於任何一級階緣
+    const on = new Set(id), ru = Math.max(1, Math.round(0.5 / cu)), rv = Math.max(1, Math.round(0.5 / cv)), at = (i: number, j: number) => j * (n + 1) + i;
+    const pass = (v: Map<number, number>, f: (q: number[]) => number) => { const o = new Map<number, number>(); for (const a of on) { const i = a % (n + 1), j = (a - i) / (n + 1), q: number[] = []; for (let y = -rv; y <= rv; y++) for (let x = -ru; x <= ru; x++) { const b = v.get(at(i + x, j + y)); if (b !== undefined && i + x >= 0 && i + x <= n) q.push(b); } o.set(a, f(q)); } return o; }, mean = (q: number[]) => q.reduce((s, x) => s + x, 0) / q.length;
+    const h = new Map([...on].map(a => [a, pos[a * 3 + 1]!] as const)), flat = pass(h, mean), up = pass(new Map([...on].map(a => [a, h.get(a)! - flat.get(a)!] as const)), q => Math.max(...q)); let top = 0; for (const a of on) top = Math.max(top, up.get(a)!);
+    /* 邊上取不到對稱的鄰格，抬升量會跳；整片用同一個值，圖案就是一片平順的坡 */ for (const a of on) pos[a * 3 + 1] = flat.get(a)! + Math.min(top, 0.22);
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(id); return g;
 };
 export const COLD_C: C3 = lin('#a9dbe6') as C3, INK: C3 = lin('#1a1c20') as C3, RED = lin('#c8432c') as C3, COLD = lin('#a9dbe6') as C3, GOLD = lin('#e6c878') as C3, SPARK = lin('#ffd9a0') as C3;
@@ -134,7 +140,7 @@ export class Vfx {
   float ln=smoothstep(e*1.3+.005,0.,abs(sd)), fl=smoothstep(e,-e,sd), dry=vn(vec2(f*70.+r*9.,y*1.7-uTime*.5))*.6+vn(vec2(f*150.,y*4.-uTime*.8))*.4, rdg=smoothstep(e*1.2+.004,0.,abs(f))*step(y,1.78);
   float pul=.55+.45*sin(uTime*1.7+r*31.), sw=smoothstep(.22,.0,abs(fract(y*.32-uTime*.22+r)-.5)), blade=(ln*(.45+.55*dry)+rdg*.8+fl*(.06+.55*smoothstep(.42,.75,dry)+.5*sw))*(.45+.55*pul)*mix(1.,.32,smoothstep(.9,2.3,y)), glow=(exp(-abs(f)*13.)*.22+exp(-max(sd,0.)*38.)*.26)*smoothstep(2.5,.2,y);
   float m=fbm3(vec2(w.x*.55+uTime*.12,w.y*.8-uTime*.18)), mist=smoothstep(.62,.0,v.y+(m-.5)*.7)*(.25+.55*m), near=smoothstep(5.5,.6,distance(w.xy*vec2(1.,.6),uH.xy*vec2(1.,.6)+vec2(0.,.6))+max(0.,w.z-uH.z)), side=smoothstep(0.,.10,v.x)*smoothstep(1.,.90,v.x);
-  float a=(blade*(.50+.50*near)+glow*(.4+.6*near)+mist*(.42+.3*near))*side*uA*smoothstep(1.2,4.5,d)*mix(1.,.13,smoothstep(-.6,.5,cameraPosition.z-w.z)); /* 鏡頭在外側時不擋戰況 */ vec3 c=mix(vec3(.34,.46,.52),vec3(.80,1.12,1.10),clamp(blade*1.2,0.,1.)); gl_FragColor=vec4(c*a,a*mix(.75,.30,blade)); }` })) }; this.gate.m.frustumCulled = false; this.gate.m.renderOrder = 19; this.group.add(this.gate.m); }
+  float a=(blade*(.50+.50*near)+glow*(.4+.6*near)+mist*(.42+.3*near))*side*uA*smoothstep(1.2,4.5,d)*mix(1.,.03,smoothstep(-.6,.5,cameraPosition.z-w.z)); /* 鏡頭在外側時不擋戰況 */ vec3 c=mix(vec3(.34,.46,.52),vec3(.80,1.12,1.10),clamp(blade*1.2,0.,1.)); gl_FragColor=vec4(c*a,a*mix(.75,.30,blade)); }` })) }; this.gate.m.frustumCulled = false; this.gate.m.renderOrder = 19; this.group.add(this.gate.m); }
     const u = (this.gate.m.material as THREE.ShaderMaterial).uniforms; u.uA!.value += ((on ? 1 : 0) - u.uA!.value) * Math.min(1, dt * 2.2); u.uH!.value.copy(hero); if (!on && u.uA!.value < 0.01) { this.gate.m.removeFromParent(); this.gate = null; }
   }
   leaves(x: number, y: number, z: number, dx: number, dz: number, n: number, c: C3) { for (let i = 0; i < n; i++) this.parts.emit(i % 3 ? 5 : 6, x + (Math.random() - 0.5), y + Math.random() * 0.8 - 0.3, z + (Math.random() - 0.5), dx * (2 + Math.random() * 5), Math.random() * 1.2, dz * (2 + Math.random() * 5), 0.3 + Math.random() * 0.5, i % 3 ? 0.10 : 0.12, c, 0.8, 0.6, 2.4); }
