@@ -20,11 +20,11 @@ import { LampPool, type Lib, loadLib, ZoneView } from './zoneview.ts';
 
 export interface FrameInput { dt: number; alpha: number; clock: number; battle: Battle | null; lock: string | null; talking: string | null; heroTalk: boolean; auto: boolean; paused: boolean; heroAct?: string | null }
 interface NpcView { h: Human; x: number; z: number; face: number; vx: number; vz: number; pose: NpcPose | null; seen: boolean }
-type FoeView = { h: Human | Beast | null; fade: number; dead: number };
+type FoeView = { h: Human | Beast | null; fade: number; dead: number; /** 近身互讓時模型往外挪的量 */ px: number; pz: number };
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const SWORD_BY_FOE: Record<string, string> = { gu: 'gu', lu: 'lu' };
 export const FOE_MODEL: Record<string, 'human' | 'beast' | 'none'> = { wolf: 'beast', boar: 'beast', blade: 'human', archer: 'human', wraith: 'human', gu: 'human', shigan: 'human', lu: 'human', dummy: 'none' };
-const PIV = new THREE.Vector3();
+const PIV = new THREE.Vector3(), BODY = ['head', 'spine_03', 'pelvis'];
 const TRAILS: Record<string, [readonly [number, number, number], number]> = { slash: [[0.80, 0.86, 0.88], 0.85], slash_big: [[0.92, 0.93, 0.90], 1], thrust: [[0.85, 0.9, 0.92], 0.8], wind: [[0.62, 0.95, 0.80], 1], water: [[0.55, 0.85, 1.0], 1], fire: [[1.0, 0.55, 0.2], 1], thunder: [[0.75, 0.85, 1.0], 1], slash_cold: [[0.70, 1.0, 1.15], 1], slash_boss: [[0.80, 1.1, 1.25], 1.1], mist_blade: [[0.70, 1.0, 1.15], 1] };
 /** 進場景前要備妥的角色；村內其餘在背景補齊。 */
 export const CAST: Record<string, string[]> = { village: [], trail: ['wolf', 'boar', 'blade', 'archer', 'wraith', 'shigan'], arena: ['lu', 'wraith'] };
@@ -60,6 +60,7 @@ export class Director {
     // 主角
     const b = o.battle; let hx = s.pos[0], hz = s.pos[1], hf = s.face; if (b) { [hx, hz, hf] = this.lerp(b.player, o.alpha); } const hy = G(hx, hz) + (this.seatOf(o) ? 0 : 0); this.heroPos.set(hx, hy, hz); this.heroVel.set(b?.player.vx ?? 0, 0, b?.player.vz ?? 0); const fight = !!b?.inCombat; this.inFightT = fight || b?.player.state === 'attack' || b?.player.state === 'guard' ? 2.6 : Math.max(0, this.inFightT - dt);
     const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live({ ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
+    { const r = U.uRim.value, k = v.indoor ? 0 : U.uLamp.value * (this.inFightT > 0 ? 1 : 0.3); r.w += (k - r.w) * Math.min(1, dt * 3); } // 夜裡的月光輪廓：交手時加重
     U.uHero.value.copy(this.heroPos); if (this.rig.mode === 'shot') U.uHero.value.y = -100; /* 固定機位不替主角挖開枝葉 */ this.drawCast(dt, G);
     if (!b) U.uSee.value.w = 0; if (b) this.drawFoes(b, o, dt * (o.paused ? 0.0001 : this.slow), G); this.drawNpcs(core, this.hourOverride === null ? o : { ...o, clock: Math.floor(o.clock / 1440) * 1440 + this.hourOverride * 60 }, dt, G, v); this.drawPickups(core, v); this.cr?.update(dt, this.heroPos, hour, this.rain, this.gfx.camera);
     // 劍光
@@ -75,17 +76,25 @@ export class Director {
   private trailOf(id: string, a: Actor, h: Human) { const m = a.move, on = a.state === 'attack' && !!m && a.t > a.startup - 3 && a.t <= a.startup + m.active + 2; const key = m?.vfx ?? 'slash', tr = TRAILS[key] ?? TRAILS.slash!; if (!on && !this.vfx.trails.has(id)) return; if (h.sword || h.bladeLen) this.vfx.trail(id, h.swordBase, h.swordTip, PIV.copy(h.body.root.position).setY(h.body.root.position.y + 1.15), on && !['kick', 'bow', 'cast_ground'].includes(m!.anim), tr[0], tr[1]); }
   // ---------- 敵人 ----------
   private makeFoe(a: Actor): FoeView | null {
-    const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0 };
+    const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0, px: 0, pz: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0, px: 0, pz: 0 };
   }
   private drawFoes(b: Battle, o: FrameInput, dt: number, G: (x: number, z: number) => number) {
     { const f = (o.lock && b.find(o.lock)) || b.foes.filter(q => q.alert && q.kind !== 'dummy').sort((p, q) => Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z) - Math.hypot(q.x - this.heroPos.x, q.z - this.heroPos.z))[0], u = U.uSee.value, near = f && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 11; if (near) { if (u.w < 0.02) u.set(f.x, G(f.x, f.z) + 1.05, f.z, u.w); u.x += (f.x - u.x) * Math.min(1, dt * 12); u.y = G(f.x, f.z) + 1.05; u.z += (f.z - u.z) * Math.min(1, dt * 12); } u.w += ((near ? 1 : 0) - u.w) * Math.min(1, dt * 5); }
     { let i = 0; for (const f of b.foes) if (i < 6 && f.alert && f.kind !== 'dummy' && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 14) { const u = U.uFoes.value[i++]!; if (Math.hypot(u.x - f.x, u.z - f.z) > 2) u.w = 0; u.set(f.x, 0, f.z, Math.min(1, u.w + dt * 2)); } for (; i < 6; i++) { const u = U.uFoes.value[i]!; u.w = Math.max(0, u.w - dt * 0.8); } } // 交手的地方草伏低，看得見對手的腳
     const seen = new Set<string>(); for (const a of b.foes) {
       seen.add(a.id); let q = this.foes.get(a.id); if (!q) { const n = this.makeFoe(a); if (!n) continue; q = n; this.foes.set(a.id, q); } if (!q.h) continue; const [x, z, f] = this.lerp(a, o.alpha), y = G(x, z), dist = Math.hypot(x - this.heroPos.x, z - this.heroPos.z), h = q.h; h.body.root.visible = dist < 52; if (!h.body.root.visible) continue; if (h instanceof Human) { h.body.setLod(dist > this.gfx.spec.lod * 0.7); h.body.look = a.alert && a.state !== 'dead' ? this.hero.head(new THREE.Vector3()) : null; h.body.cloth = dist < 16; }
-      const d = { x, y, z, face: f, vx: a.vx, vz: a.vz }; h.fight(a, d, dt, G, a.alert || a.state === 'attack'); if (a.state === 'dead') q.dead += dt; const gone = a.state === 'dead' ? Math.max(0, (q.dead - 1.7) / 1.5) : 0, vis = Math.min(1, a.visible); q.fade += (vis - q.fade) * Math.min(1, dt * 9); const dis = Math.max(gone, 1 - q.fade), D = h instanceof Human ? h.body.cm.dis : h.dis, hit = h instanceof Human ? h.body.cm.hit : h.hit; const nr = this.rig.mode === 'follow' ? this.gfx.camera.position.distanceTo(this.tmp.set(x, y + 1.1, z)) : 9; D.value = dis > 0.02 ? Math.min(1, dis) : nr < 2.6 ? -1 : 0; if (h instanceof Human) for (const o3 of h.held.values()) o3.visible = nr > 1.7; hit.value.w = Math.max(0, hit.value.w - dt * 7); if (gone > 0.02 && gone < 0.9 && Math.random() < dt * 34) this.vfx.mist(x, y + 0.4, z, 1, 0.5, INK); if (a.kind === 'wraith' && a.state !== 'dead' && Math.random() < dt * 7) this.vfx.mist(x, y + 0.5 + Math.random() * 0.8, z, 1, 0.4, [0.30, 0.37, 0.41]);
+      const d = { x: x + q.px, y, z: z + q.pz, face: f, vx: a.vx, vz: a.vz }; h.fight(a, d, dt, G, a.alert || a.state === 'attack'); if (a.state === 'dead') q.dead += dt; const gone = a.state === 'dead' ? Math.max(0, (q.dead - 1.7) / 1.5) : 0, vis = Math.min(1, a.visible); q.fade += (vis - q.fade) * Math.min(1, dt * 9); const dis = Math.max(gone, 1 - q.fade), D = h instanceof Human ? h.body.cm.dis : h.dis, hit = h instanceof Human ? h.body.cm.hit : h.hit; const nr = this.rig.mode === 'follow' ? this.gfx.camera.position.distanceTo(this.tmp.set(x, y + 1.1, z)) : 9; D.value = dis > 0.02 ? Math.min(1, dis) : nr < 2.6 ? -1 : 0; if (h instanceof Human) for (const o3 of h.held.values()) o3.visible = nr > 1.7; hit.value.w = Math.max(0, hit.value.w - dt * 7); if (gone > 0.02 && gone < 0.9 && Math.random() < dt * 34) this.vfx.mist(x, y + 0.4, z, 1, 0.5, INK); if (a.kind === 'wraith' && a.state !== 'dead' && Math.random() < dt * 7) this.vfx.mist(x, y + 0.5 + Math.random() * 0.8, z, 1, 0.4, [0.30, 0.37, 0.41]);
       if (a.kind === 'lu' && a.phase > 0 && Math.random() < dt * 9 * a.phase) this.vfx.parts.emit(5, x + (Math.random() - 0.5) * 0.9, y + Math.random() * 1.7, z + (Math.random() - 0.5) * 0.9, 0, 0.8, 0, 0.8, 0.14, COLD_C, 0.7);
+      this.yieldBody(q, a, b.player, dt);
     } for (const [k, q] of this.foes) if (!seen.has(k)) { q.h?.dispose(); this.foes.delete(k); }
   }
+  /** 近身時雙方彎腰、突進，軀幹會插進對方身體：量胸、頭、骨盆的水平距離，不夠就把對手的模型往外讓一點（只動畫面，不動判定）。 */
+  private yieldBody(q: { h: unknown; px: number; pz: number }, a: Actor, p: Actor, dt: number) {
+    const dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz), H = this.hero, through = p.state === 'dodge' || p.moveId === 'skill_wind'; let want = 0; const cur = Math.hypot(q.px, q.pz);
+    if (q.h instanceof Human && D < 2.6 && D > 0.05 && !through && a.state !== 'dead') { let m = 9; for (const i of BODY) for (const j of BODY) { const A = this.va.setFromMatrixPosition(q.h.body.by.get(i)!.matrixWorld), B = this.vb.setFromMatrixPosition(H.body.by.get(j)!.matrixWorld); if (Math.abs(A.y - B.y) < 0.55) m = Math.min(m, ((A.x - B.x) * dx + (A.z - B.z) * dz) / D); } want = Math.max(0, Math.min(0.62, cur + 0.46 - m)); }
+    const k = cur + (want - cur) * Math.min(1, dt * (want > cur ? 16 : 5)); q.px = D > 0.05 ? dx / D * k : 0; q.pz = D > 0.05 ? dz / D * k : 0;
+  }
+  private va = new THREE.Vector3(); private vb = new THREE.Vector3();
   // ---------- 村民 ----------
   private drawNpcs(core: GameCore, o: FrameInput, dt: number, G: (x: number, z: number) => number, v: ZoneView) {
     Beast.cap = this.gfx.spec.fur;
@@ -110,6 +119,8 @@ export class Director {
   }
   // ---------- 查詢 ----------
   /** 某人頭頂或胸口的世界座標（k 為身高比例）。 */
+  /** 胸口位置：人取胸椎骨，蹲下、彎腰、倒地都跟著走；獸取身體中段。 */
+  chest(id: string, out: THREE.Vector3): THREE.Vector3 { const h = this.foes.get(id)?.h ?? this.npcs.get(id)?.h ?? null; if (!(h instanceof Human)) return this.at(id, 0.6, out); return out.setFromMatrixPosition(h.body.by.get('spine_03')!.matrixWorld); }
   at(id: string, k: number, out: THREE.Vector3): THREE.Vector3 { const f = this.foes.get(id)?.h ?? this.npcs.get(id)?.h ?? (id === 'player' ? this.hero : null); if (!f) return out.copy(this.heroPos); out.copy(f.body.root.position); const h = f instanceof Human ? f.body.height : 0.95; out.y += h * k; return out; }
   headOf(id: string): THREE.Vector3 | null { const h = id === 'player' ? this.hero : (this.npcs.get(id)?.h ?? this.foes.get(id)?.h); return h instanceof Human ? h.head(new THREE.Vector3()) : null; }
   project(p: THREE.Vector3): { x: number; y: number; on: boolean; d: number } { const c = this.gfx.camera, d = p.distanceTo(c.position), q = this.tmp.copy(p).project(c); return { x: (q.x * 0.5 + 0.5) * this.gfx.w, y: (-q.y * 0.5 + 0.5) * this.gfx.h, on: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1, d }; }

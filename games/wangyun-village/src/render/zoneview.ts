@@ -9,7 +9,7 @@ import type { Assets } from './assets.ts';
 import { doorView, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh, flameMesh, shaftMesh } from './ambient.ts';
 import { Flora, floatGeo, leafMaterials, speciesOf, trunkMaterial } from './flora.ts';
 import type { Gfx } from './gfx.ts';
-import { buildGround, buildRiver } from './ground.ts';
+import { buildGround, buildRiver, waterLamps } from './ground.ts';
 import { Kit, Kits } from './kit.ts';
 import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
@@ -34,7 +34,7 @@ export const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tr
 export class ZoneView {
   group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; cloths: Out['cloths'] = []; private own: { dispose(): void }[] = []; lib: Lib;
   constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {
-    this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
+    this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; let river: THREE.Mesh | null = null; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
     this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
     for (const b of this.layout.buildings) { const y = Math.min(G(b.x, b.z), ...[-1, 1].flatMap(sx => [-1, 1].map(sz => G(b.x + sx * b.w / 2 * Math.cos(b.rot) + sz * b.d / 2 * Math.sin(b.rot), b.z - sx * b.w / 2 * Math.sin(b.rot) + sz * b.d / 2 * Math.cos(b.rot))))) + 0.02, k = ks.at(b.x, b.z); k.base = y; k.in(b.x, y, b.z, b.rot, () => { building(k, b, out); dress(k, b, ctx); }); k.base = 0; }
     this.layout.props.forEach((p, i) => {
@@ -46,7 +46,7 @@ export class ZoneView {
       for (const m of buildGround(zone, this.layout, lib.tiles)) { this.group.add(m); this.own.push(m.geometry); }
       for (const t of this.layout.trees) if (t.k !== 'rock') this.flora.plant(t, t.k); this.layout.bamboo.forEach((b, i) => this.flora.plant(b, `bamboo_${i % 3}`));
       if (zone.kind === 'village') {
-        villageWorks(ks, ctx, this.layout); const r = buildRiver(this.layout); this.group.add(r); this.own.push(r.geometry); for (const p of patches(zone, this.layout)) this.flora.add({ ...p, y: G(p.x, p.z) - 0.03, tx: 0, tz: 0 });
+        villageWorks(ks, ctx, this.layout); const r = (river = buildRiver(this.layout)); this.group.add(r); this.own.push(r.geometry); for (const p of patches(zone, this.layout)) this.flora.add({ ...p, y: G(p.x, p.z) - 0.03, tx: 0, tz: 0 });
         // 牆角灌木與花草，讓建築長在地裡
         let q = 3; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (const b of this.layout.buildings) for (let i = 0; i < 9; i++) { const side = i % 4, c = Math.cos(b.rot), s = Math.sin(b.rot), u = side < 2 ? (side ? 1 : -1) * (b.w / 2 + 0.95 + rnd() * 0.5) : (rnd() - 0.5) * b.w, v = side < 2 ? (rnd() - 0.5) * b.d : side === 2 ? -b.d / 2 - 1.0 - rnd() * 0.6 : b.d / 2 + 1.25; if (side === 3 && Math.abs(u) < b.w * 0.33) continue; const x = b.x + u * c + v * s, z = b.z - u * s + v * c; if (Math.hypot(x, z) < 7.5 || !this.layout.keepClear(x, z, -0.85)) continue; this.flora.add({ sp: rnd() < 0.5 ? 'bush_a' : rnd() < 0.5 ? 'bush_b' : 'fern', x, y: G(x, z) - 0.05, z, s: 0.55 + rnd() * 0.6, rot: rnd() * 6.28, tx: 0, tz: 0 }); }
       } else if (zone.kind === 'trail') trailWorks(ks, ctx, this.layout, trailNearest); else for (const p of arenaWorks(ks, ctx, this.layout)) { this.flora.add({ sp: 'pine_b', ...p, rot: p.x * 3, tx: 0, tz: 0 }); this.flora.add({ sp: 'bush_a', x: p.x + 0.7, y: p.y - 0.1, z: p.z + 0.3, s: 0.7, rot: p.z, tx: 0, tz: 0 }); }
@@ -60,7 +60,7 @@ export class ZoneView {
       const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); const dv = doorView((zone.size?.[1] ?? 8) / 2 + 2.0, Number(zone.layout.up ?? 0)); this.own.push(dv.geometry, dv.material as THREE.Material); this.group.add(this.petals, dv);
     }
     this.breakSword(false); for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
-    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts, zone.bounds); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 600 : 2400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps;
+    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts, zone.bounds); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 600 : 2400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps; if (river) waterLamps(river, this.lamps);
   }
   private giant: [number, number] | null = null; private blades: Record<string, THREE.Group> = {};
   /** 換上完整或折斷的巨劍。 */

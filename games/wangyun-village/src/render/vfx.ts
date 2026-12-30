@@ -51,11 +51,13 @@ class Trail {
     for (let j = 0; j < n; j++) { const x = Math.min(m - 1.0001, j / (n - 1) * (m - 1)), i = Math.floor(x), u = x - i, y = j / (n - 1), age = Math.min(1, (t - (this.T[i]! * (1 - u) + this.T[Math.min(m - 1, i + 1)]! * u)) / LIFE); this.arc(this.A, i, u, j * 6); this.arc(this.B, i, u, j * 6 + 3); this.uv[j * 4] = this.uv[j * 4 + 2] = age; this.uv[j * 4 + 1] = this.uv[j * 4 + 3] = y; } this.g.attributes.position!.needsUpdate = this.g.attributes.uv!.needsUpdate = true; }
 }
 /** 地面貼花：預警扇形／直線／圓、火域、水紋、落雷焦痕。貼著地形起伏。 */
-const DECAL_FS = `varying vec2 v; varying vec3 vW; uniform vec4 uS; uniform vec4 uC; uniform float uK,uM; ${NOISE} ${FOG}
-void main(){ vec2 p=v; float r=length(p),a=0.; vec3 c=uC.rgb; float n=fbm3(vW.xz*3.1),add=0.;
-if(uM<.5){ float an=abs(atan(p.x,p.y)); float in_=smoothstep(uS.y+.02,uS.y-.03,an)*smoothstep(1.,.985,r); float front=smoothstep(.06,.0,abs(r-uK))*in_; float rim=in_*(smoothstep(.93,.985,r)+smoothstep(uS.y-.07,uS.y-.02,an)); float dry=fbm3(vec2(an*5.,r*2.2)+vW.xz*.3); a=in_*(.05+.40*step(r,uK)*smoothstep(.34,.66,dry))+rim*.42*(.45+dry)+front*.72; }
-else if(uM<1.5){ float e=1.-abs(p.x)-(n-.5)*.22; float in_=smoothstep(0.,.16,e)*smoothstep(0.,.10,p.y)*smoothstep(1.,.93,p.y+(n-.5)*.05); float dry=fbm3(vec2(p.x*7.,p.y*1.6-uK*.6)+vW.xz*.2); float rim=smoothstep(.26,.10,e)*in_; a=in_*(.05+.42*step(p.y,uK)*smoothstep(.36,.66,dry))+rim*.42*(.5+dry)+in_*smoothstep(.07,.0,abs(p.y-uK))*.75; }
-else if(uM<2.5){ float in_=smoothstep(1.,.985,r); a=in_*(.10+.30*step(r,uK))*(.6+.6*n)+smoothstep(.93,.985,r)*in_*.55+smoothstep(.06,.0,abs(r-uK))*in_*.7; }
+const DECAL_FS = `varying vec2 v; varying vec3 vW; uniform vec4 uS; uniform vec4 uC; uniform float uK,uM,uLamp; ${NOISE} ${FOG}
+void main(){ vec2 p=v; float r=length(p),a=0.,ol=0.; vec3 c=uC.rgb; float n=fbm3(vW.xz*3.1),add=0.;
+if(uM<.5){ float an=abs(atan(p.x,p.y)); float in_=smoothstep(uS.y+.02,uS.y-.03,an)*smoothstep(1.,.985,r); float front=smoothstep(.06,.0,abs(r-uK))*in_; float rim=in_*(smoothstep(.93,.985,r)+smoothstep(uS.y-.07,uS.y-.02,an)); float dry=fbm3(vec2(an*2.4,r*15.)+vW.xz*.12)*.75+fbm3(vec2(an*5.,r*2.2))*.25; ol=in_*max(smoothstep(.945,.965,r),smoothstep(uS.y-.045,uS.y-.03,an)*smoothstep(.12,.3,r))*(.55+.6*dry); a=in_*(.05+.40*step(r,uK)*smoothstep(.34,.66,dry))+rim*.42*(.45+dry)+front*.72; }
+else if(uM<1.5){ float e=1.-abs(p.x)-(n-.5)*.22; float in_=smoothstep(0.,.16,e)*smoothstep(0.,.10,p.y)*smoothstep(1.,.93,p.y+(n-.5)*.05); float dry=fbm3(vec2(p.x*7.,p.y*1.6-uK*.6)+vW.xz*.2); float rim=smoothstep(.26,.10,e)*in_; ol=in_*smoothstep(.17,.13,e)*(.5+.7*dry); a=in_*(.05+.42*step(p.y,uK)*smoothstep(.36,.66,dry))+rim*.42*(.5+dry)+in_*smoothstep(.07,.0,abs(p.y-uK))*.75; }
+else if(uM<2.5){ float in_=smoothstep(1.,.985,r); ol=in_*smoothstep(.955,.97,r)*(.6+.6*n); a=in_*(.10+.30*step(r,uK))*(.6+.6*n)+smoothstep(.93,.985,r)*in_*.55+smoothstep(.06,.0,abs(r-uK))*in_*.7; }
+/* 淺地上只畫淺色看不清：白天外緣加一道墨，夜裡提示壓暗，不當成燈 */
+if(uM<2.5){ ol=clamp(ol,0.,1.)*(1.-uLamp); vec3 nc=c.r>c.g*2.? c*.8 : vec3(.62,.36,.13); c=mix(mix(c*1.45,nc,uLamp),vec3(.010,.012,.016),ol); a=max(a*mix(1.3,1.1,uLamp),ol*1.9); }
 else if(uM<3.5){ float f=fbm3(vW.xz*2.4+vec2(0.,-uTime*.7)),g=fbm3(vW.xz*5.5+uTime*.5); float in_=smoothstep(1.02,.62,r+(f-.5)*.5); a=in_*(.35+.65*smoothstep(.35,.75,g)); c=mix(vec3(.05,.015,.008),vec3(3.2,.85,.14),smoothstep(.40,.78,g*.6+f*.4)*in_); add=.55; a*=uC.a; }
 else if(uM<4.5){ float w=sin((r-uK)*42.)*exp(-abs(r-uK)*9.); a=smoothstep(1.,.86,r)*max(0.,w)*uC.a; add=.7; c*=1.6; }
 else if(uM<5.5){ float cr=smoothstep(.10,.0,abs(vn(vec2(atan(p.x,p.y)*3.2,r*1.5)+3.)-.5))*smoothstep(1.,.1,r); a=(smoothstep(.75,.0,r)*.75+cr*.6)*uC.a; c=mix(vec3(.02),c*2.4,cr*uK); add=uK*.6; }
