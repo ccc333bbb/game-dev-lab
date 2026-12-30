@@ -19,9 +19,11 @@ three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。
 - 分支與 PR：`task/wangyun-foundation`（PR #1）→ `task/wangyun-slice`（PR #2，疊在 #1 上）。都還沒合併，合併由 owner 決定。
 - 看得到的東西改完一定要截圖看：`npm run build && npm run shoot`；戰鬥與走動用 `npm run clip` 逐格錄。容器只有軟體算圖，幀率不算數。
 - 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
-- 狼與村狗沿骨架放樣（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
+- 狼與村狗沿骨架放樣、野豬用隱式曲面融成一張皮（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
 - 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
 - 改人物：`tools/assets/chars/`（臉在 `head.py`、衣袍在 `parts.py`、配方在 `build.py`），重建後用 `pack.mjs chars` 壓縮；改完拍對話特寫看臉。
+- 近處人物的衣襬在 `src/render/robe.ts` 求解（遠處用著色器近似）；改體型或動作後，用鏡頭擺拍 `act: '@片段:比例'` 看大跨步、低身、坐三種姿勢。
+- 擋鏡頭的東西由 `src/render/see.ts` 淡掉；新加的旗幟、屋簷要登記範圍，否則會擋住戰況。
 - 貼身戰的人物間距分兩層：判定位置在 `battle.ts`，畫面上的模型由 `director.ts` 的 `yieldBody` 再往外讓，改招式距離時兩邊都要看。
 - 夜裡看得清對手靠三件事：場景的燈（`out.lamps`）、`uRim` 輪廓光、水面燈影（`ground.ts` 的 `waterLamps`）。加燈時優先加真的燈籠，不要只調亮度。
 - 結局一頁要什麼臨時道具、誰站哪裡，都寫在 `data/endings.yaml`；機位在 `src/game.ts`。改完用 `npm run shoot -- ending_` 逐頁看。
