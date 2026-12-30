@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U } from './shared.ts';
 
-export interface SeeBox { x: number; z: number; c: number; s: number; hx: number; hz: number; y0: number; y1: number; w: number; near?: number }
+export interface SeeBox { x: number; z: number; c: number; s: number; hx: number; hz: number; y0: number; y1: number; w: number; near?: number; /** 離鏡頭多近就算沒擋到人也淡出，預設 1.5 */ by?: number }
 const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02';
 const BOXES = 'float bx=-1.; for(int i=0;i<10;i++){ vec4 a_=uSeeA[i],b_=uSeeB[i]; vec2 h_=uSeeY[i]; if(b_.w<0.) continue; vec2 d_=vW.xz-a_.xy; d_=vec2(d_.x*a_.z-d_.y*a_.w,d_.x*a_.w+d_.y*a_.z); if(abs(d_.x)<b_.x&&abs(d_.y)<b_.y&&vW.y>h_.x&&vW.y<h_.y) bx=max(bx,b_.w); } if(bx>=0.) fd=bx;';
 export const SEE_BOX_PARS = 'uniform vec4 uSee; uniform vec4 uSeeA[10],uSeeB[10]; uniform vec2 uSeeY[10];';
@@ -28,7 +28,7 @@ export function seeUpdate(boxes: SeeBox[], eye: THREE.Vector3, hero: THREE.Vecto
     if (Math.hypot(q.x - hero.x, q.z - hero.z) > 13 + Math.max(q.hx, q.hz)) { q.w = 0; continue; } let d = 1e9;
     for (let k = 0; k < 3; k++) { a.copy(hero); a.y += 1.0; b.set(see.x, see.y, see.z); if (k === 0) b.copy(a); else if (k === 2) { b.lerp(a, 0.5); b.y -= 0.45; }
       for (let i = 0; i <= 14; i++) { const t = 0.92 * i / 14, px = eye.x + (b.x - eye.x) * t, py = eye.y + (b.y - eye.y) * t, pz = eye.z + (b.z - eye.z) * t, dx = px - q.x, dz = pz - q.z, u = Math.abs(dx * q.c - dz * q.s) - q.hx, v = Math.abs(dx * q.s + dz * q.c) - q.hz, y = Math.max(q.y0 - py, py - q.y1); d = Math.min(d, Math.hypot(Math.max(0, u), Math.max(0, v), Math.max(0, y))); } }
-    /* 貼在鏡頭旁邊的高物（告示牌、棚柱）就算沒擋到人，也會佔掉半個畫面 */ const ex = eye.x - q.x, ez = eye.z - q.z; if (q.y1 > eye.y - 0.5 && Math.hypot(Math.max(0, Math.abs(ex * q.c - ez * q.s) - q.hx), Math.max(0, Math.abs(ex * q.s + ez * q.c) - q.hz), Math.max(0, q.y0 - eye.y)) < 1.5) d = 0;
+    /* 貼在鏡頭旁邊的高物（告示牌、棚柱）就算沒擋到人，也會佔掉半個畫面 */ const ex = eye.x - q.x, ez = eye.z - q.z; if (q.y1 > eye.y - 0.5 && Math.hypot(Math.max(0, Math.abs(ex * q.c - ez * q.s) - q.hx), Math.max(0, Math.abs(ex * q.s + ez * q.c) - q.hz), Math.max(0, q.y0 - eye.y)) < (q.by ?? 1.5)) d = 0;
     const to = d < (q.near ?? 0.42) ? 1 : 0; q.w += (to - q.w) * Math.min(1, dt * 7); if (Math.abs(to - q.w) < 0.01) q.w = to; if (d < 1.4 || q.w > 0) best.push({ q, d });
   }
   best.sort((p, r) => p.d - r.d); for (let i = 0; i < 10; i++) { const q = best[i]?.q; if (!q) { B[i]!.w = -1; continue; } A[i]!.set(q.x, q.z, q.c, q.s); B[i]!.set(q.hx, q.hz, 0, q.w); Y[i]!.set(q.y0, q.y1); }
