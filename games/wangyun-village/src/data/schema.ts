@@ -231,7 +231,10 @@ export type Shop = z.infer<typeof Shop>;
 /** 結局頁上的人物：站位、朝向、動作，走動的附速度。 */
 export const Figure = z.strictObject({ who: id, at: z.tuple([z.number(), z.number()]), face: z.number(), act: z.string().default('idle'), go: z.tuple([z.number(), z.number()]).optional(), up: z.number().optional() });
 export type Figure = z.infer<typeof Figure>;
-export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1), cast: z.array(Figure).optional(), clear: z.boolean().optional(), broken: z.boolean().optional() })) });
+/** 只在這一頁出現的道具；kite 會飛（go 是速度）。 */
+export const StageProp = z.strictObject({ k: z.string(), x: z.number(), z: z.number(), y: z.number().optional(), rot: z.number().optional(), s: z.number().optional(), t: z.string().optional(), go: z.tuple([z.number(), z.number()]).optional() });
+export type StageProp = z.infer<typeof StageProp>;
+export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1), cast: z.array(Figure).optional(), props: z.array(StageProp).optional(), clear: z.boolean().optional(), broken: z.boolean().optional() })) });
 export type Ending = z.infer<typeof Ending>;
 
 // ---------- 區域 ----------
@@ -243,6 +246,7 @@ export type Collider = z.infer<typeof Collider>;
 export const Zone = z.strictObject({
   name: z.string(),
   kind: z.enum(['village', 'trail', 'arena', 'interior']),
+  sub: z.string().optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]), // x0 z0 x1 z1
   size: z.tuple([z.number(), z.number()]).optional(),
   music: z.string(),

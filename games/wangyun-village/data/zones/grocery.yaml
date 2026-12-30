@@ -45,7 +45,15 @@ layout:
     - { k: basket, x: -3.4, z: 1.15, r: 0.26, h: 0.22, c: '#a8904a' }
     - { k: basket, x: 2.7, z: 2.6, r: 0.3, h: 0.26, c: '#8a6a3c' }
     - { k: tools_lean, x: -4.55, z: 3.0, rot: 1.5708 }
-    - { k: orchid, x: 1.6, z: 3.5, h: 0.6 }
+    - { k: table_s, x: 2.1, z: 1.0, rot: 1.5708 }
+    - { k: cloth_rolls, x: 2.1, y: 0.74, z: 1.0, rot: 1.5708, n: 6 }
+    - { k: crate, x: -2.9, z: 3.2, rot: 0.3 }
+    - { k: basket, x: -2.9, y: 0.78, z: 3.2, r: 0.26, h: 0.2, c: '#a86a3a' }
+    - { k: umbrella_stand, x: 1.45, z: 3.55 }
+    - { k: basket, x: -0.9, z: -0.72, r: 0.24, h: 0.24, c: '#a8904a' }
+    - { k: basket, x: 1.7, z: -0.72, r: 0.24, h: 0.26, c: '#7a8a50' }
+    - { k: basket, x: 1.15, z: -0.70, r: 0.22, h: 0.22, c: '#b04a2c' }
+    - { k: scroll, t: 童叟無欺, x: -4.78, y: 2.2, z: 1.0, rot: 1.5708, w: 0.4, h: 1.4 }
     - { k: mat, x: 0.2, z: 1.4, w: 2.4, d: 1.5, c: '#6a5a40' }
 shots:
   room: { eye: [3.8, 2.8, 3.4], look: [-1.2, 1.0, -2.6], fov: 56 }

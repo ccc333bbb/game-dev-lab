@@ -14,6 +14,8 @@ import { Kit, Kits } from './kit.ts';
 import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
 import type { ZoneLook } from './sky.ts';
+import type { StageProp } from '../data/schema.ts';
+import { kite } from './pickups.ts';
 import { DECOR, dress } from './decor.ts';
 import { interior } from './rooms.ts';
 import { arenaWorks, patches, trailWorks, villageWorks } from './structures.ts';
@@ -62,6 +64,13 @@ export class ZoneView {
   }
   private giant: [number, number] | null = null; private blades: Record<string, THREE.Group> = {};
   /** 換上完整或折斷的巨劍。 */
+  private setObj: THREE.Group | null = null; private setOwn: { dispose(): void }[] = []; kites: { o: THREE.Object3D; p: StageProp }[] = [];
+  /** 結局分鏡的臨時道具：換頁時整組換掉。 */
+  stage(props: StageProp[] | null) {
+    this.setObj?.removeFromParent(); for (const o of this.setOwn) o.dispose(); this.setObj = null; this.setOwn = []; this.kites = []; if (!props?.length) return; const g = (this.setObj = new THREE.Group()), k = new Kit(), out = newOut(), G = this.layout.terrain.ground;
+    props.forEach((p, i) => { const y = (p.y ?? 0) + (this.indoor ? 0 : G(p.x, p.z)); if (p.k === 'kite') { const o = kite(); o.position.set(p.x, y, p.z); o.rotation.set(-0.35, p.rot ?? 0, 0.25); o.scale.setScalar(p.s ?? 1); g.add(o); if (p.go) this.kites.push({ o, p: { ...p, y } }); return; } const f = PROPS[p.k] ?? DECOR[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } k.seed = i * 91 + 7; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, { out, rocks: this.lib.rocks, ground: G, indoor: this.indoor }, { ...p, k: p.k }, i), 0, 0, p.s ?? 1); });
+    if (k.n) { const geo = k.build(), m = new THREE.Mesh(geo, this.indoor ? this.lib.tileIn : this.lib.tile); m.castShadow = m.receiveShadow = true; g.add(m); this.setOwn.push(geo); } const s = signMesh(out.signs); if (s) { g.add(s.mesh); this.setOwn.push(s.mesh.geometry, s.tex); } this.group.add(g);
+  }
   breakSword(broken: boolean) {
     if (!this.giant) return; const id = broken ? 'sword_broken' : 'sword_whole', [x, z] = this.giant; if (!this.blades[id]) { const k = new Kit(), out = newOut(), y = this.layout.terrain.ground(x, z), g = new THREE.Group(); k.in(x, y, z, 0, () => PROPS[id]!(k, { out, rocks: this.lib.rocks, ground: this.layout.terrain.ground, indoor: false }, {}, 0)); const geo = k.build(), m = new THREE.Mesh(geo, this.lib.tile); m.castShadow = m.receiveShadow = true; g.add(m); this.own.push(geo); const s = signMesh(out.signs); if (s) { g.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.group.add(g); this.blades[id] = g; }
     for (const k in this.blades) this.blades[k]!.visible = k === id;

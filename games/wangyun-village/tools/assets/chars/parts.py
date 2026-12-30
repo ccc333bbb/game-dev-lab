@@ -43,12 +43,16 @@ class Rig:
     def __init__(s, body):
         s.b = body; a = s.ARM
         s.R, s.p0, s.p1 = body.pose({'upperarm_l': mh.rot('z', -a), 'upperarm_r': mh.rot('z', a), 'lowerarm_l': mh.rot('y', -14), 'lowerarm_r': mh.rot('y', 14)})
-        s.v = mh.skin(body.v, body.W, s.R, s.p0, s.p1); s.P = {n: s.p1[mh.IDX[n]] for n in mh.ALL}; s.k = body.height / 1.75
+        s.v = s.drape_chest(mh.skin(body.v, body.W, s.R, s.p0, s.p1), body); s.P = {n: s.p1[mh.IDX[n]] for n in mh.ALL}; s.k = body.height / 1.75
         s.tights = [mh.FACES[i] for i in mh.group_faces('helper-tights')]; s.cv, s.cf, s.cW, _ = G.compact(s.v, s.tights, body.W)
         col = lambda *n: body.W[:, [mh.IDX[x] for x in n]].sum(1)
         s.arm = col(*[f'{x}_{q}' for x in ('upperarm', 'lowerarm', 'hand') for q in 'lr']); s.leg = col(*[f'{x}_{q}' for x in ('thigh', 'calf', 'foot', 'ball') for q in 'lr'])
         s.tf = [f for f in s.tights if s.arm[f].max() < .5]; s.waist = s.P['spine_01'][1] + 0.03 * s.k
         s.skirt_pos = {}
+    def drape_chest(s, v, body):
+        """交領袍服會把胸前撐平：前胸的起伏壓到鎖骨與腰之間的斜面附近，衣服才不會貼出身形。"""
+        ix = lambda n: mh.IDX[n]; yn = s.p1[ix('neck_01')][1]; yw = s.p1[ix('spine_01')][1]; H = yn - yw; arm = body.W[:, [ix(f'{x}_{q}') for x in ('upperarm', 'lowerarm', 'hand') for q in 'lr']].sum(1); t = np.clip((v[:, 1] - yw) / H, 0, 1); band = lambda a, b: v[(abs(v[:, 0]) < .03) & (arm < .1) & (v[:, 1] > yw + a * H) & (v[:, 1] < yw + b * H), 2].max()
+        lim = np.interp(t, [0, .25, .80, 1], [band(.0, .10), band(.18, .28), band(.80, .88), band(.92, 1.0)]) + .006; w = np.clip(np.minimum(t / .12, (.92 - t) / .10), 0, 1) * (arm < .4); o = np.maximum(0, v[:, 2] - lim); v = v.copy(); v[:, 2] -= o * w * .82; return v
     def tree(s, v, f): return bvhtree.BVHTree.FromPolygons([Vector(p) for p in v], f)
 
 def seg(a, b, p): d = b - a; t = np.clip(((p - a) @ d) / (d @ d), 0, 1); return a + t[:, None] * d, t
@@ -165,7 +169,7 @@ def collars(r, width=0.05, inner=True, pal='trim'):
         p, d = lapel(r, side); p, n = project(r, p, d, lift); p, n = refine(p[:cut]), refine(n[:cut]); v, f = G.ribbon(p, n, width * r.k, .004); v = hug(r, v, np.tile(np.array([.001, .005, .006, .005, .001]) + lift, len(p))); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); uv = np.stack([np.repeat(L, 5), np.tile([0, .04, .5, .96, 1], len(p))], 1)
         out.append(Part(v, f, cloth_W(r, v), pal, 'trim', uv, name='collar'))
         if inner: # 內領：白邊露在外領內側
-            m = len(q := p.copy()); sg = -np.sign(q[:, 0] + 1e-6); S = np.stack([sg * .012, np.full(m, .016), np.zeros(m)], 1) * r.k; h = 34; S[h:] *= np.linspace(1, 0, m - h)[:, None]; e = min(m, 49); q = q + S - n * .004; ww = .036 * r.k * np.interp(np.arange(e), [0, h - 6, e - 1], [1, 1, .15])
+            m = len(q := p.copy()); sg = -np.sign(q[:, 0] + 1e-6); S = np.stack([sg * .012, np.full(m, .016), np.zeros(m)], 1) * r.k; h = 34; S[h:] *= np.linspace(1, .55, m - h)[:, None]; e = min(m, 43); q = q + S - n * .0055; ww = .034 * r.k * np.interp(np.arange(e), [0, h - 8, e - 1], [1, 1, .08])
             v, f = G.ribbon(q[:e], n[:e], ww, .003); out.append(Part(v, f, cloth_W(r, v), 'under', 'cloth', name='inner'))
     return out
 def outward(v, f, ref):

@@ -29,7 +29,7 @@ def assemble(rig, parts, ao=True):
             V.append(p.v[u]); N.append(n[u]); W.append(p.W[u]); U.append(p.uv[u]); SW.append(p.sway[u]); PL.append(np.full(len(u), PAL[c])); KD.append(np.full(len(u), KIND[kd])); off += len(u)
     V, N, W, U = map(np.concatenate, (V, N, W, U)); SW, PL, KD = map(np.concatenate, (SW, PL, KD)); F = np.array(F); tv = np.concatenate(tv)
     A = np.ones(len(V))
-    if ao:
+    if ao and not os.environ.get('FAST'):
         t = bvhtree.BVHTree.FromPolygons([Vector(p) for p in tv], tf); k = 36; g = (1 + 5 ** .5) / 2; i = np.arange(k); z = np.sqrt(1 - (i + .5) / k); rr = np.sqrt(1 - z * z); ph = 2 * np.pi * i / g; D = np.stack([rr * np.cos(ph), rr * np.sin(ph), z], 1)
         for vi in range(len(V)):
             n = N[vi]; a = np.array([1., 0, 0]) if abs(n[0]) < .8 else np.array([0, 1., 0]); x = np.cross(a, n); x /= np.linalg.norm(x) + 1e-9; y = np.cross(n, x); s = 0; o = Vector(V[vi] + n * .003)
@@ -116,7 +116,7 @@ def B(sex='male', age='young', hs=1.06, blend=None, extra=None, **k):
 slim = {'head/head-fat-decr': .5, 'head/head-oval': .35}
 BODY = { # 每個有名字的人骨相都要不同：蓋住鬍子與髮型也分得出是誰
  'hero': B(height=.05, extra=E(jaw=-.45, eye=.70, eye_h=.35, slant=.30, nose_w=-.45, bridge=.15, cheek=.25, chin=-.10, lips=-.25, mouth=-.2, oval=.5, fat=-.45, prom=.15) | {'head/head-scale-horiz-decr': .2}),
- 'girl': B('female', hs=1.08, extra=E(eye=.95, eye_h=.55, slant=.15, nose_w=-.5, nose_l=-.30, tip=-.3, jaw=-.55, chin=-.35, lips=.15, mouth=-.30, smile=.35, oval=.55, fat=.10)),
+ 'girl': B('female', hs=1.08, extra=E(eye=.75, eye_h=.45, slant=.12, nose_w=-.55, nose_l=-.50, tip=-.4, nvol=-.3, jaw=-.45, chin=-.45, prom=-.2, hollow=.55, lips=.20, mouth=-.35, smile=.30, oval=.35, round=.30, fat=.35)),
  'innkeeper': B(blend=('old', .35), weight='max', height=-.1, extra=E(eye=-.05, cheek=.2, nvol=.55, nose_w=.45, tip=.5, fat=.75, dbl=.7, bag=.45, smile=.45, lower=.3, chin=-.35, round=.85)),
  'peddler': B(height=-.12, extra=E(jaw=-.55, cheek=.75, hollow=-.6, nose_l=.45, bridge=.65, ntip=-.4, eye=.10, eye_h=-.30, slant=.45, smile=.35, prom=.45, tall=.35, fat=-.7, diamond=.55)),
  'fubo': B(age='old', hs=1.07, extra=E(eye=.15, slant=-.55, nose_l=.35, nvol=.45, tip=.4, ear=.8, bag=.6, smile=.25, hollow=-.3, rectangular=.45)),
@@ -172,7 +172,7 @@ def make(name):
     if hat == 'cap': ps += h.cap_hat()
     if hat == 'douli': ps += h.douli()
     if hat == 'hood': ps += hood(h, r)
-    if 'beard' in q: h.beard(*q['beard']); ps += h.flush('beard') + ([h.beard_base(True)] if q['beard'][1] else [])
+    if 'beard' in q: h.beard(*q['beard']); ps += h.flush('beard')
     if hat in ('cap', 'douli', 'scarf'): ps = [p for p in ps if p.name not in ('bun', 'pin')]
     return r, h, ps
 def show(name, meshes, x=0, atlas=None):

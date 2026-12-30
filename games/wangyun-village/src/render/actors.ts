@@ -32,7 +32,7 @@ export const STYLES: Record<string, Partial<Style>> = {
 };
 /** 生活動作：片段、手上拿什麼、是否坐著。 */
 export const ACTS: Record<string, { c: string; held?: string; hand?: 'l' | 'r' | 'two'; seat?: boolean; rate?: number; drawn?: boolean }> = {
-  idle: { c: '' }, stand: { c: 'idle-a', drawn: true }, talk: { c: 'idle-talking' }, sit: { c: 'sitting-idle', seat: true }, rest: { c: 'sit-ground-idle' }, calm: { c: 'idle-subtle' }, read: { c: 'sitting-writing', held: 'book', hand: 'l', seat: true }, sweep: { c: 'polearm-idle', held: 'broom', hand: 'two' }, sort: { c: 'idle-a' }, pound: { c: 'idle-a' }, bellows: { c: 'idle-a' }, haul: { c: 'idle-a' }, pick: { c: 'idle-a' }, hammer: { c: 'hammering', held: 'hammer', hand: 'r' }, guard: { c: 'idle-sword' }, kneel: { c: 'pray' }, bow: { c: 'kneel' }, crouch: { c: 'fixing-kneeling' }, plant: { c: 'farm-plantseed', held: 'hoe', hand: 'two' }, carry: { c: 'walk-carry' }, lantern: { c: 'idle-lantern' },
+  idle: { c: '' }, stand: { c: 'idle-a', drawn: true }, talk: { c: 'idle-talking' }, sit: { c: 'sitting-idle', seat: true }, rest: { c: 'sit-ground-idle' }, calm: { c: 'idle-subtle' }, read: { c: 'sitting-writing', held: 'book', hand: 'l', seat: true }, sweep: { c: 'polearm-idle', held: 'broom', hand: 'two' }, sort: { c: 'idle-a' }, wipe: { c: 'idle-a' }, pound: { c: 'idle-a' }, bellows: { c: 'idle-a' }, haul: { c: 'idle-a' }, pick: { c: 'idle-a' }, hammer: { c: 'hammering', held: 'hammer', hand: 'r' }, guard: { c: 'idle-sword' }, kneel: { c: 'pray' }, bow: { c: 'kneel' }, crouch: { c: 'fixing-kneeling' }, plant: { c: 'farm-plantseed', held: 'hoe', hand: 'two' }, carry: { c: 'walk-carry' }, lantern: { c: 'idle-lantern' },
 };
 /** 資料裡的「幹活」依地點分成不同的手上動作。 */
 const CHORE: Record<string, string> = { mortar: 'pound', forge: 'bellows', forge_side: 'bellows', well_side: 'haul', tea2: 'pick', tea3: 'pick', wash: 'crouch' };
@@ -40,6 +40,7 @@ export const actAt = (act: string, place: string): string => (act === 'work' ? C
 /** 手上的活：左右手相對身體的位置（右、上、前），依時間變化。 */
 const WORK: Record<string, (w: number) => [[number, number, number], [number, number, number], number]> = {
   sort: w => [[0.17 + 0.07 * Math.cos(w * 1.3), 0.99 + 0.035 * Math.sin(w * 2.6), 0.42 + 0.06 * Math.sin(w * 1.3)], [-0.16 + 0.06 * Math.cos(w * 1.1 + 2), 0.99 + 0.03 * Math.sin(w * 2.2 + 1), 0.41 + 0.05 * Math.sin(w * 1.1 + 2)], 0.12 * Math.sin(w * 0.55)],
+  wipe: w => [[0.14 + 0.15 * Math.cos(w * 1.9), 0.835, 0.50 + 0.09 * Math.sin(w * 1.9)], [-0.24, 0.84, 0.36], 0.05 * Math.cos(w * 1.9)],
   pound: w => { const y = 0.17 * Math.abs(Math.sin(w * 1.6)) ** 0.7; return [[0.035, 1.02 + y, 0.38], [-0.035, 0.91 + y, 0.38], 0.03 * Math.sin(w * 1.6)]; },
   bellows: w => { const f = 0.17 * Math.sin(w * 1.5); return [[0.13, 0.98, 0.42 + f], [-0.03, 1.0, 0.42 + f], 0.12 * Math.sin(w * 1.5)]; },
   haul: w => { const a = 0.20 * Math.sin(w * 1.7), b = 0.05 * Math.cos(w * 1.7); return [[0.05, 1.10 + a, 0.40 - b], [-0.05, 1.10 - a, 0.40 + b], 0.10 * Math.sin(w * 1.7)]; },

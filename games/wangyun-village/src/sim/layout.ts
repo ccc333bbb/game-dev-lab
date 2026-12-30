@@ -72,7 +72,8 @@ export function layoutOf(zoneId: string, zone: Zone): ZoneLayout {
     clear = (x, z, m) => trailNearest(x, z).d > TRAIL_HALF + 0.5 + m && !hitP(x, z, 0.5 + m);
     const grove = (x: number, z: number) => gauss(x, z, -6, 38, 16, 13) + gauss(x, z, -14, 20, 8, 7) * 0.8;
     for (const [x, z] of scatter(31, [-34, 18, 22, 66], 6000, 0.62, (x, z) => (clear(x, z, 0.1) ? grove(x, z) : 0))) bamboo.push(plant('bamboo', x, z, x * 5 + z, 0.8, 0.6));
-    for (const [x, z] of scatter(37, [-52, -104, 46, 78], 5200, 2.9, (x, z) => { const d = trailNearest(x, z).d; return clear(x, z, 0.7) && grove(x, z) < 0.3 ? Math.min(1, fbm(x * 0.14, z * 0.14) * 2.1 - 0.6) * (d < 14 ? 1 : 0.55) : 0; }))
+    const steep = (x: number, z: number) => Math.hypot(terrain.ground(x + 0.7, z) - terrain.ground(x - 0.7, z), terrain.ground(x, z + 0.7) - terrain.ground(x, z - 0.7)) / 1.4; // 陡壁上種樹，樹腳一定懸空
+    for (const [x, z] of scatter(37, [-52, -104, 46, 78], 5200, 2.9, (x, z) => { const d = trailNearest(x, z).d; return steep(x, z) < 0.95 && clear(x, z, 0.7) && grove(x, z) < 0.3 ? Math.min(1, fbm(x * 0.14, z * 0.14) * 2.1 - 0.6) * (d < 14 ? 1 : 0.55) : 0; }))
       trees.push(plant(z < 0 ? (h(x, z) < 0.55 ? 'pine_a' : 'pine_b') : h(x, z) < 0.35 ? 'pine_a' : h(x, z) < 0.7 ? 'tree_a' : 'tree_b', x, z, x + z, 0.85, 0.55));
     for (const [x, z] of scatter(41, [-30, -90, 34, 66], 1500, 3.4, (x, z) => { const d = trailNearest(x, z).d; return d > TRAIL_HALF + 0.6 && d < TRAIL_HALF + 4 ? 0.5 : 0; })) trees.push(plant('rock', x, z, x - z, 0.6, 0.9));
   } else if (zone.kind === 'arena') clear = (x, z, m) => Math.hypot(x, z) > ARENA.r + m;

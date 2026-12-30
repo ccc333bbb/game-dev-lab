@@ -4,7 +4,7 @@ import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
 export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; flick?: number; pri?: number; /** 沒有看得見的燈具，不畫光暈 */ halo?: boolean }
-export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label' | 'ink'; tilt?: number }
+export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label' | 'ink' | 'gilt' | 'carve'; tilt?: number }
 export interface Smoke { x: number; y: number; z: number; k: number }
 export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; flames: { x: number; y: number; z: number; s: number }[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string; cut?: boolean }[]; peeks: Peek[]; /** 南窗與門：光束的起點，中心、寬、高 */ shafts: [number, number, number, number, number][] }
 /** 敞開的門窗：看得進屋裡。fy 為屋內地板高。 */
