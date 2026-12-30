@@ -481,7 +481,7 @@ export class Battle {
   private separate(): void {
     const all = [this.player, ...this.foes].filter(a => a.state !== 'dead' && a.visible > 0.35);
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-      const a = all[i]!, b = all[j]!, min = a.radius + b.radius + (a.team === b.team ? 0.6 : 0.14);
+      const a = all[i]!, b = all[j]!, min = a.radius + b.radius + (a.team === b.team ? 0.6 : 0.30);
       let dx = b.x - a.x, dz = b.z - a.z; const d = Math.hypot(dx, dz); if (d >= min) continue;
       if ((a.team === 'player' && (a.state === 'dodge' || a.moveId === 'skill_wind'))) continue; // 閃避與流光可穿身
       if (d < 1e-5) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }

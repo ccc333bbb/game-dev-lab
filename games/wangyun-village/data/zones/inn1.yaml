@@ -53,7 +53,7 @@ layout:
   style: inn
   props:
     - { k: counter, x: -4.4, z: -2.8, rot: 0 }
-    - { k: shelf_tall, x: -5.6, z: -4.6, rot: 0 }
+    - { k: shelf_tall, x: -5.6, z: -4.6, rot: 0, v: wine }
     - { k: shelf_tall, x: -3.4, z: -4.6, rot: 0 }
     - { k: stairs, x: 5.8, z: -3.2, rot: 0 }
     - { k: table, x: -4.0, z: 1.9, cups: 4 }
@@ -99,7 +99,7 @@ layout:
     - { k: mat, x: 0.15, z: 2.1, rot: 1.5708, w: 3.2, d: 1.7 }
     - { k: drape, x: -6.1, y: 2.75, z: -0.4, w: 1.9, h: 0.62, n: 4, t: 望雲客棧, c: '#4c6070' }
     - { k: umbrella_stand, x: 1.45, z: 5.05 }
-    - { k: shelf, x: -6.85, z: -1.9, rot: 1.5708 }
+    - { k: shelf, x: -6.85, z: -1.9, rot: 1.5708, v: wine }
     - { k: jar, x: -6.6, z: 1.0, s: 0.9 }
     - { k: jar, x: -6.75, z: -3.5, s: 0.75 }
     - { k: table_s, x: -4.4, z: 4.0 }

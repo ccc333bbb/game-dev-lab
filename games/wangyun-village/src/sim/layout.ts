@@ -67,6 +67,7 @@ export function layoutOf(zoneId: string, zone: Zone): ZoneLayout {
     const spots = scatter(23, [-62, -58, 60, 64], 2600, 3.6, (x, z) => (clear(x, z, 1.3) ? wood(x, z) : 0));
     for (const [x, z] of spots) { const high = terrain.ground(x, z) > 3 || z < -26; trees.push(plant(high ? (h(x, z) < 0.5 ? 'pine_a' : 'pine_b') : h(x, z) < 0.5 ? 'tree_a' : 'tree_b', x, z, x + z * 3, 0.85, 0.5)); }
     for (const [x, z] of [[-13, 13.2], [-26, 13.5], [18.5, 13.4], [35, 12.2], [-7.5, 22.8]] as const) trees.push(plant('willow', x, z, x, 0.95, 0.25));
+    for (const q of [[-13, 13.2], [-26, 13.5], [18.5, 13.4], [35, 12.2], [-7.5, 22.8], [-6.3, -22.5], [7.8, -21.4], [8.4, -29.5], [-19, 12.6], [26.5, -11.5], [-3.6, -11.2]]) for (let i = trees.length; i--;) { const t = trees[i]!; if (t.k !== 'willow' && Math.hypot(t.x - q[0]!, t.z - q[1]!) < 6.2) trees.splice(i, 1); } // 指定的柳與梅周圍不留雜樹
     for (const [x, z] of [[-6.3, -22.5], [7.8, -21.4], [8.4, -29.5], [-19, 12.6], [26.5, -11.5], [-3.6, -11.2]] as const) trees.push(plant('plum', x, z, x, 0.9, 0.3));
   } else if (zone.kind === 'trail') {
     clear = (x, z, m) => trailNearest(x, z).d > TRAIL_HALF + 0.5 + m && !hitP(x, z, 0.5 + m);

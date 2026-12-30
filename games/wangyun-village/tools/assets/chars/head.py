@@ -178,7 +178,7 @@ class Head:
         def skin(x, y, az=.5, up=.0008): h = T.ray_cast(Vector((x * 1.25, y, .5)), Vector((-x * az, 0, -1)).normalized()); return None if h[0] is None else np.array(h[0]) + np.array(h[1]) * up
         cz = skin(0, s.chin + .012 * k)[2]
         if full: s.beard_shell(L, skin, cz, top)
-        rows = [] if full else [(8, .0150, .001, 1.0, .0090), (7, .0125, .0065, .90, .0085), (4, .0070, .0115, .78, .0070)]
+        rows = [] if full or length <= 0 else [(8, .0150, .001, 1.0, .0090), (7, .0125, .0065, .90, .0085), (4, .0070, .0115, .78, .0070)]
         for n, span, dy, ll, w in rows:
             for i in range(n):
                 q = i / (n - 1) * 2 - 1 + s.rng.uniform(-.04, .04); aq = min(1, abs(q)); p0 = skin(q * span * k, s.chin + (.004 + dy + (.046 * aq ** 1.9 if full else .002 * aq)) * k)
@@ -192,7 +192,7 @@ class Head:
                 s.lock(c, w * k * s.rng.uniform(.95, 1.1), [q * .8, .1, 1], root=.24, th=.55)
         if must:
             for q in (-1, 1):
-                for x0, x1, y0, drop, w in ((.0026, .0295, .0112, .0215, .0078), (.0050, .0215, .0092, .0125, .0050)):
+                for x0, x1, y0, drop, w in ((.0020, .0225, .0104, .0060, .0105), (.0030, .0165, .0074, .0040, .0070)) if must == 'brush' else ((.0026, .0295, .0112, .0215, .0078), (.0050, .0215, .0092, .0125, .0050)):
                     t = np.linspace(0, 1, 11); x = x0 + (x1 - x0) * t ** .92; y = y0 + .0016 * np.sin(np.pi * np.minimum(1, t * 1.6)) - drop * t ** 2.1; P_ = [skin(q * a * k, s.mouth[1] + b_ * k, .2, 0) for a, b_ in zip(x, y)]; z = np.poly1d(np.polyfit(t[:9], [p[2] for p in P_[:9]], 3))(np.minimum(t, .86)) + (.0024 + .0010 * t) * k; s.lock(np.stack([q * x * k, s.mouth[1] + y * k, z], 1), w * k, [q * .35, .1, 1], th=.40, root=.42)
     def style(s, kind, seed=3, band='belt', pin=True, flat=False):
         s.flat = flat

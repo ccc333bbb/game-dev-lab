@@ -39,11 +39,13 @@ export class Gfx {
       this.pass('ao' + march, /* glsl */`${DEPTH} uniform float uTime,uLamp,uSunI; uniform mat4 uProj; uniform vec4 uL[8],uC[8]; uniform vec3 uEye,uSunDir,uSunCol; uniform vec4 uFog; ${NOISE}
 ${march ? 'precision highp sampler2DShadow; uniform sampler2DShadow tSh; uniform mat4 uSM[2]; uniform vec4 uSC[2];' : ''}
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+#define V v0
 void main(){
-  float d=texture2D(tDepth,v).x; vec3 p=vpos(v,min(d,.99999)); vec2 e=vec2(${'1./vec2(textureSize(tDepth,0))'}); float j=ign(gl_FragCoord.xy); float ao=1.;
-  if(d<.99999){ vec3 px1=vpos(v+vec2(e.x*2.,0.),texture2D(tDepth,v+vec2(e.x*2.,0.)).x)-p, px2=p-vpos(v-vec2(e.x*2.,0.),texture2D(tDepth,v-vec2(e.x*2.,0.)).x), py1=vpos(v+vec2(0.,e.y*2.),texture2D(tDepth,v+vec2(0.,e.y*2.)).x)-p, py2=p-vpos(v-vec2(0.,e.y*2.),texture2D(tDepth,v-vec2(0.,e.y*2.)).x);
+  ivec2 ds=textureSize(tDepth,0); vec2 e=1./vec2(ds), v0=(floor(v*vec2(ds))+.5)*e; /* 半解析度的取樣點落在兩個像素交界：不對齊像素中心，斜面上會出現一條條直紋 */
+  float d=texture2D(tDepth,V).x; vec3 p=vpos(V,min(d,.99999)); float j=ign(gl_FragCoord.xy); float ao=1.;
+  if(d<.99999){ vec3 px1=vpos(V+vec2(e.x*2.,0.),texture2D(tDepth,V+vec2(e.x*2.,0.)).x)-p, px2=p-vpos(V-vec2(e.x*2.,0.),texture2D(tDepth,V-vec2(e.x*2.,0.)).x), py1=vpos(V+vec2(0.,e.y*2.),texture2D(tDepth,V+vec2(0.,e.y*2.)).x)-p, py2=p-vpos(V-vec2(0.,e.y*2.),texture2D(tDepth,V-vec2(0.,e.y*2.)).x);
     vec3 dx=abs(px1.z)<abs(px2.z)?px1:px2, dy=abs(py1.z)<abs(py2.z)?py1:py2; vec3 n=normalize(cross(dx,dy)); float R=.75, rs=R*uProj[1][1]*.5/max(-p.z,.3); rs=min(rs,.18); float occ=0.;
-    for(int i=0;i<${S.ao};i++){ float f=(float(i)+j)/${S.ao}.; float a=float(i)*2.39996+j*6.283; vec2 o=vec2(cos(a),sin(a))*rs*sqrt(f)*vec2(uProj[0][0]/uProj[1][1],1.); vec2 q=v+o; vec3 s=vpos(q,texture2D(tDepth,q).x)-p; float l2=dot(s,s); occ+=max(0.,dot(s,n)-.02-.004*-p.z)/(l2+.06)*smoothstep(R*R*2.2,0.,l2)*.5; }
+    for(int i=0;i<${S.ao};i++){ float f=(float(i)+j)/${S.ao}.; float a=float(i)*2.39996+j*6.283; vec2 o=vec2(cos(a),sin(a))*rs*sqrt(f)*vec2(uProj[0][0]/uProj[1][1],1.); vec2 q=(floor((V+o)*vec2(ds))+.5)*e; vec3 s=vpos(q,texture2D(tDepth,q).x)-p; float l2=dot(s,s); occ+=max(0.,dot(s,n)-.02-.004*-p.z)/(l2+.06)*smoothstep(R*R*2.2,0.,l2)*.5; }
     ao=clamp(1.-occ*${(5.2 / S.ao).toFixed(3)},0.,1.); ao=mix(ao*ao*.5+ao*.5,1.,smoothstep(50.,90.,-p.z)); }
   // 體積：燈籠光暈以解析解積分，日光束沿視線取樣陰影圖
   vec3 w=(uInvV*vec4(p,1.)).xyz, dir=w-uEye; float L=length(dir); dir/=L; L=min(L,70.); vec3 sc=vec3(0.);

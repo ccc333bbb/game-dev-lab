@@ -10,19 +10,19 @@ broken:
       cast: [{ who: hero, at: [-1.4, -10.0], face: 2.7, act: calm }, { who: lu, at: [1.5, -10.9], face: 3.3, act: bow }]
       text: 劍斷的聲音很輕，像冰裂。霧從山頂散開，散了整整一夜。
     - { scene: mountains, clear: true, text: 第二天早上，望雲村的人推開窗，頭一回看清山的樣子。 }
-    - { scene: tea, clear: true, cast: [{ who: farmer, at: [-3.2, 29.0], face: 0.4, act: pick }], text: 茶樹還綠著，只是再也沒有那股味道。老農蹲在壟邊看了半天，說明年改種桑。 }
+    - { scene: tea, clear: true, cast: [{ who: farmer, at: [-3.2, 29.0], face: 0.4, act: pick }], text: 茶樹還綠著，只是再也沒有那股味道。老農在壟邊看了半天，說明年改種桑。 }
     - { scene: brook, clear: true, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], text: 顧長亭在橋上站到半夜，才想起不必站了。他走到水邊坐下，聽了一夜的水聲。 }
     - { scene: yard, clear: true, when: { quest: herb, stage: cured }, cast: [{ who: wang, at: [-16.0, 8.9], face: 0.5, act: sort }, { who: douzi, at: [-15.0, 5.6], face: -1.3, go: [-1.5, 0.5] }], text: 王大娘不咳了。她把霧裡穿過的衣裳都洗了一遍，晾滿了整個院子。 }
     - { scene: gate, clear: true, cast: [{ who: lu, at: [28.4, 0.1], face: 1.571, go: [0.85, 0] }, { who: peddler, at: [30.0, -1.0], face: 1.571, go: [0.85, 0] }], text: 陸聽雪跟著貨郎往北走。她說想看看，沒有霧的地方，雪是什麼聲音。 }
 guard:
   name: 守
   pages:
-    - { scene: altar_sit, cast: [{ who: hero, at: [-0.2, -11.2], face: 2.9, act: rest }, { who: lu, at: [-2.6, -9.9], face: 2.5, act: calm }], text: 你在劍前坐下。霧沉下去，像一頭獸，認了新的主人。 }
+    - { scene: altar_sit, props: [{ k: stone_stool_s, x: -0.2, z: -11.2, rot: 0.3, s: 0.8 }], cast: [{ who: hero, at: [-0.2, -11.2], face: 2.9, act: sit }, { who: lu, at: [-2.6, -9.9], face: 2.5, act: calm }], text: 你在劍前坐下。霧沉下去，像一頭獸，認了新的主人。 }
     - { scene: gate, cast: [{ who: lu, at: [28.2, -0.2], face: 1.571, go: [0.6, 0] }], text: 陸聽雪下山那天，走得很慢。每走幾步，就回頭看一眼。 }
     - { scene: bridge_high, cast: [], text: 橋頭的劍聲停了。如今，劍聲從山頂傳下來，二更起，五更歇。 }
     - { scene: post, props: [{ k: gift, x: 2.05, z: 57.95, rot: 0.3 }, { k: kite, x: 2.75, z: 57.85, y: 0.42, rot: -0.35, s: 0.85 }], cast: [{ who: girl, at: [0.3, 55.6], face: 2.9, go: [-0.12, -0.55] }, { who: douzi, at: [1.2, 55.9], face: 2.9, go: [-0.12, -0.55] }], text: 每月初一，有人把一包茶、兩個饅頭放在山道口的路牌下。有時候，還有一隻紙鳶。 }
     - { scene: steps, cast: [{ who: hero, at: [-2.7, -12.3], face: 1.0, act: sit }], text: 第三年春天，你發現自己想了很久，才想起掌櫃姓什麼。 }
-    - { scene: carve, props: [{ k: name_stone, x: -2.05, z: -11.05, rot: 0.55 }], cast: [{ who: hero, at: [-1.0, -11.35], face: -1.4, act: rest }], text: 不要緊。你把那個字刻在石頭上。許。 }
+    - { scene: carve, props: [{ k: name_stone, x: -2.05, z: -11.05, rot: 0.55 }], cast: [{ who: hero, at: [-0.98, -10.98], face: -1.45, act: crouch }], text: 不要緊。你把那個字刻在石頭上。許。 }
 oath:
   name: 同守
   pages:
@@ -37,11 +37,11 @@ common:
   pages:
     - { scene: lion, when: { var: npc.shigan, value: friend }, props: [{ k: stone_stool_s, x: -0.6, z: 4.35, rot: 0.2 }, { k: stone_lion, x: -0.6, z: 4.35, y: 0.46, rot: 0.5, s: 1.25 }], cast: [{ who: shigan, at: [-1.75, 4.1], face: 1.35, act: idle }, { who: shiliu, at: [0.45, 3.95], face: -1.3, act: talk }], text: 石敢下山那天，懷裡揣著一隻石獅子。石榴說像貓。他說，本來就是貓。 }
     - { scene: hut, when: { and: [{ var: npc.shigan, value: spared }, { not: { quest: thief, stage: reported } }] }, cast: [{ who: shigan, at: [-21.6, 4.5], face: 0.4, act: calm }], text: 石敢在村西空屋門口站了一夜，天亮才敢敲門。 }
-    - { scene: trail, when: { and: [{ var: npc.shigan, value: spared }, { quest: thief, stage: reported }] }, cast: [{ who: shigan, at: [0.4, 55.0], face: 3.14, go: [0, -0.8] }, { who: shiliu, at: [1.3, 55.2], face: 3.14, go: [0, -0.8] }], text: 石敢沿著山道找了很久。後來有人看見，他牽著一個孩子，往南去了。 }
+    - { scene: trail, when: { and: [{ var: npc.shigan, value: spared }, { quest: thief, stage: reported }] }, cast: [{ who: shigan, at: [0.4, 55.0], face: 3.14, go: [0, -0.8] }, { who: shiliu, at: [1.3, 55.2], face: 3.14, go: [0, -0.8] }], text: 石敢沿著山道找了很久。後來有人看見，他領著一個孩子，往南去了。 }
     - { scene: hut, when: { var: npc.shigan, value: slain }, cast: [], text: 村西空屋的窗紙，一直沒有補。有人說夜裡聽見裡頭在刻石頭。刻了一個冬天，就沒聲音了。 }
     - { scene: kite_sky, when: { quest: kite, stage: remade }, props: [{ k: kite, x: 21.2, z: -2.6, y: 6.4, rot: 0.9, s: 1.7, go: [0.5, 0.25] }], cast: [{ who: scholar, at: [20.6, 0.2], face: 1.571, go: [1.6, 0] }], text: 有一隻紙鳶越過屋脊，肚皮上寫著半句詩。書生追著它跑出了村口，那年他考上了。 }
     - { scene: chess, when: { quest: chess, stage: solved }, cast: [{ who: chess, at: [-6.7, -2.1], face: 1.571, act: sit }], text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
-    - { scene: counter, when: { quest: tea, stage: swindled }, text: 許掌櫃始終沒提那包粗茶的事。只是後來每回給你倒的，都是白水。 }
+    - { scene: counter, when: { quest: tea, stage: swindled }, props: [{ k: bowl_water, x: -3.95, z: -2.55, y: 1.02 }], cast: [{ who: innkeeper, at: [-4.3, -3.55], face: 0.35, act: idle }], text: 許掌櫃始終沒提那包粗茶的事。只是後來每回給你倒的，都是白水。 }
 # 開場與結局共用同一套演出頁
 opening:
   name: 望雲

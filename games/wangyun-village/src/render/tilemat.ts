@@ -21,17 +21,18 @@ export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt:
   float code=floor(vT.x+.5); tTri=code>=64.; code=mod(code,64.); bool band=code>=32.; tLay=mod(code,32.); vec3 nw=normalize(vNw); float hgt=vT.z/40.;
   if(tTri){ vec3 b=pow(abs(nw),vec3(6.)); b/=b.x+b.y+b.z; vec3 q=vW*.42; tCol=texture(tA,vec3(q.zy,tLay))*b.x+texture(tA,vec3(q.xz,tLay))*b.y+texture(tA,vec3(q.xy,tLay))*b.z; vec2 n1=texture(tN,vec3(q.zy,tLay)).ra*2.-1.,n2=texture(tN,vec3(q.xz,tLay)).ra*2.-1.,n3=texture(tN,vec3(q.xy,tLay)).ra*2.-1.; tTn=vec3(0.,n1.y,n1.x)*b.x+vec3(n2.x,0.,n2.y)*b.y+vec3(n3.x,n3.y,0.)*b.z; tNxy=vec2(0.); }
   else { tCol=texture(tA,vec3(vM,tLay)); tNxy=texture(tN,vec3(vM,tLay)).ra*2.-1.;
-    if(tLay<2.5){ /* 灰泥、土牆：疊一份轉向的取樣，抹痕才不會整面牆重複 */ vec2 u2=vec2(-vM.y,vM.x)*.71+.37; float mk=smoothstep(.34,.66,vn(vec2((vW.x+vW.z)*.83,vW.y*.9)+5.)); vec2 n2=texture(tN,vec3(u2,tLay)).ra*2.-1.; tCol=mix(tCol,texture(tA,vec3(u2,tLay)),mk); tNxy=mix(tNxy,vec2(n2.y,-n2.x),mk)*${opt.interior ? '.62' : '.9'}; } }
+    if(tLay<2.5){ /* 灰泥、土牆：疊一份轉向的取樣，抹痕才不會整面牆重複 */ vec2 u2=vec2(-vM.y,vM.x)*.71+.37; float mk=smoothstep(.34,.66,vn(vec2((vW.x+vW.z)*.83,vW.y*.9)+5.)); vec2 n2=texture(tN,vec3(u2,tLay)).ra*2.-1.; tCol=mix(tCol,texture(tA,vec3(u2,tLay)),mk); tNxy=mix(tNxy,vec2(n2.y,-n2.x),mk)*${opt.interior ? '.34' : '.9'}; ${opt.interior ? 'tCol.rgb=mix(tCol.rgb,textureLod(tA,vec3(vM,tLay),5.).rgb,.5);' : ''} } }
+  ${opt.interior ? `if(tLay==${L.linen}.&&hgt>.02) tCol.rgb=mix(tCol.rgb,textureLod(tA,vec3(vM,tLay),7.).rgb,.5),tNxy*=.5; /* 裱布的牆面很大，織紋重複起來會變成一條條直紋 */` : ''}
   vec3 tint=pow(vC.rgb,vec3(2.2)); float wear=vC.a*2.; if(tLay==${L.plaster_worn}.) tCol.rgb=mix(tCol.rgb,vec3(dot(tCol.rgb,vec3(.35,.5,.15)))*vec3(1.08,1.02,.92),.62)*1.18; vec3 c=tCol.rgb*tint; float ep_=vT.w/50.; if(ep_>.5&&ep_<2.4) c*=${opt.interior ? '.7' : 'mix(.50,1.,uLamp)'};
   float big=fbm3(vW.xz*.23+vW.y*.31+11.), mid=vn(vec2(vW.x+vW.z,vW.y*1.3)*1.7);
   c*=.80+.40*big; c=mix(c,c*vec3(1.06,.99,.90),mid*.5);
   tBand=0.; if(band){ float s=fract(vM.y*${(0.9 / 0.21).toFixed(4)}), id=floor(vM.y*${(0.9 / 0.21).toFixed(4)}); tBand=smoothstep(.0,.16,s)-smoothstep(.84,1.,s)*.5; c*=(.50+.55*tBand)*(.82+.36*h21(vec2(id,floor(vM.x*3.)+7.))); tNxy.y+=(.5-s)*.35; }
   // 近地返潮與泥濺、雨痕
   float grime=exp(-hgt*2.6)*(.45+.9*vn(vW.xz*2.3+vW.y)), up=nw.y; bool isWall=abs(up)<.4;
-  if(isWall&&wear>.1){ c=mix(c,c*vec3(.52,.50,.42),min(1.,grime*.75*min(wear,1.))); float streak=smoothstep(.62,.95,vn(vec2((vW.x+vW.z)*3.1,vW.y*.16)))*smoothstep(.0,1.8,hgt); c*=1.-.22*streak*min(wear,1.); }
+  if(isWall&&wear>.1){ c=mix(c,c*vec3(.52,.50,.42),min(1.,grime*.75*min(wear,1.))); float streak=smoothstep(.62,.95,vn(vec2((vW.x+vW.z)*3.1,vW.y*.16)))*smoothstep(.0,1.8,hgt); c*=1.-${opt.interior ? '.05' : '.22'}*streak*min(wear,1.); }
   if(wear>1.5) c=mix(c,c*1.35+.012,.55*smoothstep(.35,.8,vn(vW.xz*5.+vW.y*7.))); // 稜邊磨亮
   tMoss=0.; bool stone=tLay==${L.block}.||tLay==${L.flag}.||tLay==${L.crazy}.||tLay==${L.brick}.||tLay==${L.clay}.||tLay==${L.rock}.||tLay==${L.cliff}.||tLay==${L.thatch}.;
-  if(stone&&uMoss>0.){ float m=fbm3(vec2(vW.x+vW.y*(1.-abs(up))*.6,vW.z+vW.y*(1.-abs(up))*.6)*.9); tMoss=smoothstep(1.02-uMoss*.62,1.12-uMoss*.45,m+.17*max(up,0.)+.26*exp(-hgt*1.5)+(.30-dot(tCol.rgb,vec3(.33)))*1.1); c=mix(c,vec3(.085,.110,.040)*(.35+.6*mid+2.6*dot(tCol.rgb,vec3(.33))),tMoss*.66); /* 苔先長在石縫裡，石面的紋路要透出來 */ }
+  if(stone&&uMoss>0.){ float m=fbm3(vec2(vW.x+vW.y*(1.-abs(up))*.6,vW.z+vW.y*(1.-abs(up))*.6)*.9); tMoss=smoothstep(1.02-uMoss*.62,1.12-uMoss*.45,m+(tLay==${L.cliff}.? (vn(vW.xz*3.7+vW.y*5.1)-.5)*.42-.10 : 0.)+.17*max(up,0.)+.26*exp(-hgt*1.5)+(.30-dot(tCol.rgb,vec3(.33)))*1.1); c=mix(c,vec3(.085,.110,.040)*(.35+.6*mid+2.6*dot(tCol.rgb,vec3(.33))),tMoss*.66); /* 苔先長在石縫裡，石面的紋路要透出來 */ }
   tWet=uWet*(.35+.65*clamp(up+.35,0.,1.)); c*=1.-.42*tWet; diffuseColor.rgb=c;
 }`,
     fRough: `roughnessFactor=clamp(mix(tCol.a,.92,tMoss),.16,1.); roughnessFactor=mix(roughnessFactor,roughnessFactor*.32+.05,tWet); if(tLay==${L.iron}.){ metalnessFactor=.75; roughnessFactor=clamp(roughnessFactor*.8,.2,1.); } if(tLay==${L.furn}.||tLay==${L.floor}.) roughnessFactor*=.72;`,

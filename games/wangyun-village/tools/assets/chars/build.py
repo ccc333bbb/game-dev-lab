@@ -153,7 +153,7 @@ def dress(n, r):
     if n in ('shigan', 'blade'): out += neckscarf(r)
     if n == 'shigan': out += pelt(r)
     return out
-HEAD = {'hero': dict(p='m_young', hair='hero', pin=False), 'girl': dict(p='female', hair='long'), 'innkeeper': dict(p='m_mid', hair='topknot', hat='cap', beard=(.055, False)), 'peddler': dict(p='m_mid', hair='topknot', hat='douli', beard=(.02, False)), 'fubo': dict(p='old', hair='topknot', beard=(.09, False)), 'doctor': dict(p='old', hair='topknot', beard=(.15, True)),
+HEAD = {'hero': dict(p='m_young', hair='hero', pin=False), 'girl': dict(p='female', hair='long'), 'innkeeper': dict(p='m_mid', hair='topknot', hat='cap', beard=(.055, False)), 'peddler': dict(p='m_mid', hair='topknot', hat='douli', beard=(0, False, 'brush')), 'fubo': dict(p='old', hair='topknot', beard=(.09, False)), 'doctor': dict(p='old', hair='topknot', beard=(.15, True)),
  'achui': dict(p='m_young', hair='topknot', hat='scarf'), 'smith': dict(p='m_mid', hair='topknot', beard=(.07, True)), 'wang': dict(p='old', hair='low'), 'scholar': dict(p='m_young', hair='topknot', pin='jade'), 'water': dict(p='female', hair='low', hat='scarf'), 'chess': dict(p='old', hair='topknot', beard=(.22, True)), 'douzi': dict(p='child', hair='buns'), 'farmer': dict(p='old', hair='topknot', hat='douli', beard=(.06, True)),
  'gu': dict(p='m_mid', hair='gu', beard=(.018, False)), 'shiliu': dict(p='child', hair='long'), 'shigan': dict(p='m_mid', hair='topknot', beard=(.10, True)), 'lu': dict(p='female', hair='lu'), 'blade': dict(p='m_mid', hair='topknot', hat='scarf', beard=(.04, True)), 'archer': dict(p='m_mid', hair='topknot', hat='scarf'), 'wraith': dict(p='old', hair='none', hat='hood')}
 HEAD['hero_mianpao'] = HEAD['hero_xuanyi'] = HEAD['hero']

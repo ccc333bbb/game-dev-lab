@@ -26,11 +26,11 @@ export const DRAPE_MAIN = /* glsl */`if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec
     float t=clamp((s-Lt+e*.3)/(e*1.6),0.,1.); vec3 up=vec3(0.,1.,0.),lap=c+uFwd*min(s,Lt+.02)+up*(r-.02*min(u,1.)),dr=kn+uFwd*(r+.012)-up*(max(s-Lt-.06,0.)); vec3 q=mix(lap,dr,t*t*(3.-2.*t))+sd*clamp(lat,-.24,.24)*mix(1.,.94,t); w=mix(w,q,fr); vec3 ln=normalize(mix(up,uFwd,t)+sd*lat*1.6); nn=normalize(mix(nn,ln*fl*fo*(aLeg.x<1.5? fl : 1.),fr*.8));
     vec2 rt=w.xz-modelMatrix[3].xz; float rl=length(rt),k=(1.-fr)*uSit*smoothstep(.50,.42,w.y-modelMatrix[3].y); if(rl<.275&&k>0.) w.xz+=rt/max(rl,1e-3)*(.275-rl)*k; }
   legPush(w,nn,N,uLeg[0],uLeg[1],uLegR[0],uLegR[1],uLegR[2],m,ky); legPush(w,nn,N,uLeg[3],uLeg[4],uLegR[0],uLegR[1],uLegR[2],m,ky); legPush(w,nn,N,uLeg[1],uLeg[2],uLegR[2],uLegR[3],uLegR[4],m,ky); legPush(w,nn,N,uLeg[4],uLeg[5],uLegR[2],uLegR[3],uLegR[4],m,ky);
-  float gy=modelMatrix[3].y+.012+.010*aLeg.x; if(w.y<gy&&uLeg[0].y-modelMatrix[3].y<.68){ float dn=gy-w.y; vec3 o=vec3(rf.x,0.,rf.z); w.y=gy; w+=normalize(o+1e-4)*min(dn,.5)*.55; nn=normalize(mix(nn,vec3(0.,1.,0.),clamp(dn*9.,0.,.85))); }
+  float gy=modelMatrix[3].y+.012+.010*aLeg.x; if(w.y<gy&&uLeg[0].y-modelMatrix[3].y<.68){ float dn=gy-w.y; vec3 o=vec3(rf.x,0.,rf.z); w.y=gy; float an=atan(o.x,o.z),fo_=sin(an*13.)*.6+sin(an*29.+1.)*.4; w+=normalize(o+1e-4)*min(dn,.5)*(.26+.07*fo_); w.y+=min(dn,.22)*(.20+.16*fo_); nn=normalize(mix(nn,vec3(o.z*cos(an*13.)*1.5,1.,-o.x*cos(an*13.)*1.5)+rf*.6,clamp(dn*9.,0.,.8))); }
   transformed=(bindMatrixInverse*vec4(w,1.)).xyz;
 #ifndef FLAT_SHADED
   vNormal=normalize(mat3(viewMatrix)*nn*fo);
 #endif
  }`;
 /** 褲與鞋在深度上略往後退：殘餘的一兩公分穿插由衣襬蓋住。貼地的鞋底不退，免得陷進地面。 */
-export const DRAPE_POST = /* glsl */`if(uLegR[0]>0.&&aLeg.x>3.5){ float b=.032*smoothstep(.10,.30,vR.y)+.045*smoothstep(.18,.34,(modelMatrix*vec4(transformed,1.)).y-modelMatrix[3].y),z=mvPosition.z-b; gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z)*gl_Position.w; }`;
+export const DRAPE_POST = /* glsl */`if(uLegR[0]>0.&&(aLeg.x>3.5||aLeg.x>1.5)){ float hy=(modelMatrix*vec4(transformed,1.)).y-modelMatrix[3].y,b=aLeg.x<3.5? -.034*aLeg.y/255. : .032*smoothstep(.10,.30,vR.y)+.045*smoothstep(.18,.34,hy)+.10*smoothstep(.16,.08,vR.y)*smoothstep(.10,.20,hy),z=mvPosition.z-b; /* 垂帶略往前、抬起的鞋跟往後，走路時不互相穿插 */ gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z)*gl_Position.w; }`;
