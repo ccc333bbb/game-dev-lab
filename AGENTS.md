@@ -19,7 +19,7 @@ clone 直接開村莊會是空村（植被 0/24、無主角村民）——
    網路受限需放行 static.poly.pizza、quaternius.itch.io。）
 3. **起 server**：`python3 -m http.server 8000`（repo 根目錄；
    不能用 file://，ES module 與資產 fetch 會被擋）。
-4. **驗證**：開 `http://localhost:8000/experiments/shushan-village/village-v13.html`，
+4. **驗證**：開 `http://localhost:8000/experiments/shushan-village/village-v14.html`，
    狀態列應顯示植被 24/24、村民 9、主角出現；按 Tab
    開人物面板、空格揮劍、E 對話。對照
    `benchmark-dawn.webp`（重建見 ASSETS.md）看氛圍。
@@ -80,6 +80,6 @@ clone 直接開村莊會是空村（植被 0/24、無主角村民）——
 - `framework/` 知識樹、拆解案例（cases/）、WBS
 - `skills/` 遊戲開發技能
 - `experiments/` 原型與試稿台；望雲村在
-  `experiments/shushan-village/`（最新 v13（v11/v12 保留），舊版在 archive/）
+  `experiments/shushan-village/`（最新 v14，含 Bloom/GTAO/SMAA 後處理；v11–v13 保留，舊版在 archive/）
 - `games/` 遊戲正式版位置說明（見 games/README.md）
 - `templates/` 共用模板
