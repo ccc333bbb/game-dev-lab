@@ -17,7 +17,7 @@ export function tagLegs(m: THREE.SkinnedMesh): number[] {
   bins.forEach((b, i) => { if (b.length < 6) return; b.sort((x, y) => x - y); R[i] = b[Math.floor(b.length * 0.86)]!; });
   R[5] = Math.max(...hem); /* 第六格：衣襬最高處，仍是壓縮座標，由 body.ts 還原成公尺 */ g.setAttribute('aLeg', new THREE.BufferAttribute(out, 2)); return (g.userData.legR = skirts ? R : []) as number[];
 }
-export const DRAPE_PARS = /* glsl */`attribute vec2 aLeg; uniform vec3 uLeg[8]; uniform float uLegR[6]; uniform vec3 uFwd; uniform float uSit;
+export const DRAPE_PARS = /* glsl */`attribute vec2 aLeg; uniform vec3 uLeg[8]; uniform float uLegR[6]; uniform vec3 uFwd; uniform float uSit; uniform float uRobe; attribute vec3 aRobe,aRobeN;
 void legPush(inout vec3 wp,inout vec3 nn,vec3 N,vec3 a,vec3 b,float r0,float rm,float r1,float m,float k){
   vec3 ab=b-a; float L2=max(dot(ab,ab),1e-5),t=clamp(dot(wp-a,ab)/L2,0.,1.),R=(t<.5?mix(r0,rm,t*2.):mix(rm,r1,t*2.-1.))+m; vec3 q=wp-a-ab*t,ax=ab*inversesqrt(L2); float d=length(q); if(d>=R) return;
   vec3 e=normalize(N-ax*dot(N,ax)*.8+(aLeg.x>2.5? 0. : .45)*q/max(d,1e-4)); /* 垂帶只往前讓：左右緣各被一條腿推開會撐成一片葉子 */ float qe=dot(q,e),s=-qe+sqrt(max(qe*qe-d*d+R*R,0.)); if(qe<0.) s*=smoothstep(R,R*.62,d); s*=k; wp+=e*s; nn=mix(nn,normalize(q+e*s),clamp(s/.05,0.,1.)*.55); }
@@ -25,7 +25,11 @@ void legPush(inout vec3 wp,inout vec3 nn,vec3 N,vec3 a,vec3 b,float r0,float rm,
 float legReach(float r,vec3 w,vec2 c,vec2 u,vec3 a,vec3 b,float ra,float rb){ bool f=a.y<b.y; vec3 lo=f? a : b,hi=f? b : a; float t=clamp((w.y-lo.y)/max(hi.y-lo.y,1e-3),0.,1.),R=mix(f? ra : rb,f? rb : ra,t);
   vec2 o=mix(lo,hi,t).xz-c; float al=dot(o,u),tn=abs(o.x*u.y-o.y*u.x)/R; /* 兩側與上方都要緩緩收掉，不然相鄰的頂點一個推、一個不推，裙邊會撕開 */
   return max(al+R*sqrt(max(1.-tn*tn,0.))+.014-r,0.)*smoothstep(2.6,.9,tn)*smoothstep(0.,.05,al)*smoothstep(.12,0.,w.y-hi.y); }`;
-export const DRAPE_MAIN = /* glsl */`if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,N=normalize(mat3(modelMatrix)*objectNormal); vec3 rf=aLeg.x<1.5? vec3(w.x-.5*(uLeg[0].x+uLeg[3].x),0.,w.z-.5*(uLeg[0].z+uLeg[3].z)) : uFwd; float fl=dot(N,rf)<0.? -1. : 1.; N*=fl; if(aLeg.x>2.5) N=uFwd; float fo=aLeg.x<1.5? 1. : fl; vec3 nn=N*fl*fo; float ky=aLeg.y/255.,m=aLeg.x<1.5? .012 : aLeg.x<2.5? .022 : .032;
+export const DRAPE_MAIN = /* glsl */`if(uRobe>.5&&aLeg.x>.5&&aLeg.x<3.5){ transformed=(bindMatrixInverse*vec4(aRobe,1.)).xyz; /* 近處的人由 robe.ts 解好 */
+#ifndef FLAT_SHADED
+  vNormal=normalize(mat3(viewMatrix)*aRobeN);
+#endif
+ } else if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,N=normalize(mat3(modelMatrix)*objectNormal); vec3 rf=aLeg.x<1.5? vec3(w.x-.5*(uLeg[0].x+uLeg[3].x),0.,w.z-.5*(uLeg[0].z+uLeg[3].z)) : uFwd; float fl=dot(N,rf)<0.? -1. : 1.; N*=fl; if(aLeg.x>2.5) N=uFwd; float fo=aLeg.x<1.5? 1. : fl; vec3 nn=N*fl*fo; float ky=aLeg.y/255.,m=aLeg.x<1.5? .012 : aLeg.x<2.5? .022 : .032;
   if(uSit>0.){ vec3 c=.5*(uLeg[0]+uLeg[3]),kn=.5*(uLeg[1]+uLeg[4]),o=w-c,sd=normalize(vec3(uFwd.z,0.,-uFwd.x)); float s=max(c.y+.05-w.y,0.),Lt=dot(kn-c,uFwd),lat=dot(o,sd),fr=smoothstep(-.03,.10,dot(o,uFwd)+.02*(aLeg.x-1.))*smoothstep(0.,.05,s)*uSit,r=.085+.010*aLeg.x,u=s/max(Lt+.10,.01),e=.10;
     float t=clamp((s-Lt+e*.3)/(e*1.6),0.,1.); vec3 up=vec3(0.,1.,0.),lap=c+uFwd*min(s,Lt+.02)+up*(r-.02*min(u,1.)),dr=kn+uFwd*(r+.012)-up*(max(s-Lt-.06,0.)); vec3 q=mix(lap,dr,t*t*(3.-2.*t))+sd*clamp(lat,-.24,.24)*mix(1.,.94,t); w=mix(w,q,fr); vec3 ln=normalize(mix(up,uFwd,t)+sd*lat*1.6); nn=normalize(mix(nn,ln*fl*fo*(aLeg.x<1.5? fl : 1.),fr*.8));
     vec2 rt=w.xz-modelMatrix[3].xz; float rl=length(rt),k=(1.-fr)*uSit*smoothstep(.50,.42,w.y-modelMatrix[3].y); if(rl<.275&&k>0.) w.xz+=rt/max(rl,1e-3)*(.275-rl)*k; }

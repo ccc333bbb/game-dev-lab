@@ -8,6 +8,7 @@ import { evalCondition } from '../sim/dsl.ts';
 import { npcPose, type NpcPose } from '../sim/schedule.ts';
 import { actAt, Beast, type CharLib, Human, loadChars } from './actors.ts';
 import type { Assets } from './assets.ts';
+import { Body } from './body.ts';
 import { Rig } from './camera.ts';
 import { Critters } from './critters.ts';
 import type { Doll } from './doll.ts';
@@ -57,7 +58,7 @@ export class Director {
   slowmo(k: number, s: number) { this.slow = k; this.slowT = s; }
   frame(core: GameCore, o: FrameInput) {
     const v = this.view!, s = core.state, dt = o.dt, zone = this.data.zones[v.id]!, G = v.space.height, hour = this.hourOverride ?? timeOfDay(o.clock) / 60; this.rain = this.hourOverride === null ? rainAmount(o.clock) : 0; if (this.slowT > 0 && (this.slowT -= dt) <= 0) this.slow = 1;
-    U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, this.clear ? { ...v.look, mist: (v.look.mist ?? 1) * 0.12, far: (v.look.far ?? 1) * 0.55 } : v.look);
+    Body.robes = 0; Body.robeMax = { high: 6, mid: 3, low: 0 }[this.gfx.tier]; U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, this.clear ? { ...v.look, mist: (v.look.mist ?? 1) * 0.12, far: (v.look.far ?? 1) * 0.55, hills: this.peaks || (v.look.hills ?? 1) } : v.look);
     // 主角
     const b = o.battle; let hx = s.pos[0], hz = s.pos[1], hf = s.face; if (b) { [hx, hz, hf] = this.lerp(b.player, o.alpha); } const hy = G(hx, hz) + (this.seatOf(o) ? 0 : 0); this.heroPos.set(hx, hy, hz); this.heroVel.set(b?.player.vx ?? 0, 0, b?.player.vz ?? 0); const fight = !!b?.inCombat; this.inFightT = fight || b?.player.state === 'attack' || b?.player.state === 'guard' ? 2.6 : Math.max(0, this.inFightT - dt);
     const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live({ ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
@@ -107,7 +108,7 @@ export class Director {
     }
   }
   // ---------- 結局的演出 ----------
-  private cast: { h: Human; f: Figure; x: number; z: number }[] | null = null; /** 霧散 */ clear = false;
+  private cast: { h: Human; f: Figure; x: number; z: number }[] | null = null; /** 霧散 */ clear = false; /** 結局「看清山的樣子」：遠山抬高幾倍，0＝照區域設定。 */ peaks = 0;
   /** 擺上這一頁的人物；null 表示照平日作息。 */
   async tableau(list: Figure[] | null) {
     const ids = [...new Set((list ?? []).map(f => (f.who === 'hero' ? this.heroSkin : f.who)))]; await this.ensure(ids); for (const c of this.cast ?? []) c.h.dispose(); this.cast = null; if (!list) return;
