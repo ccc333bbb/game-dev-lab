@@ -41,7 +41,7 @@ void lay(float l,vec2 uv,float w,inout vec4 A,inout vec2 N,inout float H){ if(w<
   float ed=vS.x*(1.-vS.x)*4.; A.rgb*=1.-.22*ed*mid; A.rgb*=.80+.42*big; tNxy=N; tR=A.a; tPud=uWet*smoothstep(.54,.68,fbm3(p*.42+31.)*(.72+.5*max(vS.x,vS.y)))*smoothstep(.93,.98,nw.y); A.rgb*=1.-.45*uWet; A.rgb=mix(A.rgb,A.rgb*.42,tPud); diffuseColor.rgb=A.rgb; gU=p/3.; }`,
     fRough: 'roughnessFactor=mix(clamp(tR,.35,1.),mix(.46,.11,tPud),uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,gU,tNxy*(1.-tPud)+tPud*.16*vec2(vn(vW.xz*8.+vec2(uTime*2.1,-uTime*1.3))-.5,vn(vW.zx*8.+vec2(-uTime*1.7,uTime*2.4)+17.)-.5)+rip(vW.xz)*uWet*(.25+.75*tPud),.9);',
     // 貼地看積水，倒映的是樹與屋腳而不是整片天光
-    fAO: 'if(tPud>.01){ vec3 e_=normalize(uEye-vW); float sk=smoothstep(.16,.46,e_.y+(vn(vW.xz*vec2(1.7,2.3))-.5)*.10); reflectedLight.indirectSpecular*=mix(1.,.36+.52*sk,tPud); }',
+    fAO: 'reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(9.,.55,uWet))); if(tPud>.01){ vec3 e_=normalize(uEye-vW); float sk=smoothstep(.16,.46,e_.y+(vn(vW.xz*vec2(1.7,2.3))-.5)*.10); reflectedLight.indirectSpecular*=mix(1.,.36+.52*sk,tPud); }',
   });
 }
 export function buildGround(zone: Zone, lay: ZoneLayout, tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.Mesh[] {

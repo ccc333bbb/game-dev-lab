@@ -26,7 +26,7 @@ export async function loadLib(a: Assets, gfx: Gfx): Promise<Lib> {
   const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); shadowOnly.side = THREE.DoubleSide; return { tiles, rocks, species: speciesOf(pl), leaf: leafMaterials(fa, fn), trunk: trunkMaterial(tiles), tile: tileMaterial(tiles), tileIn: tileMaterial(tiles, { interior: true }), shadowOnly };
 }
 export const LOOKS: Record<string, ZoneLook> = {
-  village: { mist: 0.42, far: 0.7, hills: 1, mistY: -1.0 }, trail: { mist: 0.55, far: 1.0, hills: 1.15, mistY: -1, tint: [0.96, 1.0, 1.0] }, arena: { mist: 1.0, far: 1.35, hills: 1.3, mistY: -6, sat: 0.86, tint: [0.92, 0.97, 1.04] }, interior: { interior: true },
+  village: { mist: 0.42, far: 0.7, hills: 1, mistY: -1.0 }, trail: { mist: 0.55, far: 1.0, hills: 1.15, mistY: -1, tint: [0.96, 1.0, 1.0], moon: 2.1 }, arena: { mist: 1.0, far: 1.35, hills: 1.3, mistY: -6, sat: 0.86, tint: [0.92, 0.97, 1.04], moon: 1.8 }, interior: { interior: true },
 };
 export const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
 export class ZoneView {
