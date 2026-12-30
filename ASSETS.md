@@ -73,6 +73,7 @@ webp 不進 git；重建：起本地 server 開 `village.html`，
 | Poly Haven HDRI / PBR / 模型 | Poly Haven | CC0-1.0 | 光照與材質（不含網站 logo/預覽圖） |
 | ambientCG PBR 材質 | ambientCG | CC0-1.0 | 材質候選（法線選 OpenGL 版） |
 | slashfx 刀光生成器與 flipbook | KanghyuckMoon | MIT | 四元素劍光（劍光青為自訂參數生成） |
+| 00GameDevs VFX Library（109 程序化 3D 特效） | 00vchannel | MIT | Three.js 特效候選（武器拖尾/劍雨/護盾/霧）；零貼圖零 GLB，單檔拷貝進場；目標 three ≥0.186，村莊 0.170 引入前先試稿台驗證，見 `framework/cases/vfx-library-00.md`；官網 UI/品牌不在授權範圍 |
 | Golden Retriever Dog / Avocado / Lantern | Mint / Khronos glTF Sample Assets | CC0-1.0 | C++ renderer 試稿 |
 | stb_image | Sean Barrett | Public domain | 貼圖解碼 |
 

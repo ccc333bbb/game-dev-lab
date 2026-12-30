@@ -30,7 +30,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#d6e2d8;font-family:se
 @media(pointer:coarse){#joy{display:block}}
 canvas{touch-action:none;display:block}
 </style></head><body>
-<div id="hud"><b>野外山道</b><span>WASD 移動 · 空格/J 揮劍連段 · 1–4 換元素 · Q 喝止血草 · 拖曳旋轉</span></div>
+<div id="hud"><b>野外山道</b><span>WASD 移動 · 空格/J 揮劍連段 · 紅圈預警時揮劍打斷 · 1–4 換元素 · Q 喝止血草</span></div>
 <div id="panel"><b>敵人 AI 狀態機</b><div id="aiInfo">巡邏 → 發現 → 追擊 → 前搖 → 攻擊 → 硬直</div></div>
 <div id="combo"></div><div id="log"></div>
 <div id="status">體力 <span id="hpTxt"></span><div class="bar"><i id="hpBar"></i></div>
@@ -282,6 +282,29 @@ function makeHpBar(label){
   c.fillStyle='#f6f1e4';c.font='bold 16px serif';c.textAlign='center';
   c.fillText(`${label} ${Math.ceil(hp)}${state==='windup'?' ⚠':''}`,128,31);
   tex.needsUpdate=true;}};}
+function makeTelegraph(kind){
+ const g=new THREE.Group();
+ const R=kind==='boar'?1.9:2.2;
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(R,36),
+  new THREE.MeshBasicMaterial({color:0xc23a2a,transparent:true,opacity:.16,
+   depthWrite:false,side:THREE.DoubleSide}));
+ disc.rotation.x=-Math.PI/2;disc.position.y=.035;disc.renderOrder=2;g.add(disc);
+ const fill=new THREE.Mesh(new THREE.CircleGeometry(R,36),
+  new THREE.MeshBasicMaterial({color:0xe04a32,transparent:true,opacity:.34,
+   depthWrite:false,side:THREE.DoubleSide}));
+ fill.rotation.x=-Math.PI/2;fill.position.y=.045;fill.renderOrder=3;g.add(fill);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(R-.09,R,40),
+  new THREE.MeshBasicMaterial({color:0xff5a3c,transparent:true,opacity:.9,
+   depthWrite:false,side:THREE.DoubleSide}));
+ ring.rotation.x=-Math.PI/2;ring.position.y=.055;ring.renderOrder=4;g.add(ring);
+ let lane=null;
+ if(kind==='boar'){ // 衝撞通道：預警不只圓，還給方向
+  lane=new THREE.Mesh(new THREE.PlaneGeometry(1.5,4.6),
+   new THREE.MeshBasicMaterial({color:0xc23a2a,transparent:true,opacity:.2,
+    depthWrite:false,side:THREE.DoubleSide}));
+  lane.rotation.x=-Math.PI/2;lane.position.set(0,.04,2.6);lane.renderOrder=2;g.add(lane);}
+ g.visible=false;scene.add(g);
+ return{group:g,disc,fill,ring,lane,R,burst:0};}
 let enemySeq=0;
 function spawnEnemy(kind,x,z){
  const isBoar=kind==='boar';
@@ -290,15 +313,18 @@ function spawnEnemy(kind,x,z){
   state:'patrol',t:rnd()*3,face:rnd()*Math.PI*2,
   home:new THREE.Vector3(x,0,z),target:new THREE.Vector3(x,0,z),
   speed:isBoar?2.5:2.1,atkRange:isBoar?1.7:1.9,atkDmg:isBoar?14:18,
-  windup:isBoar?.55:.7,aggro:isBoar?8.5:10.5,flash:0,deadT:0,hitDone:false};
+  windup:isBoar?.55:.7,aggro:isBoar?8.5:10.5,flash:0,deadT:0,hitDone:false,
+  stunDur:0,stunT:0,knockVel:new THREE.Vector3()};
  if(isBoar){const b=makeBoar();e.group=b.group;e.legs=b.legs;e.bodyMat=b.bodyMat;e.head=b.head;}
  else{const fig=buildFigure('#7a4a3a','#14100c','knife');
   e.fig=fig;e.group=fig.root;}
  e.group.position.set(x,0,z);scene.add(e.group);
  e.bar=makeHpBar(e.label);e.bar.draw(e.hp,e.maxHp,e.state);
+ e.tele=makeTelegraph(kind);
  enemies.push(e);return e;}
 function spawnWave(){
- for(const e of enemies){scene.remove(e.group);scene.remove(e.bar.sp);}
+ for(const e of enemies){scene.remove(e.group);scene.remove(e.bar.sp);
+  if(e.tele)scene.remove(e.tele.group);}
  enemies.length=0;
  spawnEnemy('boar',-3.5,-4);spawnEnemy('boar',4,-11);
  spawnEnemy('bandit',-2,-14);spawnEnemy('bandit',3.5,-7);
@@ -315,20 +341,30 @@ function dropHerb(pos){
  glow.rotation.x=-Math.PI/2;glow.position.y=.03;g.add(glow);
  g.position.copy(pos);g.position.y=0;scene.add(g);
  drops.push({group:g,t:0});}
-function damageEnemy(e,dmg,crit,element){
+function damageEnemy(e,dmg,crit,element,stage=1){
  if(e.state==='dead')return;
  e.hp-=dmg;e.flash=1;
  host.combo++;host.comboTimer=2.2;renderCombo();
  host.emit('onHit',{stage:host.stage,element,damage:dmg,crit,
   targetPos:e.group.position.clone().add(new THREE.Vector3(0,e.kind==='boar'?1:1.45,0))});
+ const interrupted=e.state==='windup';
  if(e.hp<=0){e.state='dead';e.deadT=0;e.bar.sp.visible=false;
+  if(e.tele)e.tele.group.visible=false;
   log(`${e.label}倒下，掉落止血草`);
   dropHerb(e.group.position.clone());
   if(enemies.every(x=>x.state==='dead'))log('山道清淨了——按「再來一波」繼續練');}
- else{e.state='stagger';e.t=e.kind==='boar'?.32:.45;
-  // 受擊擊退
+ else{ // 受擊硬直：前搖中命中 = 打斷，硬直加倍 + 紅圈碎裂反饋
+  e.state='stagger';e.stunT=0;
+  e.stunDur=(e.kind==='boar'?.38:.5)*(stage>=3?1.5:1)*(interrupted?2.2:1);
+  e.t=e.stunDur;
   const dir=e.group.position.clone().sub(heroPos()).setY(0).normalize();
-  e.group.position.addScaledVector(dir,crit?.55:.32);}
+  e.knockVel.copy(dir).multiplyScalar((crit?4.6:3.0)*(stage>=3?1.5:1));
+  if(e.head)e.head.rotation.x=0;
+  if(interrupted){e.tele.burst=.38;
+   host.emit('onHit',{stage:0,element:'lightning',damage:0,crit:true,
+    text:'打斷！',color:'#ffd23c',debrisColor:0xffd23c,
+    targetPos:e.group.position.clone().add(new THREE.Vector3(0,2.3,0))});
+   log(`打斷${e.label}的攻擊！硬直延長，趁現在連段`);}}
  e.bar.draw(Math.max(0,e.hp),e.maxHp,e.state);}
 function damageHero(dmg,fromLabel){
  if(hero.dead||hero.hurtT>0)return;
@@ -377,14 +413,22 @@ function updateEnemy(e,dt){
     e.bar.draw(e.hp,e.maxHp,'windup');}
    else moving=1;
    break;}
-  case 'windup':{ // 攻擊前搖：野豬刨地低頭 / 山賊舉刀，可走位躲開
+  case 'windup':{ // 攻擊前搖 + 地面紅圈預警：填滿即出手，可走位躲 / 揮劍打斷
    faceTo(toHero);
+   const prog=1-Math.max(0,e.t)/e.windup,tl=e.tele;
+   tl.group.visible=true;tl.burst=0;
+   tl.group.position.set(pos.x,0,pos.z);tl.group.rotation.y=e.face;
+   tl.fill.scale.setScalar(Math.max(.05,prog));
+   tl.ring.material.opacity=.65+.35*Math.sin(performance.now()*.03);
+   if(tl.lane)tl.lane.material.opacity=.1+.22*prog;
    if(e.kind==='boar'&&e.head)e.head.rotation.x=.45;
    if(e.fig){const ua=e.fig.bones.upperarm_r;
     if(ua)ua.rotation.set(-2.6,0,-.5);}
-   if(e.t<=0){e.state='strike';e.t=.22;}
+   if(e.t<=0){e.state='strike';e.t=.22;
+    tl.fill.scale.setScalar(1);tl.disc.material.opacity=.3;}
    break;}
   case 'strike':{
+   e.tele.group.visible=false;e.tele.disc.material.opacity=.16;
    moving=e.kind==='boar'?2.1:.7; // 野豬衝撞 / 山賊前撲
    if(!e.hitDone&&dist<e.atkRange+.45){e.hitDone=true;
     damageHero(e.atkDmg,e.label);}
@@ -394,7 +438,27 @@ function updateEnemy(e,dt){
     if(e.head)e.head.rotation.x=0;e.bar.draw(e.hp,e.maxHp,e.state);}
    break;}
   case 'recover':if(e.t<=0)e.state=dist<e.aggro*1.9?'chase':'patrol';break;
-  case 'stagger':if(e.t<=0)e.state='chase';break;
+  case 'stagger':{ // 硬直動畫：擊退滑行 + 後仰包絡，讀得出「被打停了」
+   e.stunT+=dt;
+   pos.addScaledVector(e.knockVel,dt);
+   e.knockVel.multiplyScalar(Math.exp(-7*dt));
+   pos.x=THREE.MathUtils.clamp(pos.x,-16,16);
+   pos.z=THREE.MathUtils.clamp(pos.z,-20,16);
+   const k=Math.sin(Math.PI*Math.min(1,e.stunT/Math.max(.01,e.stunDur)));
+   if(e.kind==='boar'){
+    e.group.rotation.x=-.3*k;e.group.scale.set(1+.06*k,1-.1*k,1);
+    if(e.head)e.head.rotation.x=-.65*k;
+    if(e.legs)e.legs.forEach((leg,i)=>leg.rotation.z=(i%2?1:-1)*.35*k);
+   }else if(e.fig){const b=e.fig.bones;
+    if(b.spine_02)b.spine_02.rotation.x=-.55*k;
+    if(b.head)b.head.rotation.x=-.4*k;
+    if(b.upperarm_r)b.upperarm_r.rotation.set(-2.2*k,0,-1.2*k);
+    if(b.upperarm_l)b.upperarm_l.rotation.set(-1.6*k,0,1.1*k);}
+   if(e.t<=0){e.state='chase';
+    e.group.rotation.x=0;e.group.scale.set(1,1,1);
+    if(e.head)e.head.rotation.x=0;
+    if(e.legs)e.legs.forEach(leg=>leg.rotation.z=0);}
+   break;}
  }
  if(moving>0){const sp=e.speed*moving;
   pos.x+=Math.sin(e.face)*sp*dt;pos.z+=Math.cos(e.face)*sp*dt;
@@ -409,6 +473,17 @@ function updateEnemy(e,dt){
   e.group.position.y=moving?Math.abs(Math.sin(ph))*.05:0;}
  if(e.fig&&e.state!=='windup'&&e.state!=='strike')
   setAnim(e.fig,moving>.7?'jog':moving>0?'walk':'idle',moving>.7?1.1:1);
+ if(e.tele&&e.tele.burst>0){e.tele.burst-=dt;const tl=e.tele;
+  const bp=1-Math.max(0,tl.burst)/.38;
+  tl.group.visible=tl.burst>0;
+  tl.group.position.set(pos.x,0,pos.z);tl.group.rotation.y=e.face;
+  tl.group.scale.setScalar(1+bp*.7);
+  tl.fill.scale.setScalar(1);
+  tl.disc.material.opacity=.3*(1-bp);tl.fill.material.opacity=.4*(1-bp);
+  tl.ring.material.opacity=.95*(1-bp);
+  if(tl.burst<=0){tl.group.scale.setScalar(1);
+   tl.disc.material.opacity=.16;tl.fill.material.opacity=.34;}}
+ else if(e.tele&&e.state!=='windup')e.tele.group.visible=false;
  e.bar.sp.position.copy(pos).add(new THREE.Vector3(0,e.kind==='boar'?1.65:2.35,0));
 }
 
@@ -444,7 +519,7 @@ const host={modules:[],timeScale:1,shake:0,state:'idle',stage:0,t:0,
    if(d<2.45&&to.normalize().dot(fwd)>.25){hitAny=true;
     const crit=Math.random()<.18;
     const dmg=Math.round(st.dmg*el.dmg*(.9+Math.random()*.2)*(crit?1.8:1));
-    damageEnemy(e,dmg,crit,this.element);}}
+    damageEnemy(e,dmg,crit,this.element,this.stage);}}
   if(!hitAny)log('揮空了——靠近敵人再出劍');},
  update(dt){this.comboTimer-=dt;
   if(this.comboTimer<=0&&this.combo>0){this.combo=0;renderCombo();}
@@ -583,7 +658,7 @@ function animate(){requestAnimationFrame(animate);
  document.getElementById('aiInfo').innerHTML=
   enemies.filter(e=>e.state!=='dead')
    .map(e=>`${e.label}：${{patrol:'巡邏',alert:'發現！',chase:'追擊',
-    windup:'前搖⚠',strike:'攻擊',recover:'收招',stagger:'硬直'}[e.state]||e.state}`)
+    windup:'前搖⚠紅圈',strike:'攻擊',recover:'收招',stagger:'硬直（可連段）'}[e.state]||e.state}`)
    .join('<br>')||'山道清淨';
  host.shake=Math.max(0,host.shake-rawDt*.5);
  const focus=hero.ready?heroPos():new THREE.Vector3(0,0,8);

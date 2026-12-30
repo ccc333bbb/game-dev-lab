@@ -300,6 +300,12 @@
 | ⬜ | [Unciv](https://yairm210.itch.io/unciv) | [source](https://github.com/yairm210/Unciv) | Open-source Android/Desktop remake of Civilization V. |
 | ⬜ | [VCMI Project](https://vcmi.eu) | [source](https://github.com/vcmi/vcmi) | Open-source engine for Heroes of Might and Magic III. |
 
+## 工具（非遊戲，未計入款數）
+
+| 狀態 | 遊戲 | 來源 repo | 一句話 |
+|---|---|---|---|
+| 🔍 | SpriteCast · [case](cases/spritecast.md) | [source](https://github.com/Sunghwan0112/spritecast) | Claude Code plugin：一張插畫→3D 骨架定姿勢/鏡頭/陰影→AI 按原風格逐幀重繪，86 CC0 動作、253 CC0 像素特效，輸出 Godot/Unity/Phaser/Aseprite；MIT，自備 OpenAI/Tripo key 付費（2026-12-29 收藏）。 |
+
 ## 其他清單（Other lists，未計入款數）
 
 Awesome Game Remakes / Awesome Open Source Games / Games on GitHub / Libre Game Wiki / OS Game Clones / Wikipedia list 等，見原 repo。

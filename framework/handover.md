@@ -42,7 +42,9 @@ three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。
 - v9 室內地圖系統（六間室內、fade 進出門）
 - v10 UI 四欄接進村莊（人物/物品/裝備/技能，生效）
 - v11 商店與第二條任務鏈
-- v12 最終整合（性能資產+UI 視覺+野外敵人+收尾修，目前最新版）
+- v12 整合（性能資產+UI 視覺+野外敵人+收尾修）
+- v13 戰鬥數值接線+fetch-assets 新克隆修復
+- v14 後處理 Bloom/GTAO/SMAA（目前最新版）
 試稿台（先試後合併）：water-shader/ground-splat/vegetation/
 building-detail/bamboo-sky/animals-audio/interior/
 p1-compare(2)/chinese-clothing（paper-doll-3d/）。
@@ -119,9 +121,9 @@ onChainEnd；模組 register() 自演表現（slashfx flipbook
 ## 未完成清單（對照驗收標準）
 - [ ] UI 四面板視覺達標（人物紋理/裝備圖示/技能圖示）
 - [ ] 實機手感驗收（用戶親自：移動/相機/戰鬥/對話）
-- [ ] 敵人 AI+受擊/格擋（戰鬥目前打木人樁）
+- [ ] 敵人受擊硬直/預警/避讓（AI 已有，硬直未做）
 - [ ] 性能手機驗證（約 620k 三角，LOD 已有，未實測）
-- [ ] v12 全驗收整合+截圖對照基準圖逐項勾驗收表
-- [ ] 推 GitHub 收錄 v5-v11 等一批（等用戶批准）
+- [ ] v14 全驗收+截圖對照基準圖逐項勾驗收表；手機直式面板裁切
+- [ ] 本批文件對齊 v14 推 GitHub（等用戶批准）
 - [ ] BH 試玩回饋處理（v8 已發 BH 的 Muse）
 - [ ] 生成工廠拍板（擱置：先不花錢）
