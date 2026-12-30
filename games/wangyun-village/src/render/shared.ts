@@ -11,6 +11,7 @@ export const U = {
   uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.2 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
   uWin: { value: new THREE.Color(0, 0, 0) }, uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
   uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時擋在鏡頭與對手之間的道具要化開：xyz 對手胸口、w 強度
+  uSeeA: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uSeeB: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, -1)) }, uSeeY: { value: Array.from({ length: 10 }, () => new THREE.Vector2()) },   // 整件淡出的小道具外框，見 see.ts
   uRim: { value: new THREE.Vector4(0.34, 0.52, 0.86, 0) },   // 夜裡替人物勾邊的月光：rgb、w 強度
   uFoes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // 敵人腳邊的草要伏下去：xyz 位置、w 強度
 };

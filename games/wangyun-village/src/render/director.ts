@@ -13,6 +13,7 @@ import { Critters } from './critters.ts';
 import type { Doll } from './doll.ts';
 import type { Gfx } from './gfx.ts';
 import { pickupMesh } from './pickups.ts';
+import { seeUpdate } from './see.ts';
 import { U } from './shared.ts';
 import { COLD_C, GOLD, INK, RED, SPARK, Vfx } from './vfx.ts';
 import type { Lamp } from './arch.ts';
@@ -79,7 +80,7 @@ export class Director {
     const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0, px: 0, pz: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0, px: 0, pz: 0 };
   }
   private drawFoes(b: Battle, o: FrameInput, dt: number, G: (x: number, z: number) => number) {
-    { const f = (o.lock && b.find(o.lock)) || b.foes.filter(q => q.alert && q.kind !== 'dummy').sort((p, q) => Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z) - Math.hypot(q.x - this.heroPos.x, q.z - this.heroPos.z))[0], u = U.uSee.value, near = f && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 11; if (near) { if (u.w < 0.02) u.set(f.x, G(f.x, f.z) + 1.05, f.z, u.w); u.x += (f.x - u.x) * Math.min(1, dt * 12); u.y = G(f.x, f.z) + 1.05; u.z += (f.z - u.z) * Math.min(1, dt * 12); } u.w += ((near ? 1 : 0) - u.w) * Math.min(1, dt * 5); }
+    { const f = (o.lock && b.find(o.lock)) || b.foes.filter(q => q.alert && q.kind !== 'dummy').sort((p, q) => Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z) - Math.hypot(q.x - this.heroPos.x, q.z - this.heroPos.z))[0], u = U.uSee.value, near = f && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 11; if (near) { if (u.w < 0.02) u.set(f.x, G(f.x, f.z) + 1.05, f.z, u.w); u.x += (f.x - u.x) * Math.min(1, dt * 12); u.y = G(f.x, f.z) + 1.05; u.z += (f.z - u.z) * Math.min(1, dt * 12); } u.w += ((near ? 1 : 0) - u.w) * Math.min(1, dt * 5); if (this.view) seeUpdate(this.view.see, this.gfx.camera.position, this.heroPos, dt); }
     { let i = 0; for (const f of b.foes) if (i < 6 && f.alert && f.kind !== 'dummy' && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 14) { const u = U.uFoes.value[i++]!; if (Math.hypot(u.x - f.x, u.z - f.z) > 2) u.w = 0; u.set(f.x, 0, f.z, Math.min(1, u.w + dt * 2)); } for (; i < 6; i++) { const u = U.uFoes.value[i]!; u.w = Math.max(0, u.w - dt * 0.8); } } // 交手的地方草伏低，看得見對手的腳
     const seen = new Set<string>(); for (const a of b.foes) {
       seen.add(a.id); let q = this.foes.get(a.id); if (!q) { const n = this.makeFoe(a); if (!n) continue; q = n; this.foes.set(a.id, q); } if (!q.h) continue; const [x, z, f] = this.lerp(a, o.alpha), y = G(x, z), dist = Math.hypot(x - this.heroPos.x, z - this.heroPos.z), h = q.h; h.body.root.visible = dist < 52; if (!h.body.root.visible) continue; if (h instanceof Human) { h.body.setLod(dist > this.gfx.spec.lod * 0.7); h.body.look = a.alert && a.state !== 'dead' ? this.hero.head(new THREE.Vector3()) : null; h.body.cloth = dist < 16; }

@@ -16,7 +16,7 @@ export class Rig {
   shake(k: number, dx = 0, dz = 0) { this.sh = Math.min(1, this.sh + k * this.shake01); this.kick.x += dx * k * 0.10 * this.shake01; this.kick.z += dz * k * 0.10 * this.shake01; }
   punch(k: number) { this.fovK = Math.max(this.fovK, k); }
   cut() { this.snap = true; }
-  /** 搖桿「前」所指的方向：平時是鏡頭朝向，鎖定時是正對手。 */ get moveYaw() { return this.facing ?? this.yaw; } private facing: number | null = null; private ls = 1; private lift = 0;
+  /** 搖桿「前」所指的方向：平時是鏡頭朝向，鎖定時是正對手。 */ get moveYaw() { return this.facing ?? this.yaw; } private facing: number | null = null; private ls = 1; private lift = 0; private wide = false; private stuck = 0; private hold = 0;
   /** 面向移動方向的水平角：相機空間輸入 → 世界方向。 */
   move(x: number, y: number): [number, number] { const s = Math.sin(this.moveYaw), c = Math.cos(this.moveYaw); return [-x * c - y * s, x * s - y * c]; }
   /** 布招、晾布等只擋視線的東西。 */
@@ -33,7 +33,14 @@ export class Rig {
     else if (this.mode === 'talk' && this.talk) {
       const { a, b, speaker } = this.talk, onB = speaker === 'b'; [eye, look] = this.frameOf(onB, this.side, this.back, this.off, a, b); fov = this.back > 2 ? 36 : 31; rate = 5; if (o.space) { const from = onB ? a : b, k = o.space.raycast(from.x, from.z, eye.x, eye.z, 0.12, 1.2); if (k < 1) { eye.x = from.x + (eye.x - from.x) * k; eye.z = from.z + (eye.z - from.z) * k; } } this.clampRoom(eye, o, indoor); this.ease(eye, look, dt, rate);
     } else {
-      const h = (o.height ?? 1.7), lk = o.lock; if (lk) { const dx = lk.x - hero.x, dz = lk.z - hero.z, d = Math.hypot(dx, dz), base0 = Math.atan2(-dx, -dz), cur = angDiff(base0, this.yaw); /* 斜後方取景，越近讓得越開，主角才不會擋住對手；往現在比較靠近的那側讓 */ if (cur * this.ls < -0.2) this.ls = -this.ls; this.facing = base0; const want = base0 + cl(1.16 - d * 0.17, 0.24, 0.94) * this.ls; const da = angDiff(this.yaw, want); if (Math.abs(da) > 0.1) this.yaw += da * (1 - Math.exp(-dt * 4.2)); this.pitch = damp(this.pitch, cl(0.36 - d * 0.012, 0.18, 0.36), 2.4, dt); this.wantDist = damp(this.wantDist, cl(4.7 + d * 0.16, 4.7, 6.6), 2, dt); }
+      const h = (o.height ?? 1.7), lk = o.lock; if (lk) { const dx = lk.x - hero.x, dz = lk.z - hero.z, d = Math.hypot(dx, dz), base0 = Math.atan2(-dx, -dz), cur = angDiff(base0, this.yaw); /* 斜後方取景，越近讓得越開，主角才不會擋住對手；往現在比較靠近的那側讓 */ this.hold -= dt; if (cur * this.ls < -0.2 && this.hold <= 0) this.ls = -this.ls; this.facing = base0; const o1 = cl(1.16 - d * 0.17, 0.24, 0.94), off = (w: boolean) => w ? 1.2 : o1;
+        if (o.space && !indoor) { /* 背後是山壁：與其貼到主角臉上，不如繞到另一側，或轉到兩人的側面 */
+          const sp = o.space, clear = (y: number) => { const p = this.pitch + 0.28, dx = Math.sin(y) * Math.cos(p) * this.wantDist, dz = Math.cos(y) * Math.cos(p) * this.wantDist, dy = Math.sin(p) * this.wantDist; let k = sp.raycast(hero.x, hero.z, hero.x + dx, hero.z + dz, 0.24, 1.7); for (let i = 1; i <= 6; i++) if (hero.y + 1.15 + dy * i / 6 < o.ground(hero.x + dx * i / 6, hero.z + dz * i / 6) + 0.35) { k = Math.min(k, (i - 1) / 6); break; } return k; };
+          const now = clear(base0 + off(this.wide) * this.ls); this.stuck = now < 0.6 ? this.stuck + dt : 0;
+          if (this.stuck > 0.15) { let best = now + 0.15, bl = this.ls, bw = this.wide; for (const l of [this.ls, -this.ls]) for (const w of [false, true]) { const k = clear(base0 + off(w) * l); if (k > best) { best = k; bl = l; bw = w; } } this.ls = bl; this.wide = bw; this.hold = 1.5; this.stuck = 0; }
+          else if (this.wide && this.hold <= 0 && clear(base0 + o1 * this.ls) > 0.9) this.wide = false;
+        }
+        const want = base0 + off(this.wide) * this.ls; const da = angDiff(this.yaw, want); if (Math.abs(da) > 0.1) this.yaw += da * (1 - Math.exp(-dt * 4.2)); this.pitch = damp(this.pitch, cl(0.36 - d * 0.012, 0.18, 0.36), 2.4, dt); this.wantDist = damp(this.wantDist, cl(4.7 + d * 0.16, 4.7, 6.6), 2, dt); }
       else this.facing = null; if (!lk && o.auto && this.idle > 1.6 && vel.length() > 1.2) { const want = Math.atan2(-vel.x, -vel.z), da = angDiff(this.yaw, want); if (Math.abs(da) < 2.4) this.yaw += da * (1 - Math.exp(-dt * 0.9)); }
       const base = indoor ? Math.min(3.1, this.wantDist) : this.wantDist, t = hero.clone(); t.y += h * (lk ? 0.66 : 0.86); if (lk) { const m = lk.clone(); m.y += 0.9; t.lerp(m, 0.24); } const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); /* 背後沒有空間時改成越肩：人往左讓、鏡頭略抬，前方才看得見 */ const tight = cl((1 - this.room / 2.5) / 0.55, 0, 1); t.y += 0.16 * tight; t.addScaledVector(right, ((indoor ? 0.22 : 0.36) + 0.46 * tight) * (lk ? 0.4 : 1)); const aim = (p: number) => new THREE.Vector3(Math.sin(this.yaw) * Math.cos(p), Math.sin(p), Math.cos(this.yaw) * Math.cos(p)); let dir = aim(this.pitch + this.lift), k = 1;
       if (o.space) { const e = t.clone().addScaledVector(dir, base); k = o.space.raycast(t.x, t.z, e.x, e.z, 0.24, 1.7); }

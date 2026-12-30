@@ -109,7 +109,7 @@ class Head:
                 if part and not half and abs(a) < 90: d = d + np.array([np.clip(a / 9, -1, 1) * part * math.sin(math.pi * t) * (1 - abs(a) / 90), 0, 0]); d = d / np.linalg.norm(d)
                 DD[i, j] = d; R[i, j] = np.linalg.norm(s.surf(d, 0) - s.C)
         for i in range(N): # 耳朵不算頭形
-            pad = np.pad(R[i], 9, mode='wrap' if full else 'edge'); R[i] = np.minimum(R[i], np.array([np.median(pad[j:j + 19]) for j in range(m)]) + .003)
+            pad = np.pad(R[i], 9, mode='wrap' if full else 'edge'); med = np.array([np.median(pad[j:j + 19]) for j in range(m)]) + .003; R[i] = np.where(abs(DD[i, :, 0]) > (.62 if half else 0), np.minimum(R[i], med), R[i])
         for i in range(1, N): R[i] = np.maximum(R[i], R[i - 1] * 0 + .068 * s.k)
         rid = abs(np.sin(np.pi * ph)) ** .55; pt = 1 - (.75 * np.exp(-(A / 3.4) ** 2) if part and not half else 0); rg = []
         for i, t in enumerate(tt): h = lift * s.k * np.interp(t, [0, .04, .14, .5, .85, 1], [-.12, .22, .72, 1.08, 1.0, .9]); am = .0034 * s.k * np.interp(t, [0, .10, .4, .9, 1], [0, .45, 1, .85, .7]) * (.4 if s.flat else 1); rg.append(s.C + DD[i] * (R[i] + h * pt + am * (rid - .6))[:, None])

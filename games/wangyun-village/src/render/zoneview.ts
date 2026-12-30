@@ -13,6 +13,7 @@ import { buildGround, buildRiver, waterLamps } from './ground.ts';
 import { Kit, Kits } from './kit.ts';
 import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
+import { seeBox, type SeeBox } from './see.ts';
 import type { ZoneLook } from './sky.ts';
 import type { StageProp } from '../data/schema.ts';
 import { kite } from './pickups.ts';
@@ -40,7 +41,7 @@ export class ZoneView {
     this.layout.props.forEach((p, i) => {
       const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
       if (p.k === 'dummy') { const k = new Kit(); PROPS.dummy!(k, ctx, p, i); const g = k.build(), m = new THREE.Mesh(g, lib.tile); m.castShadow = m.receiveShadow = true; m.position.set(p.x, G(p.x, p.z), p.z); m.rotation.y = p.rot ?? 0; this.group.add(m); this.own.push(g); this.dummies.push(m); return; }
-      if (p.k === 'sword_giant') this.giant = [p.x, p.z]; const f = PROPS[p.k] ?? DECOR[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0;
+      if (p.k === 'sword_giant') this.giant = [p.x, p.z]; const f = PROPS[p.k] ?? DECOR[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor ? 0 : p.k === 'boat' ? 0 : G(p.x, p.z)); k.seed = i * 577 + 13; k.base = y; const n0 = k.n; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0; if (!this.indoor) { const q = seeBox(k.pos, n0, k.n, p.x, p.z, p.rot ?? 0); if (q) this.see.push(q); }
     });
     if (!this.indoor) {
       for (const m of buildGround(zone, this.layout, lib.tiles)) { this.group.add(m); this.own.push(m.geometry); }
@@ -62,6 +63,8 @@ export class ZoneView {
     this.breakSword(false); for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
     const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts, zone.bounds); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 600 : 2400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps; if (river) waterLamps(river, this.lamps);
   }
+  /** 交手時擋住視線會整件淡出的道具外框。 */
+  see: SeeBox[] = [];
   private giant: [number, number] | null = null; private blades: Record<string, THREE.Group> = {};
   /** 換上完整或折斷的巨劍。 */
   private setObj: THREE.Group | null = null; private setOwn: { dispose(): void }[] = []; kites: { o: THREE.Object3D; p: StageProp }[] = [];
