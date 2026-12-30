@@ -1,0 +1,36 @@
+name: 福記雜貨
+kind: interior
+size: [9, 7.6]
+bounds: [-4.5, -3.8, 4.5, 3.8]
+music: village
+ambience: shop
+surface: wood
+spawns:
+  door: { pos: [0, 2.7], face: 3.14 }
+places:
+  exit: { pos: [0, 2.8] }
+  mid: { pos: [0, 0.4] }
+  counter: { pos: [0.4, -2.5], face: 0 }
+  g1: { pos: [-1.9, -0.6] }
+  g2: { pos: [-1.9, -2.5] }
+links:
+  - [exit, mid]
+  - [mid, g1]
+  - [g1, g2]
+  - [g2, counter]
+portals:
+  - { id: out, pos: [0, 3.7], r: 1.2, label: 出門, to: [village, grocery] }
+layout:
+  style: shop
+  props:
+    - { k: counter, x: 0.4, z: -1.5, rot: 0 }
+    - { k: shelf_tall, x: -1.6, z: -3.4, rot: 0 }
+    - { k: shelf_tall, x: 0.4, z: -3.4, rot: 0 }
+    - { k: shelf_tall, x: 2.4, z: -3.4, rot: 0 }
+    - { k: shelf, x: -4.0, z: -0.6, rot: 1.5708 }
+    - { k: sacks, x: 3.6, z: 0.8, rot: 0.4 }
+    - { k: sacks, x: 3.4, z: 2.2, rot: -0.3 }
+    - { k: jars, x: -3.6, z: 2.2, rot: 0.2 }
+    - { k: crate, x: 3.7, z: -1.0, rot: 0.1 }
+shots:
+  room: { eye: [3.8, 2.8, 3.4], look: [-1.2, 1.0, -2.6], fov: 56 }

@@ -1,0 +1,133 @@
+// 演員：把模擬層的狀態翻成動作。主角、村民、敵人共用；走獸另有對照表。只讀狀態，不改狀態。
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { Actor } from '../sim/battle.ts';
+import { AnimLib } from './anim.ts';
+import type { Assets } from './assets.ts';
+import { url } from './assets.ts';
+import { Body, dequant, type GroundFn } from './body.ts';
+import { heldGeo, heldMaterial, sheathGeo, SWORDS } from './held.ts';
+import { lin, patch, U } from './shared.ts';
+import COLORS from './colors.json';
+
+/** 一招的動作剪接：a 起、h 出手、e 判定結束、z 收尾（占原片段的比例）；rec 為收招另接的片段。 */
+interface Cut { c: string; a?: number; h: number; e: number; z?: number; rec?: string; rz?: number; hold?: number }
+export const HUMAN_MOVES: Record<string, Cut> = {
+  slash_a: { c: 'sword-regular-a', a: 0, h: 0.34, e: 0.86, rec: 'sword-regular-a-rec', rz: 0.9 }, slash_b: { c: 'sword-regular-b', a: 0, h: 0.32, e: 0.80, rec: 'sword-regular-b-rec', rz: 0.88 }, slash_c: { c: 'sword-regular-c', a: 0.10, h: 0.32, e: 0.46, z: 0.9 }, slash_d: { c: 'sword-attack', a: 0.0, h: 0.19, e: 0.31, z: 0.86 },
+  heavy: { c: 'two-handed-overhead-slam', a: 0.02, h: 0.33, e: 0.45, z: 0.95 }, thrust: { c: 'spear-thrust', a: 0.02, h: 0.18, e: 0.36, z: 0.95 }, dash: { c: 'sword-dash-rm', a: 0.06, h: 0.15, e: 0.30, z: 0.85 }, cast_ground: { c: 'attack-ground-pound', a: 0.05, h: 0.26, e: 0.36, z: 0.9 }, cast_sky: { c: 'power-burst', a: 0.0, h: 0.10, e: 0.34, z: 0.8 }, stance: { c: 'sword-block', a: 0, h: 0.10, e: 0.55, z: 1 },
+  bow: { c: 'bow-pull', a: 0, h: 0.34, e: 0.36, rec: 'bow-release', rz: 0.9 }, kick: { c: 'kick-front', a: 0, h: 0.20, e: 0.44, z: 1 }, claw: { c: 'zombie-scratch', a: 0.05, h: 0.26, e: 0.40, z: 0.95 }, leap: { c: 'jump-attack', a: 0.05, h: 0.40, e: 0.48, z: 0.9 }, draw: { c: 'two-handed-horizontal-swing', a: 0, h: 0.22, e: 0.36, z: 0.95 }, idle: { c: 'idle-a', h: 0.4, e: 0.6 },
+};
+export const BEAST_MOVES: Record<string, Cut> = { bite: { c: 'jump', a: 0.02, h: 0.16, e: 0.40, z: 0.62 }, snap: { c: 'bite', a: 0, h: 0.22, e: 0.45, z: 1 }, gore: { c: 'bite', a: 0, h: 0.20, e: 0.5, z: 1 }, charge: { c: 'run', h: 0, e: 1 } };
+/** 各人平時站姿與走法。 */
+interface Style { idle: string; walk: string; run: string; talk: string; armed?: string; held?: string; stiff?: number }
+const DEF: Style = { idle: 'idle-a', walk: 'walk-relaxed', run: 'jog', talk: 'idle-talking', armed: 'idle-sword' };
+export const STYLES: Record<string, Partial<Style>> = {
+  hero: { idle: 'idle-subtle', walk: 'walk', run: 'jog' }, girl: { walk: 'walk-female', run: 'run-female' }, innkeeper: { idle: 'idle-foldarms' }, fubo: { idle: 'idle-foldarms', walk: 'walk-formal' }, doctor: { walk: 'walk-formal' }, scholar: { walk: 'walk-formal' }, wang: { walk: 'walk-female' }, water: { walk: 'walk-female' }, shiliu: { walk: 'walk-female', run: 'run-female' }, douzi: { run: 'run-anime', idle: 'idle-a' }, chess: { walk: 'walk-formal' }, gu: { idle: 'idle-foldarms' }, lu: { idle: 'idle-sword', walk: 'walk-formal', run: 'jog' }, wraith: { idle: 'idle-hurt', walk: 'zombie-walk-2', run: 'zombie-walk-2', armed: 'idle-hurt' }, shigan: { armed: 'idle-sword' }, blade: {}, archer: { armed: 'idle-a' },
+};
+/** 生活動作：片段、手上拿什麼、是否坐著。 */
+export const ACTS: Record<string, { c: string; held?: string; hand?: 'l' | 'r' | 'two'; seat?: boolean; rate?: number }> = {
+  idle: { c: '' }, talk: { c: 'idle-talking' }, sit: { c: 'sitting-idle', seat: true }, read: { c: 'sitting-writing', held: 'book', hand: 'l', seat: true }, sweep: { c: 'farm-harvest', held: 'broom', hand: 'two', rate: 0.8 }, work: { c: 'interact', rate: 0.6 }, hammer: { c: 'hammering', held: 'hammer', hand: 'r' }, guard: { c: 'idle-sword' }, kneel: { c: 'pray' }, crouch: { c: 'fixing-kneeling' }, plant: { c: 'farm-plantseed', held: 'hoe', hand: 'two' }, carry: { c: 'walk-carry' }, lantern: { c: 'idle-lantern' },
+};
+const tq = new THREE.Quaternion(), tv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+export interface CharLib { human: AnimLib; beast: AnimLib; bird: AnimLib; atlas: THREE.Texture; get(id: string): Promise<GLTF>; have(id: string): GLTF | undefined; held: THREE.MeshStandardMaterial }
+export async function loadChars(a: Assets, ids: string[]): Promise<CharLib> {
+  const bin = (f: string) => fetch(url('chars/' + f)).then(r => { if (!r.ok) throw new Error('載入失敗 ' + f); return r.arrayBuffer(); }), got = new Map<string, GLTF>(); const get = async (id: string) => { const g = got.get(id) ?? await a.glb(`chars/${id}.glb`); got.set(id, g); return g; };
+  const [h, b, d, atlas] = await Promise.all([bin('human.anim'), bin('beast.anim'), bin('bird.anim'), a.tex('chars/atlas.ktx2'), ...ids.map(get)]); atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping; atlas.flipY = false; return { human: new AnimLib(h, 'pelvis', ['foot_l', 'foot_r']), beast: new AnimLib(b, 'hips', ['front_leg_foot_l', 'back_leg_foot_l', 'front_leg_foot_r', 'back_leg_foot_r']), bird: new AnimLib(d, 'hips', []), atlas, get, have: id => got.get(id), held: heldMaterial() };
+}
+const upperMask = (lib: AnimLib) => { const m = new Float32Array(lib.bones.length); lib.bones.forEach((b, i) => { m[i] = b.n === 'spine_01' ? 0.5 : b.n === 'spine_02' ? 0.8 : /^spine_03|clavicle|arm|hand|thumb|index|middle|ring|pinky|neck/.test(b.n) ? 1 : 0; }); return m; };
+let UPPER: Float32Array | null = null;
+export interface Drive { x: number; z: number; y: number; face: number; vx: number; vz: number }
+/** 走跑混合：依實際速度挑步態，播放速率與步幅對齊，腳不打滑。 */
+class Gait { ph = Math.random(); v = 0; twist = 0; back = 0;
+  write(b: Body, lib: AnimLib, d: Drive, dt: number, idle: string, walk: string, run: string, time: number, tw = true) {
+    const sp = Math.hypot(d.vx, d.vz), k = Math.min(1, dt * 12); this.v += (sp - this.v) * k; const s = b.ps, ws = lib.speed(walk) * s, rs = lib.speed(run) * s, v = this.v; const run01 = THREE.MathUtils.smoothstep(v, ws * 1.15, Math.max(ws * 1.5, rs * 0.72)), mv = THREE.MathUtils.smoothstep(v, 0.06, Math.min(0.7, ws * 0.6));
+    let rel = 0, bk = 0; if (sp > 0.15 && tw) { rel = Math.atan2(d.vx, d.vz) - d.face; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); if (Math.abs(rel) > 1.9) { bk = 1; rel -= Math.sign(rel) * Math.PI; } } this.twist += (rel * (sp > 0.15 ? 1 : 0) - this.twist) * k; this.back += (bk - this.back) * k; const dir = this.back > 0.5 ? -1 : 1;
+    const cyc = (v / ws / lib.dur(walk)) * (1 - run01) + (v / rs / lib.dur(run)) * run01; this.ph = (this.ph + dir * cyc * dt + 10) % 1; lib.sample(idle, time, b.pose); if (mv > 0.001) { const pw = this.ph + lib.phase0(walk), pr = this.ph + lib.phase0(run); if (run01 < 1) lib.sample(walk, pw * lib.dur(walk), b.pose, mv); if (run01 > 0) lib.sample(run, pr * lib.dur(run), b.pose, run01); }
+    return { mv, run01 };
+  }
+}
+/** 骨盆朝移動方向轉、上身轉回來，鎖定目標時側移才不會滑。 */
+function twistLegs(b: Body, lib: AnimLib, a: number) { if (Math.abs(a) < 0.02) return; const P = b.pose, set = (n: string, ang: number) => { const i = lib.index.get(n)! * 4; tq.setFromAxisAngle(UP, ang).multiply(new THREE.Quaternion().fromArray(P.q, i)).normalize().toArray(P.q, i); }; set('pelvis', a); const i = lib.index.get('spine_01')! * 4, pv = new THREE.Quaternion().fromArray(P.q, lib.index.get('pelvis')! * 4), sp = new THREE.Quaternion().fromArray(P.q, i); const w = pv.clone().multiply(sp); w.premultiply(tq.setFromAxisAngle(UP, -a * 0.85)); pv.invert().multiply(w).normalize().toArray(P.q, i); }
+
+/** 握把座標：由手骨與指根位置推得，任何體型都貼手。 */
+const grips = new WeakMap<GLTF, Record<string, THREE.Matrix4>>();
+function gripOf(g: GLTF): Record<string, THREE.Matrix4> {
+  let r = grips.get(g); if (r) return r; g.scene.updateMatrixWorld(true); const P = (n: string) => { const o = g.scene.getObjectByName(n)!; return new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); }; r = {};
+  for (const s of ['l', 'r']) { const h = g.scene.getObjectByName('hand_' + s)!, H = P('hand_' + s), idx = P('index_01_' + s), pk = P('pinky_01_' + s), mid = P('middle_01_' + s), m2 = P('middle_03_' + s), fwd = mid.clone().sub(H), L = fwd.length(); fwd.normalize(); const y = idx.clone().sub(pk).normalize().addScaledVector(fwd, 0.22).normalize(), curl = m2.clone().sub(mid).normalize(), palm = y.clone().cross(fwd).normalize(); if (palm.dot(curl) < 0) palm.negate(); const z = fwd.clone().addScaledVector(y, -fwd.dot(y)).normalize(), x = y.clone().cross(z); const c = H.clone().addScaledVector(fwd, L * 0.92).addScaledVector(palm, 0.030 * L / 0.09); const m = new THREE.Matrix4().makeBasis(x, y, z).setPosition(c); r[s] = h.matrixWorld.clone().invert().multiply(m); }
+  grips.set(g, r); return r;
+}
+export class Human {
+  body: Body; lib: AnimLib; st: Style; gait = new Gait(); key = ''; time = Math.random() * 20; private kt = 0; held = new Map<string, THREE.Object3D>(); armed = 0; wantArmed = false; private swap = 0; id: string; talking = false; private lastRel = 0; swordTip = new THREE.Vector3(); swordBase = new THREE.Vector3(); sword: string | null = null; bladeLen = 0; private alt = 0;
+  constructor(public cl: CharLib, id: string, g: GLTF, colors?: string[]) { this.id = id; this.lib = cl.human; this.g = g; this.body = new Body(g, cl.human, cl.atlas, colors ?? (COLORS as Record<string, string[]>)[id] ?? (COLORS as Record<string, string[]>).hero!); this.st = { ...DEF, ...STYLES[id.replace(/_.*/, '')] }; UPPER ??= upperMask(cl.human); }
+  private g: GLTF;
+  /** 掛件：手（握把座標）或任意骨頭。 */
+  attach(slot: string, geo: THREE.BufferGeometry | null, bone: string, m: THREE.Matrix4 | null, mat: THREE.Material = this.cl.held) { const o = this.held.get(slot); if (o) { o.removeFromParent(); this.held.delete(slot); } if (!geo) return null; const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; if (m) { m.decompose(me.position, me.quaternion, me.scale); } this.body.by.get(bone)!.add(me); this.held.set(slot, me); return me; }
+  hand(n: string | null, s: 'l' | 'r' = 'r', slot = 'hand', tweak?: THREE.Matrix4) { const g = gripOf(this.g)[s]!.clone(); if (tweak) g.multiply(tweak); return this.attach(slot, n ? heldGeo(n) : null, 'hand_' + s, g); }
+  /** 佩劍：鞘掛左腰，未出鞘時劍在鞘裡。 */
+  equipSword(n: string | null) { if (this.sword === n) return; this.sword = n; this.attach('sheath', null, 'pelvis', null); this.attach('hip', null, 'pelvis', null); this.attach('hand', null, 'hand_r', null); if (!n) return; const hip = this.hipFrame(); this.attach('sheath', sheathGeo(n), 'pelvis', hip); this.attach('hip', heldGeo(n), 'pelvis', hip.clone().multiply(new THREE.Matrix4().makeRotationZ(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(0, -0.085, 0))); this.hand(n); this.showSword(); }
+  private hipFrame() { const pv = this.g.scene.getObjectByName('pelvis')!; this.g.scene.updateMatrixWorld(true); const c = new THREE.Vector3().setFromMatrixPosition(pv.matrixWorld), th = new THREE.Vector3().setFromMatrixPosition(this.g.scene.getObjectByName('thigh_l')!.matrixWorld), k = this.body.height / 1.7; const p = new THREE.Vector3(Math.sign(th.x - c.x) * 0.205 * k, c.y + 0.03, c.z + 0.075), m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(1.02, 0, 0.16, 'XYZ')).setPosition(p); return pv.matrixWorld.clone().invert().multiply(m); }
+  private showSword() { const a = this.armed > 0.5; const h = this.held.get('hand'), s = this.held.get('hip'); if (h && s) { h.visible = a; s.visible = !a; } }
+  bind(bone: string, name: string, slot: string, at: (bw: THREE.Matrix4, h: number) => THREE.Matrix4) { this.g.scene.updateMatrixWorld(true); const b = this.g.scene.getObjectByName(bone)!; this.attach(slot, heldGeo(name), bone, b.matrixWorld.clone().invert().multiply(at(b.matrixWorld, this.body.height))); }
+  private go(key: string, cut = 0.16) { if (this.key !== key) { const first = !this.key; this.key = key; this.kt = 0; this.body.cut(first ? 0 : cut); } }
+  place(d: Drive) { const r = this.body.root; r.position.set(d.x, d.y, d.z); r.rotation.set(0, d.face, 0); }
+  /** 固定片段（過場、對話姿勢）。 */
+  clip(c: string, t: number, loop = true) { this.lib.sample(c, t, this.body.pose, 1, loop); this.inPlace(0.10); }
+  /** 去掉片段自帶的位移，位置完全由模擬層決定。 */
+  private inPlace(lim: number) { const p = this.body.pose.p, r = this.lib.rest.p, l = Math.hypot(p[0]! - r[0]!, p[2]! - r[2]!); if (l > lim) { const k = lim * (1 + Math.log(l / lim) * 0.25) / l; p[0] = r[0]! + (p[0]! - r[0]!) * k; p[2] = r[2]! + (p[2]! - r[2]!) * k; } }
+  /** 戰鬥角色。 */
+  fight(a: Actor, d: Drive, dt: number, ground: GroundFn | null, inFight: boolean) {
+    this.time += dt; this.kt += dt; this.place(d); const L = this.lib, P = this.body.pose, f = a.freeze > 0 ? 0 : 1; this.wantArmed = inFight || a.state === 'attack' || a.state === 'guard'; if (this.sword) { const want = this.wantArmed ? 1 : 0; if (want !== Math.round(this.armed)) { this.swap += dt; if (this.swap > (a.state === 'free' ? (want ? 0.16 : 0.42) : 0)) { this.armed = want; this.swap = 0; this.showSword(); } } else this.swap = 0; } else this.armed = 1;
+    let ik = true; this.body.breath = inFight ? 1.8 : 1; this.body.leanF += ((a.state === 'free' ? Math.min(0.16, Math.max(0, Math.hypot(d.vx, d.vz) - 2.5) * 0.05) : 0) - this.body.leanF) * Math.min(1, dt * 8);
+    if (a.state === 'attack' && a.move) {
+      const m = a.move, c = HUMAN_MOVES[m.anim] ?? HUMAN_MOVES.slash_a!, S0 = Math.max(1, a.startup), A = m.active, R = m.recovery, t = Math.max(0, a.t - 1 + f * 0); this.go('a' + a.moveId + (a.t < this.lastRel ? ++this.alt : this.alt), Math.min(0.12, S0 / 60 * 0.6)); this.lastRel = a.t; const a0 = c.a ?? 0, D = L.dur(c.c); let u: number;
+      if (t < S0) { const k = t / S0, w = S0 > 20 ? 1 - Math.pow(1 - Math.min(1, k * 1.25), 2.2) : k; u = a0 + (c.h - a0) * w * (S0 > 20 ? (k < 0.82 ? 0.94 : 0.94 + 0.06 * (k - 0.82) / 0.18) : 1); } else if (t < S0 + A) u = c.h + (c.e - c.h) * Math.pow((t - S0) / A, 0.8); else u = -1; if (u >= 0) L.sample(c.c, u * D, P, 1, false); else { const k = Math.min(1, (t - S0 - A) / R), e = 1 - Math.pow(1 - k, 1.7); if (c.rec) { L.sample(c.c, c.e * D, P, 1, false); L.sample(c.rec, e * (c.rz ?? 1) * L.dur(c.rec), P, Math.min(1, k * 5), false); } else L.sample(c.c, (c.e + ((c.z ?? 1) - c.e) * e) * D, P, 1, false); if (k > 0.72) L.sample(this.armed > 0.5 ? this.st.armed! : this.st.idle, this.time, P, THREE.MathUtils.smoothstep(k, 0.72, 1) * 0.85); }
+      this.inPlace(0.14); ik = m.anim !== 'leap' && m.anim !== 'kick';
+    } else if (a.state === 'dodge') { this.go('dodge', 0.05); let rel = Math.atan2(a.dodgeDir[0], a.dodgeDir[1]) - d.face; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); const k = Math.min(1, a.t / 27), c = Math.abs(rel) > 2.3 ? 'dodge-back' : 'sword-dash-rm'; if (c === 'dodge-back') L.sample(c, (0.12 + 0.68 * k) * L.dur(c), P, 1, false); else { L.sample('sprint', (0.10 + 0.55 * k) * L.dur('sprint'), P); this.body.leanF = 0.42 * Math.sin(k * Math.PI); P.p[1] = P.p[1]! - 0.20 * Math.sin(k * Math.PI); twistLegs(this.body, L, rel * 0.85); } this.inPlace(0.12); }
+    else if (a.state === 'guard') { this.go('guard', 0.08); this.gait.write(this.body, L, d, dt, this.st.armed!, this.st.walk, this.st.run, this.time); L.sample('sword-block', Math.min(0.30, this.kt + 0.12) * L.dur('sword-block'), P, 0.96, false, UPPER!); twistLegs(this.body, L, this.gait.twist); }
+    else if (a.state === 'hurt') { const big = a.stun > 28 || Math.hypot(a.kx, a.kz) > 5; const c = big ? 'hit-knockback' : a.id.length % 2 ? 'hit-chest' : 'hit-head'; this.go('hurt' + (a.t < this.lastRel ? ++this.alt : this.alt) + c, 0.05); this.lastRel = a.t; const k = Math.min(1, a.t / Math.max(8, a.stun)); L.sample(c, (0.05 + 0.75 * k) * L.dur(c), P, 1, false); if (k > 0.6) L.sample(this.st.armed!, this.time, P, THREE.MathUtils.smoothstep(k, 0.6, 1)); this.inPlace(0.16); }
+    else if (a.state === 'stagger') { this.go('stagger', 0.12); L.sample('tired-hunched', this.time, P); this.body.breath = 3.2; }
+    else if (a.state === 'drink') { this.go('drink', 0.12); this.gait.write(this.body, L, d, dt, this.st.idle, this.st.walk, this.st.run, this.time); L.sample('consume', this.kt * 1.6, P, 1, false, UPPER!); }
+    else if (a.state === 'dead') { const c = this.id === 'wraith' ? 'death-b' : a.id === 'player' ? 'death-b' : a.id.length % 2 ? 'death-a' : 'death-d', D = L.dur(c), s0 = c === 'death-a' ? 0 : 0.02; this.go('dead', 0.08); L.sample(c, Math.min(D * 0.97, s0 * D + this.kt * (c === 'death-a' ? 1.5 : 1.05)), P, 1, false); this.inPlace(0.7); ik = false; this.body.eyesShut = true; this.body.breath = 0; }
+    else if (a.state === 'yield') { this.go('yield', 0.3); L.sample('tired-kneeling', this.time, P); this.body.breath = 2.6; }
+    else { this.go('free', 0.16); const idle = this.armed > 0.5 && this.wantArmed ? this.st.armed! : this.st.idle; const g = this.gait.write(this.body, L, d, dt, idle, this.st.walk, this.st.run, this.time); if (this.armed > 0.5 && this.wantArmed && g.mv > 0) L.sample(this.st.armed!, this.time, P, 0.55 * g.mv * (1 - g.run01 * 0.7), true, UPPER!); twistLegs(this.body, L, this.gait.twist); if (this.swap > 0 && this.sword) L.sample('weapon-draw', (0.18 + this.swap * 1.4) * 1.0, P, Math.min(1, this.swap * 9), false, UPPER!); }
+    if (a.state !== 'dead') this.body.eyesShut = false; this.body.footIK = ik; this.body.plant = a.state === 'dodge' ? 0.92 : a.state === 'attack' && a.move?.anim !== 'leap' ? 0.85 : 0; this.body.apply(dt * (f || 0.05), ground); this.track();
+  }
+  /** 村民與非戰鬥時的主角：act 為生活動作。 */
+  live(d: Drive, act: string, dt: number, ground: GroundFn | null, seatY = 0) {
+    this.time += dt; this.kt += dt; this.place(d); const L = this.lib, P = this.body.pose, A = ACTS[act] ?? ACTS.idle!, mv = Math.hypot(d.vx, d.vz) > 0.1; this.wantArmed = act === 'guard'; if (this.sword) { this.armed = this.wantArmed ? 1 : 0; this.showSword(); } this.body.talk += ((this.talking ? 1 : 0) - this.body.talk) * Math.min(1, dt * 6);
+    const tool = this.held.get('tool'); if ((tool?.userData.n ?? '') !== (mv ? '' : A.held ?? '')) { if (!mv && A.held) { const t = A.hand === 'two' ? new THREE.Matrix4().makeRotationZ(Math.PI) : undefined, o = this.hand(A.held, A.hand === 'l' ? 'l' : 'r', 'tool', t); if (o) o.userData.n = A.held; } else this.attach('tool', null, 'hand_r', null); }
+    if (mv || !A.c) { this.go('walk' + (mv ? 1 : 0), 0.28); this.gait.write(this.body, L, d, dt, this.talking && !mv ? this.st.talk : this.st.idle, this.st.walk, this.st.run, this.time); twistLegs(this.body, L, this.gait.twist); } else { this.go('act' + act + (this.talking && !A.seat ? 't' : ''), 0.35); const c = this.talking ? (A.seat ? 'sitting-talking' : act === 'guard' || act === 'kneel' ? A.c : this.st.talk) : A.c; L.sample(c, this.time * (A.rate ?? 1), P); this.inPlace(0.25); }
+    this.body.plant = !mv && /kneel|crouch/.test(act) ? 1 : 0; this.body.footIK = (!A.seat && !this.body.plant) || mv; if (A.seat && !mv) P.p[1] = P.p[1]! + seatY / this.body.ps; this.body.apply(dt, ground); this.track();
+  }
+  private track() { const h = this.held.get('hand'); if (h && (this.sword || this.bladeLen)) { const L = this.sword ? SWORDS[this.sword]!.len : this.bladeLen; h.updateWorldMatrix(true, false); this.swordBase.set(0, 0.2, 0).applyMatrix4(h.matrixWorld); this.swordTip.set(0, 0.085 + L, 0).applyMatrix4(h.matrixWorld); } }
+  head(out: THREE.Vector3) { return out.setFromMatrixPosition(this.body.by.get('head')!.matrixWorld); }
+  dispose() { this.body.dispose(); }
+}
+/** 走獸皮毛：多層殼。每層外推一點、以雜訊鏤空，一次實例化繪製。 */
+export function furMaterial(shells: number, len: number) {
+  const hit = { value: new THREE.Vector4() }, dis = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) }; const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.9, alphaTest: 0.5 }), { key: 'fur' + shells, uniforms: { uHit: hit, uFurL: { value: len }, uDis: dis, uDq: dq },
+    vPars: 'attribute vec4 color; attribute float aShell; varying vec4 vC; varying vec3 vR; varying float vS; uniform float uFurL; uniform vec4 uDq;', vMain: 'vC=color; vR=position*uDq.w+uDq.xyz; vS=aShell; { float L=color.a*uFurL/uDq.w; transformed+=objectNormal*aShell*L+vec3(0.,-.55,-.75)*aShell*aShell*L*1.1; }',
+    fPars: 'varying vec4 vC; varying vec3 vR; varying float vS; uniform vec4 uHit; uniform float uDis;', fMap: `{ vec3 c=pow(vC.rgb,vec3(2.2)); bool eye=vC.a>.05&&vC.a<.10; if(vS>.001){ if(vC.a<.12) discard; vec2 q=vec2(vR.x*300.+vR.y*120.,vR.z*150.+vR.y*230.); float n=vn(q)*.75+vn(q*.23+4.)*.25; if(n<.22+vS*.52) discard; } float st=vn(vec2(vR.x*150.+vR.y*110.,vR.z*26.+vR.y*20.)); if(!eye&&vC.a>.12) c*=(.42+.70*vS)*(.72+.55*st); diffuseColor=vec4(c,1.); if(uDis>0.){ float n=fbm3(vW.xy*7.+vW.zz*5.); if(n*.98+.01<uDis) discard; } }`,
+    fRough: 'roughnessFactor=vC.a<.05? .32 : vC.a<.10? .12 : .92;', fAO: 'reflectedLight.indirectDiffuse*=.55+.45*vS; { float r=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); reflectedLight.indirectDiffuse+=uFogCol*r*.16*vS; }', fEmis: 'totalEmissiveRadiance=uHit.rgb*uHit.a; if(vC.a>.05&&vC.a<.10) totalEmissiveRadiance+=pow(vC.rgb,vec3(2.2))*.35;' }); return { mat, hit, dis, dq };
+}
+const shellGeo = new Map<string, THREE.InstancedBufferGeometry>();
+export class Beast {
+  body: Body; lib: AnimLib; gait = new Gait(); time = Math.random() * 9; private key = ''; private kt = 0; private last = 0; private alt = 0; hit: { value: THREE.Vector4 }; dis: { value: number }; tilt = 0; sleepy = false;
+  constructor(cl: CharLib, public id: string, g: GLTF, shells: number) {
+    this.lib = cl.beast; const src = g.scene.getObjectByName('hips')!, r = this.lib.bones[this.lib.index.get('hips')!]!.t; g.scene.userData.pelvisScale = src.position.length() / r.length(); g.scene.userData.height = 1; this.body = new Body(g, cl.beast, cl.atlas, []); const L = { wolf: 0.026, boar: 0.022, dog: 0.012, cat: 0.010 }[id] ?? 0.02, f = furMaterial(shells, L); this.hit = f.hit; this.dis = f.dis; const m = this.body.lod0; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) f.dq.value.copy(dequant(o as THREE.SkinnedMesh)); }); m.material = f.mat;
+    const k = id + shells; let ig = shellGeo.get(k); if (!ig) { ig = new THREE.InstancedBufferGeometry(); ig.index = m.geometry.index; for (const n in m.geometry.attributes) ig.setAttribute(n, m.geometry.attributes[n]!); ig.setAttribute('aShell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: shells }, (_, i) => (shells > 1 ? i / (shells - 1) : 0)), 1)); ig.instanceCount = shells; ig.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 2.5); shellGeo.set(k, ig); } m.geometry = ig; this.body.footIK = false; this.body.cloth = false;
+  }
+  private go(k: string, c: number) { if (this.key !== k) { const first = !this.key; this.key = k; this.kt = 0; this.body.cut(first ? 0 : c); } }
+  private place(d: Drive, ground: GroundFn | null, dt: number) { const r = this.body.root; r.position.set(d.x, d.y, d.z); if (ground) { const s = Math.sin(d.face), c = Math.cos(d.face), sl = Math.atan2(ground(d.x + s * 0.5, d.z + c * 0.5) - ground(d.x - s * 0.5, d.z - c * 0.5), 1); this.tilt += (Math.max(-0.5, Math.min(0.5, sl)) - this.tilt) * Math.min(1, dt * 8); } r.rotation.set(-this.tilt, d.face, 0, 'YXZ'); }
+  fight(a: Actor, d: Drive, dt: number, ground: GroundFn | null, inFight: boolean) {
+    this.time += dt; this.kt += dt; this.place(d, ground, dt); const L = this.lib, P = this.body.pose, r0 = L.rest.p; if (a.state === 'attack' && a.move) { const m = a.move, c = BEAST_MOVES[m.anim] ?? BEAST_MOVES.snap!, S = Math.max(1, a.startup), A = m.active, R = m.recovery, t = a.t; this.go('a' + a.moveId + (a.t < this.last ? ++this.alt : this.alt), 0.1); this.last = a.t; const D = L.dur(c.c);
+      if (m.anim === 'charge') { if (t < S) { L.sample('sneak', 0.3, P); L.sample('trot', this.kt * 0.9, P, 0.45); P.p[1] = P.p[1]! - 0.10; this.tilt += 0; } else if (t < S + A) L.sample('run', this.kt * 1.1, P); else { L.sample('idle-alert', this.time, P); } }
+      else { const a0 = c.a ?? 0, u = t < S ? a0 + (c.h - a0) * Math.pow(t / S, 1.6) : t < S + A ? c.h + (c.e - c.h) * (t - S) / A : c.e + ((c.z ?? 1) - c.e) * Math.min(1, (t - S - A) / R); if (t < S) { L.sample('sneak', 0.2, P); L.sample(c.c, u * D, P, THREE.MathUtils.smoothstep(t / S, 0.45, 1), false); P.p[1] = P.p[1]! - 0.16 * Math.sin(Math.min(1, t / S) * Math.PI) * 0.6; } else L.sample(c.c, u * D, P, 1, false); } }
+    else if (a.state === 'dead') { this.go('dead', 0.06); L.sample('death', Math.min(L.dur('death') * 0.98, 0.15 + this.kt * 1.2), P, 1, false); } else if (a.state === 'hurt' || a.state === 'stagger') { this.go('hurt', 0.06); L.sample(a.state === 'stagger' ? 'sit' : 'idle-alert', this.time, P); P.p[1] = P.p[1]! - 0.14 * Math.sin(Math.min(1, a.t / Math.max(8, a.stun)) * Math.PI); }
+    else { this.go('free', 0.15); const sp = Math.hypot(d.vx, d.vz); this.gait.write(this.body, L, d, dt, inFight ? 'idle-alert' : 'idle', inFight && sp < 2.4 ? 'walk' : 'walk', sp > 3.4 ? 'run' : 'trot', this.time, false); }
+    for (const i of [0, 2]) P.p[i] = r0[i]! + Math.max(-0.12, Math.min(0.12, P.p[i]! - r0[i]!)); this.body.apply(dt * (a.freeze > 0 ? 0.05 : 1), null);
+  }
+  live(d: Drive, clip: string, dt: number, ground: GroundFn | null) { this.time += dt; this.place(d, ground, dt); this.go(clip, 0.3); if (Math.hypot(d.vx, d.vz) > 0.08) this.gait.write(this.body, this.lib, d, dt, 'idle', 'walk', 'trot', this.time, false); else this.lib.sample(clip, this.time, this.body.pose); this.body.apply(dt, null); }
+  dispose() { this.body.dispose(); }
+}
+void lin; void tv; void U;

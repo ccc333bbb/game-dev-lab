@@ -1,0 +1,43 @@
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { and: [{ quest: herb, stage: gather }, { or: [{ has_item: fresh_herb, count: 3 }, { has_item: herb, count: 2 }] }] }, node: herb_ready }
+  - { when: { zone: wang }, node: visiting }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 望聞問切，先伸手。……嗯，脈沉，走了遠路的人都這樣。 ]
+    options: &hub
+      - { label: 有什麼我能幫的？, when: { quest: herb, stage: inactive }, next: herb_offer }
+      - { label: 藥材湊齊了, when: { and: [{ quest: herb, stage: gather }, { or: [{ has_item: fresh_herb, count: 3 }, { has_item: herb, count: 2 }] }] }, next: herb_ready }
+      - { label: 您也姓沈？, when: { and: [{ not: { quest: main, stage: arrive } }, { not: { var: npc.doctor_brother, value: true } }] }, next: brother }
+      - { label: 替我把把脈, effects: [{ full_restore: true }, { pass_minutes: 20 }], next: heal }
+      - { label: 抓點藥, effects: [{ signal: shop, arg: clinic }] }
+      - { label: 告辭 }
+  visiting: { lines: [ 噓。她剛睡著。, 這咳嗽不是風寒。是霧，吸了半年的霧。 ], options: *hub }
+  heal: { lines: [ 坐好。……行了，氣血順了。下次別拿傷口去蹭竹子。 ] }
+  herb_offer:
+    lines:
+      - 王大娘咳了半月，缺一味鮮藥草。竹林邊上長，要晨霧裡採的，三株。
+      - 阿蘅腳扭了，我又走不開。實在採不到，兩株止血草也能頂。頂得住咳，頂不住根。
+    options:
+      - { label: 我去想辦法, effects: [{ quest_stage: [herb, gather] }], next: herb_go }
+      - { label: 先告辭 }
+  herb_go: { lines: [ 村西竹林兩處，往山道的小徑旁還有一處。葉背是銀的，別採錯。 ] }
+  herb_ready:
+    lines: [ 我看看。 ]
+    options:
+      - { label: 三株鮮藥草, when: { has_item: fresh_herb, count: 3 }, effects: [{ remove_item: fresh_herb, count: 3 }, { add_item: medicine }, { quest_stage: [herb, deliver_fresh] }], next: fresh }
+      - { label: 兩株止血草, ink: red, when: { has_item: herb, count: 2 }, effects: [{ remove_item: herb, count: 2 }, { add_item: medicine }, { quest_stage: [herb, deliver_sub] }], next: sub }
+      - { label: 再等等 }
+  fresh: { lines: [ 銀背，帶露。採得好。, 藥封在包裡了，趁熱送去。她住村西，煙囪最矮的那家。 ] }
+  sub: { lines: [ ……也行。我多加一味甘草，壓一壓。, 你送去吧。別跟她說換過方子，她會多想。 ] }
+  brother:
+    lines: [ 姓沈的多了。, （他看見你腰上的劍穗，把筆擱下了。）, 孤鴻是我哥。他走的時候說去去就回。信也不寫一封。 ]
+    onEnter: [ { set_var: npc.doctor_brother, value: true } ]
+    options:
+      - { label: 師父……上個月走的, next: brother2, ink: red }
+      - { label: （把劍穗解下來，放在桌上）, next: brother2, ink: red }
+  brother2:
+    lines: [ 他咳嗎？, 咳。, （他點點頭，點了很久。）, 那是霧。我開了一輩子藥，治得了草，治不了霧。, 這幾碗薑湯你帶上。他小時候最不愛喝這個。 ]
+    onEnter: [ { add_item: ginger_soup, count: 2 }, { xp: 20 }, { chronicle: 沈大夫是師父的弟弟。他只問了一句：他咳嗎？ } ]
+  after: { lines: [ 今天一個咳嗽的都沒有。我倒不習慣了。, 你要走，走之前來喝碗薑湯。……不愛喝也得喝。 ], options: *hub }

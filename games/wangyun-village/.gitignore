@@ -1,0 +1,8 @@
+node_modules/
+dist/
+shots/
+.assets-src/
+# 倉庫根目錄排除了二進位模型；本專案允許提交壓縮後的 CC0 成品（只限 public/）
+!public/**/*.glb
+!public/**/*.bin
+__pycache__/

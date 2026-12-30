@@ -1,0 +1,9 @@
+entries: [ { node: tablets } ]
+nodes:
+  tablets:
+    speaker: —
+    lines: [ 三塊牌位，都還沒有寫「故」字。, 沈孤鴻。顧長亭。第三塊是空白的，擦得最乾淨。 ]
+    onEnter: [ { set_var: global.saw_tablets, value: true } ]
+    options:
+      - { label: 上一炷香, when: { not: { var: global.incense, value: true } }, effects: [{ set_var: global.incense, value: true }, { full_restore: true }, { xp: 10 }, { chronicle: 替師父上了一炷香。牌位上，該添一個字了。 }] }
+      - { label: 退開 }

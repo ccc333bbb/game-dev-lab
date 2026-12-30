@@ -1,0 +1,9 @@
+entries:
+  - { when: { var: global.plum, value: true }, node: empty }
+  - { node: plum }
+nodes:
+  plum:
+    speaker: —
+    lines: [ 老梅樹下埋著半截酒罈口。三只杯子倒扣著，兩只積了土，一只是乾淨的。, 樹皮上刻著三道身高，最矮的那道旁邊寫著：「明年我就比長亭高。」 ]
+    onEnter: [ { set_var: global.plum, value: true }, { xp: 20 }, { chronicle: 祠堂後的老梅樹，三個人埋過一罈酒。 } ]
+  empty: { speaker: —, lines: [ 乾淨的那只杯子裡，又積了一點露水。 ] }

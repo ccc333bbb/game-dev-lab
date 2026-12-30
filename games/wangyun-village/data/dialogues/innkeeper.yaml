@@ -1,0 +1,77 @@
+entries:
+  - { when: { quest: main, stage: arrive }, node: welcome }
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { and: [{ quest: tea, stage: active }, { or: [{ has_item: cloud_tea }, { has_item: wild_tea, count: 3 }, { has_item: coarse_tea }] }] }, node: tea_ready }
+  - { when: { raining: true }, node: rain }
+  - { when: { time: ['19:00', '05:00'] }, node: night }
+  - { node: hub }
+nodes:
+  welcome:
+    lines:
+      - 客官，這一路霧大吧？來，先坐。
+      - ……你腰上那截劍穗，我見過。
+      - 十年前，有個姓沈的把它一扯兩半，下山去了。欠我三罈酒，到今天沒還。
+    options:
+      - { label: 他是我師父。他回不來了, next: master, ink: red }
+      - { label: 撿來的, next: found }
+  master:
+    lines: [ （他把抹布疊了又疊，疊得很方正。）, 三罈酒，不算數了。, 樓上那間朝北的房，他從前住。你住吧，別提錢。 ]
+    onEnter: [ { set_var: npc.innkeeper_knows, value: true } ]
+    next: fog
+  found:
+    lines: [ 哦，撿來的。, 那你撿得巧。樓上朝北那間房空著，你住吧。這時節沒什麼人上山。 ]
+    next: fog
+  fog:
+    lines:
+      - 你要問山上的事，別問我，我只管煮飯。
+      - 書生、挑水嫂、樹下的棋翁、田裡的老農，都是天天看著山的人。問上三個，你心裡就有數了。
+    onEnter: [ { quest_stage: [main, ask] }, { set_var: global.room, value: true } ]
+    next: hub
+  rain:
+    lines: [ 這雨一時停不了。灶上有熱湯，樓上有床。 ]
+    options: &hub
+      - { label: 店裡缺什麼嗎？, when: { quest: tea, stage: inactive }, next: tea_offer }
+      - { label: 茶買回來了, when: { and: [{ quest: tea, stage: active }, { or: [{ has_item: cloud_tea }, { has_item: wild_tea, count: 3 }, { has_item: coarse_tea }] }] }, next: tea_ready }
+      - { label: 我師父從前住這兒的時候……, when: { and: [{ var: npc.innkeeper_knows, value: true }, { not: { var: npc.innkeeper_story, value: true } }] }, next: story }
+      - { label: 橋頭夜裡有劍聲？, when: { and: [{ quest: main, stage: [ask, night] }] }, next: bridge }
+      - { label: 告辭 }
+  night:
+    lines: [ 打烊了，門沒閂。樓上的燈我給你留著。 ]
+    options: *hub
+  hub:
+    lines: [ 客官，裡邊坐。 ]
+    options: *hub
+  tea_offer:
+    lines:
+      - 缺一樣要命的。雲霧茶斷了三天，老客人坐下就嘆氣。
+      - 貨郎的擔子上有，十五文一包。你要是有閒，南岸茶壟也能摘，得先跟老農說一聲。
+    options:
+      - { label: 我去弄一包來, effects: [{ quest_stage: [tea, active] }], next: tea_go }
+      - { label: 改天吧 }
+  tea_go:
+    lines: [ 記著，福伯那兒的粗茶不算茶。那是刷鍋水有了志氣。 ]
+  tea_ready:
+    lines: [ 喲，回來了。我先燒水。 ]
+    options:
+      - { label: 自己摘的三把茶青, when: { has_item: wild_tea, count: 3 }, effects: [{ remove_item: wild_tea, count: 3 }, { quest_stage: [tea, picked] }, { gold: 30 }, { add_item: cloud_tea, count: 2 }, { xp: 30 }], next: tea_picked }
+      - { label: 貨郎的雲霧茶, when: { has_item: cloud_tea }, effects: [{ remove_item: cloud_tea }, { quest_stage: [tea, bought] }, { gold: 30 }, { xp: 20 }], next: tea_bought }
+      - { label: （遞上福伯的粗茶，不作聲）, ink: red, when: { has_item: coarse_tea }, effects: [{ remove_item: coarse_tea }, { quest_stage: [tea, swindled] }, { gold: 30 }], next: tea_swindled }
+      - { label: 再等等 }
+  tea_picked:
+    lines: [ （他揭開蓋子，半天沒說話。）, 這才是望雲的味道。前幾年還常有，這兩年……霧重了，茶反倒淡。, 分你兩包，路上喝。 ]
+  tea_bought:
+    lines: [ 是這個。三十文，拿好。, 貨郎有沒有跟你講價？那小子，你誇他扁擔好看，他能便宜你五文。 ]
+  tea_swindled:
+    lines: [ （他聞了聞，看了你一眼，把茶收進櫃子裡。）, ……三十文，拿好。 ]
+    onEnter: [ { set_var: npc.innkeeper_cold, value: true } ]
+  story:
+    lines:
+      - 他們是三個人一塊上山的。你師父話最少，喝得最多。
+      - 姓顧的那個，現在還在村裡，成天坐角落那張桌。還有一個姑娘，笑起來整條街都聽得見。
+      - 後來，就他一個人下山了。
+    onEnter: [ { set_var: npc.innkeeper_story, value: true }, { xp: 10 } ]
+    options: *hub
+  bridge:
+    lines: [ 戌時過後，橋頭那位。你要去，就去吧，他不傷人。, 只是……別踩他腳底下那塊石板。十年了，磨得比鏡子還滑。 ]
+  after:
+    lines: [ 今早推窗，看得見山了。, 我擺了四個杯子。擺完才想起來，是我多擺了。……不過，擺著吧。 ]

@@ -1,0 +1,36 @@
+name: 客棧二樓
+kind: interior
+size: [12, 8]
+bounds: [-6, -4, 6, 4]
+music: village
+ambience: inn
+surface: wood
+spawns:
+  stairs: { pos: [4.2, 2.2], face: -1.571 }
+  bed: { pos: [-3.2, 0.2], face: 1.2 }
+places:
+  exit: { pos: [4.6, 2.6] }
+  desk: { pos: [0.6, -2.0], face: 3.14, seat: true }
+  mid: { pos: [3.4, -0.6] }
+links:
+  - [exit, mid]
+  - [mid, desk]
+portals:
+  - { id: down, pos: [5.0, 3.2], r: 1.2, label: 下樓, to: [inn1, stairs] }
+inspects:
+  - { id: bed, pos: [-4.2, -1.6], r: 1.9, label: 床鋪, dialogue: obj_bed }
+layout:
+  style: inn
+  props:
+    - { k: bed, x: -4.6, z: -2.2, rot: 0 }
+    - { k: table_s, x: 0.6, z: -3.0, rot: 0 }
+    - { k: stool, x: 0.6, z: -2.0 }
+    - { k: cabinet, x: 3.6, z: -3.5, rot: 0 }
+    - { k: screen, x: -2.0, z: -1.6, rot: 1.4 }
+    - { k: chest, x: -5.2, z: 0.6, rot: 1.5708 }
+    - { k: jar, x: 5.3, z: -2.4 }
+    - { k: table, x: 1.2, z: 1.0, s: 0.8 }
+    - { k: stool, x: 0.1, z: 1.0 }
+    - { k: stool, x: 2.3, z: 1.0 }
+shots:
+  room: { eye: [4.8, 3.0, 3.6], look: [-2.8, 0.7, -2.4], fov: 56 }

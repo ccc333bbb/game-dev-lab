@@ -1,0 +1,11 @@
+entries:
+  - { when: { has_item: oath_scroll }, node: done }
+  - { when: { or: [{ quest: main, stage: [climb, tomb] }, { var: npc.chess_tablet, value: true }] }, node: found }
+  - { node: couplet }
+nodes:
+  couplet: { speaker: —, lines: [ 匾上四個字：望雲同守。, 兩側對聯：「退一步山高水遠，留三分霧薄茶香。」 ] }
+  found:
+    speaker: —
+    lines: [ 匾上四個字：望雲同守。……同守。不是一個人守。, 你踮腳往匾後一探，摸到一卷紙。, 「一人守，二人醒。三人同守，霧不傷人。」底下三個名字，三種筆跡。最後一個，墨色最新。 ]
+    onEnter: [ { add_item: oath_scroll }, { xp: 40 }, { chronicle: 祠堂匾額後面，藏著一卷三劍誓書。 } ]
+  done: { speaker: —, lines: [ 望雲同守。匾後面空了，灰上留著一卷紙的印子。 ] }

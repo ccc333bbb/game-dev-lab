@@ -1,0 +1,239 @@
+name: 望雲村
+kind: village
+bounds: [-40, -33.5, 37, 38]
+music: village
+ambience: village
+surface: grass
+spawns:
+  start: { pos: [34.5, -0.2], face: -1.571 }
+  plaza: { pos: [0.8, 3.6], face: 3.14 }
+  inn1: { pos: [-12, -3.4], face: 0 }
+  clinic: { pos: [10.5, -4.0], face: 0 }
+  grocery: { pos: [21, -3.8], face: 0 }
+  smithy: { pos: [12.5, 4.2], face: 3.14 }
+  wang: { pos: [-10, 4.6], face: 3.14 }
+  farmer: { pos: [12.9, 29], face: -1.571 }
+  shrine: { pos: [0, -19.8], face: 0 }
+  trail: { pos: [-20.4, -28.6], face: 0 }
+  bridge: { pos: [2.28, 12.4], face: 0 }
+places:
+  e4: { pos: [33.5, -0.2] }
+  gate: { pos: [27, 0.6], face: 1.571 }
+  e2: { pos: [20, 1.0] }
+  e1: { pos: [13, 1.1] }
+  pe: { pos: [7, 0.7] }
+  c0: { pos: [0.4, -0.2] }
+  pw: { pos: [-7, -0.6] }
+  w1: { pos: [-12, -1.2] }
+  w2: { pos: [-20, -1.0] }
+  w3: { pos: [-28, 0.2] }
+  w4: { pos: [-36, 0.4], face: -1.571 }
+  pn: { pos: [0.4, -6.8] }
+  st0: { pos: [0.4, -11.6] }
+  st1: { pos: [1.7, -18.6], face: 0 }
+  ps: { pos: [1.6, 5.6] }
+  s1: { pos: [2.3, 8.6] }
+  bn: { pos: [2.28, 12.1], face: 0 }
+  bm: { pos: [2.28, 17.95], face: -1.571 }
+  bs: { pos: [2.28, 24.0], face: 0 }
+  f1: { pos: [8, 24.8] }
+  tea1: { pos: [-3, 25.0], face: 0 }
+  tea2: { pos: [-8.6, 27.9], face: 0.4 }
+  tea3: { pos: [-1.5, 31.2], face: -0.5 }
+  p1: { pos: [31, 4.6] }
+  pier: { pos: [31, 14.4], face: 0 }
+  tr1: { pos: [-22.2, -4.5] }
+  tr2: { pos: [-22.6, -14] }
+  tr3: { pos: [-20.6, -24], face: 3.14 }
+  door_inn1: { pos: [-12, -3.7], face: 0 }
+  door_clinic: { pos: [10.5, -4.2], face: 0 }
+  door_grocery: { pos: [21, -4.1], face: 0 }
+  door_smithy: { pos: [12.5, 4.6], face: 3.14 }
+  door_wang: { pos: [-10, 4.9], face: 3.14 }
+  door_farmer: { pos: [13.1, 29], face: -1.571 }
+  door_shrine: { pos: [0, -20.4], face: 0 }
+  well_side: { pos: [3.2, -1.5], face: 3.0 }
+  chess_a: { pos: [-6.7, -2.1], face: 1.571, seat: true }
+  chess_b: { pos: [-4.5, -2.1], face: -1.6, seat: true }
+  stall_side: { pos: [6.6, 4.5], face: -2.5 }
+  stall_front: { pos: [4.4, 2.7], face: 0.7 }
+  herb_rack: { pos: [14.6, -4.0], face: 3.14 }
+  inn_front: { pos: [-9.6, -3.6], face: 0.3 }
+  shop_front: { pos: [23.4, -3.7], face: -0.4 }
+  anvil_side: { pos: [18.3, 5.0], face: 1.2 }
+  forge_side: { pos: [18.9, 6.3], face: 0 }
+  dummy_side: { pos: [24.0, 4.2], face: -1.3 }
+  wa: { pos: [-1.2, 10.2] }
+  wash: { pos: [-1.8, 13.5], face: 0 }
+  wang_yard: { pos: [-6.0, 5.2], face: 2.6 }
+  under_eaves: { pos: [-14.4, -4.2], face: 0 }
+  under_eaves2: { pos: [-15.6, -4.3], face: 0.2 }
+  bench_e: { pos: [8.6, -4.6], face: 0 }
+  hut_back: { pos: [-25.9, 9.6], face: -1.4 }
+links:
+  - [e4, gate]
+  - [gate, e2]
+  - [e2, e1]
+  - [e1, pe]
+  - [pe, c0]
+  - [c0, pw]
+  - [pw, w1]
+  - [w1, w2]
+  - [w2, w3]
+  - [w3, w4]
+  - [c0, pn]
+  - [pn, st0]
+  - [st0, st1]
+  - [st1, door_shrine]
+  - [c0, ps]
+  - [ps, s1]
+  - [s1, bn]
+  - [bn, bm]
+  - [bm, bs]
+  - [bs, f1]
+  - [f1, door_farmer]
+  - [bs, tea1]
+  - [tea1, tea2]
+  - [tea1, tea3]
+  - [gate, p1]
+  - [p1, pier]
+  - [w2, tr1]
+  - [tr1, tr2]
+  - [tr2, tr3]
+  - [w1, door_inn1]
+  - [e1, door_clinic]
+  - [e2, door_grocery]
+  - [e1, door_smithy]
+  - [pw, door_wang]
+  - [pe, well_side]
+  - [c0, well_side]
+  - [pw, chess_a]
+  - [c0, chess_b]
+  - [pe, stall_front]
+  - [e1, stall_side]
+  - [e1, herb_rack]
+  - [pw, inn_front]
+  - [w1, inn_front]
+  - [e2, shop_front]
+  - [e2, anvil_side]
+  - [anvil_side, forge_side]
+  - [e2, dummy_side]
+  - [s1, wa]
+  - [wa, wash]
+  - [door_wang, wang_yard]
+  - [w1, under_eaves]
+  - [w1, under_eaves2]
+  - [pe, bench_e]
+portals:
+  - { id: d_inn1, pos: [-12, -4.3], r: 1.5, label: 望雲客棧, to: [inn1, door] }
+  - { id: d_clinic, pos: [10.5, -4.9], r: 1.4, label: 回春堂, to: [clinic, door] }
+  - { id: d_grocery, pos: [21, -4.7], r: 1.4, label: 福記雜貨, to: [grocery, door] }
+  - { id: d_smithy, pos: [12.5, 5.2], r: 1.4, label: 鐵匠鋪, to: [smithy, door] }
+  - { id: d_wang, pos: [-10, 5.6], r: 1.4, label: 王家, to: [wang, door] }
+  - { id: d_farmer, pos: [13.8, 29], r: 1.4, label: 老農家, to: [farmer, door] }
+  - { id: d_shrine, pos: [0, -21.2], r: 1.6, label: 祠堂, to: [shrine, door] }
+  - { id: d_trail, pos: [-20.1, -31.6], r: 2.2, label: 望雲山道, to: [trail, village] }
+  - { id: d_w2, pos: [-22, 5.0], r: 1.3, label: 空屋, to: [village, plaza], locked: 門上掛著鎖，灰積了一層。窗紙是新破的。 }
+  - { id: d_e2, pos: [23.6, 6.6], r: 1.3, label: 貨郎的倉房, to: [village, plaza], locked: 門縫裡飄出乾茶葉的味道。鎖得很緊。 }
+layout:
+  buildings:
+    - { id: inn1, x: -12, z: -9.5, w: 12, d: 8, rot: 0, floors: 2, sign: 望雲客棧, style: inn, wall: '#d9cdb2', door: d_inn1 }
+    - { id: clinic, x: 10.5, z: -9, w: 8.5, d: 6.5, rot: 0, floors: 1, sign: 回春堂, style: shop, wall: '#dcd8c4', door: d_clinic }
+    - { id: grocery, x: 21, z: -8.5, w: 7, d: 6, rot: -0.04, floors: 1, sign: 福記, style: shop, wall: '#d8c8a4', door: d_grocery }
+    - { id: smithy, x: 12.5, z: 9, w: 8, d: 6, rot: 3.1416, floors: 1, sign: 鐵, style: smithy, wall: '#c9bda0', door: d_smithy }
+    - { id: wang, x: -10, z: 9.2, w: 7.5, d: 5.6, rot: 3.1416, floors: 1, style: home, wall: '#dfd2b6', door: d_wang }
+    - { id: house_w, x: -22, z: 8.5, w: 6.5, d: 5, rot: 3.09, floors: 1, style: home, wall: '#c8bfa8', door: d_w2 }
+    - { id: house_e, x: 23.6, z: 9.8, w: 6, d: 5, rot: 3.19, floors: 1, style: home, wall: '#d4c6a6', door: d_e2 }
+    - { id: farmer, x: 17, z: 29, w: 6.5, d: 5, rot: -1.5708, floors: 1, style: thatch, wall: '#c9b48c', door: d_farmer }
+    - { id: shrine, x: 0, z: -26, w: 11, d: 8, rot: 0, floors: 1, sign: 望雲祠, style: shrine, wall: '#cfc7b4', door: d_shrine }
+  props:
+    - { k: old_tree, x: -3.0, z: -3.6 }
+    - { k: well, x: 3.6, z: -3.2 }
+    - { k: stone_table, x: -5.6, z: -2.1 }
+    - { k: stone_stool, x: -6.7, z: -2.1 }
+    - { k: stone_stool, x: -4.5, z: -2.1 }
+    - { k: stall, x: 5.6, z: 3.9, rot: -2.4 }
+    - { k: paifang, x: 30, z: 0.15, rot: 1.5708 }
+    - { k: paifang_post, x: 30, z: 2.75 }
+    - { k: paifang_post, x: 30, z: -2.45 }
+    - { k: notice, x: 25.2, z: -2.7, rot: 0.2 }
+    - { k: stone_lantern, x: -6.8, z: 4.0 }
+    - { k: stone_lantern, x: 7.2, z: -3.4 }
+    - { k: stone_lantern, x: -2.6, z: -11.4 }
+    - { k: stone_lantern, x: 3.4, z: -11.4 }
+    - { k: stone_lantern, x: -0.2, z: 11.6 }
+    - { k: stone_lantern, x: 4.8, z: 11.6 }
+    - { k: stone_lantern, x: -3.4, z: -19.6 }
+    - { k: stone_lantern, x: 3.4, z: -19.6 }
+    - { k: bench, x: 8.6, z: -5.1, rot: 0 }
+    - { k: rack, x: 14.8, z: -5.0, rot: 0 }
+    - { k: rack, x: 6.3, z: -7.4, rot: 1.45 }
+    - { k: jars, x: 15.7, z: -7.4, rot: 1.5 }
+    - { k: jars, x: 24.9, z: -5.4, rot: 0.1 }
+    - { k: sacks, x: 17.2, z: -4.9, rot: 0.3 }
+    - { k: crate, x: 25.1, z: -6.8, rot: 0.2 }
+    - { k: forge, x: 19.0, z: 7.9, rot: 3.1416 }
+    - { k: anvil, x: 19.3, z: 5.2, rot: 0.4 }
+    - { k: weapon_rack, x: 16.9, z: 7.9, rot: 3.1416 }
+    - { k: grindstone, x: 20.9, z: 6.5, rot: -0.5 }
+    - { k: woodpile, x: 7.0, z: 9.6, rot: 1.5708 }
+    - { k: dummy, x: 22.6, z: 3.9, rot: -1.4 }
+    - { k: cart, x: 26.6, z: 4.3, rot: 0.5 }
+    - { k: woodpile, x: -4.9, z: 9.2, rot: 1.5708 }
+    - { k: jar, x: -14.4, z: 5.8 }
+    - { k: jar, x: -15.1, z: 6.5, s: 0.8 }
+    - { k: laundry, x: -16.6, z: 9.6, rot: 0.1 }
+    - { k: jars, x: -18.9, z: -6.2, rot: 0 }
+    - { k: bench, x: -7.0, z: -4.7, rot: 0 }
+    - { k: crate, x: -17.2, z: -4.5, rot: 0.3 }
+    - { k: crate, x: -18.1, z: -4.8, rot: -0.2 }
+    - { k: fence, x: -14.9, z: 12.4, rot: 0.05 }
+    - { k: fence, x: -12.8, z: 12.5, rot: 0 }
+    - { k: fence, x: -10.7, z: 12.5, rot: 0.03 }
+    - { k: fence, x: -8.6, z: 12.4, rot: -0.04 }
+    - { k: fence, x: -23.6, z: -26.4, rot: 0.1 }
+    - { k: fence, x: -25.7, z: -26.2, rot: 0.1 }
+    - { k: fence, x: -17.4, z: -26.5, rot: -0.08 }
+    - { k: gate_brush, x: -20.4, z: -26.6, rot: 0 }
+    - { k: boat, x: 33.4, z: 15.2, rot: 0.3 }
+    - { k: incense, x: 0, z: -18.9, s: 0.9 }
+    - { k: rock_m, x: -9.8, z: 14.2, rot: 1 }
+    - { k: rock_l, x: 7.6, z: 14.3, rot: 2 }
+    - { k: rock_m, x: 9.2, z: 13.7, rot: 0.4 }
+    - { k: rock_l, x: -5.2, z: 22.4, rot: 0.7 }
+    - { k: scarecrow, x: -11.6, z: 32.2, rot: 0.4 }
+    - { k: cart, x: 21.4, z: 25.4, rot: 1.9 }
+    - { k: jars, x: 14.2, z: 32.9, rot: -1.5708 }
+    - { k: woodpile, x: 17.6, z: 25.2, rot: 0.05 }
+  veg_patches: # 茶壟、菜園
+    - { k: tea, x0: -16, x1: 10, z0: 26, z1: 37.5 }
+    - { k: cabbage, x0: -14.6, x1: -7.6, z0: 12.9, z1: 13.3 }
+inspects:
+  - { id: notice, pos: [25.2, -2.2], label: 告示, dialogue: obj_notice }
+  - { id: willow, pos: [-8.6, 21.8], r: 1.8, label: 柳樹下, dialogue: obj_willow }
+  - { id: scarecrow, pos: [-11.6, 32.2], r: 1.5, label: 稻草人, dialogue: obj_scarecrow }
+  - { id: pier_jar, pos: [31.6, 16.2], r: 1.5, label: 漂來的酒罈, dialogue: obj_pier }
+  - { id: grave, pos: [8.6, -30.6], r: 1.8, label: 老梅樹下, dialogue: obj_grave }
+enemies:
+  - { id: gu1, kind: gu, pos: [2.28, 19.2], face: 3.14, when: { var: global.gu_duel, value: true } }
+  - { id: dummy1, kind: dummy, pos: [22.6, 3.9], face: -1.4 }
+pickups:
+  - { id: herb_v1, pos: [-29.2, 5.4], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 20 }
+  - { id: herb_v2, pos: [-24.6, 13.6], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 20 }
+  - { id: herb_v3, pos: [-25.4, -12.2], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 20 }
+  - { id: tea_p1, pos: [-5.4, 26.9], label: 茶青, look: tea, effects: [{ add_item: wild_tea }], when: { and: [{ quest: tea, stage: active }, { var: npc.farmer_ok, value: true }] } }
+  - { id: tea_p2, pos: [-10.8, 30.0], label: 茶青, look: tea, effects: [{ add_item: wild_tea }], when: { and: [{ quest: tea, stage: active }, { var: npc.farmer_ok, value: true }] } }
+  - { id: tea_p3, pos: [3.6, 30.1], label: 茶青, look: tea, effects: [{ add_item: wild_tea }], when: { and: [{ quest: tea, stage: active }, { var: npc.farmer_ok, value: true }] } }
+  - { id: strip_v, pos: [-28.4, 11.8], label: 細竹, look: bamboo, effects: [{ add_item: bamboo_strip }, { quest_stage: [kite, strips] }], when: { and: [{ quest: kite, stage: active }, { var: npc.scholar_kite, value: true }] } }
+  - { id: ore_v1, pos: [10.8, 13.4], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore }] }
+  - { id: ore_v2, pos: [-20.5, 13.8], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore }] }
+shots:
+  plaza_low: { eye: [8.6, 1.7, 8.2], look: [-6, 3.2, -6], fov: 50 }
+  gate: { eye: [38, 2.6, 2.6], look: [22, 2.6, -1.2], fov: 48, player: [32.5, 0, -1.571] }
+  street: { eye: [16, 2.2, 2.6], look: [-6, 3.0, -4], fov: 46 }
+  inn_front: { eye: [-7.5, 1.9, 3.6], look: [-13, 3.8, -7], fov: 54 }
+  bridge: { eye: [-4.6, 1.9, 11.4], look: [4.6, 0.6, 19.2], fov: 52 }
+  overview: { eye: [30, 26, 40], look: [-2, 0, -4], fov: 42 }
+  shrine: { eye: [4.2, 2.2, -7.4], look: [0, 4.6, -26], fov: 50 }
+  smithy: { eye: [23.8, 2.0, 1.4], look: [15.5, 2.0, 9.0], fov: 52 }
+  tea: { eye: [3.5, 4.6, 22.8], look: [-8, 1.6, 34], fov: 50 }

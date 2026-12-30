@@ -5,6 +5,15 @@
 拆分、檔案不重疊；整合 / 驗收串行。完成後把任務移到
 「已完成」並附證據連結（截圖 / 預覽 URL / 測試輸出）。
 
+## 進行中
+
+### [~] 望雲村正式版（`games/wangyun-village/`）
+- 目標：把 v13 改造成可從標題玩到結局的水墨武俠 RPG。
+- 驗收：`games/wangyun-village/BRIEF.md` 第 4 節逐條有證據或標「未達標」。
+- 檔案範圍：`games/wangyun-village/`、`.github/workflows/wangyun-village.yml`
+- 進度：`games/wangyun-village/PROGRESS.md`；分支 `task/wangyun-*`
+- 領取：Claude Code，2026-12-28
+
 ## 待領取
 
 ### [ ] 手機直式響應式修復（v12 面板裁切）

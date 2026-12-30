@@ -11,6 +11,11 @@
 並使用技能；拼裝成一個遊戲的形狀。驗收四組（世界/主角/
 系統/協作）全過才算結束，細項在 goal-charter.md。
 
+## 正式版（2026-12-29 起）
+`games/wangyun-village/` 是把 v13 重寫成的正式版：Vite + TypeScript +
+three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。接手先讀
+該目錄的 `PROGRESS.md`。`experiments/` 保留原樣，只當參考。
+
 ## 架構地圖
 ### 村莊版本演進（experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）
 - v2 地面 splat+水體 shader+植被合併（清晨色板定調）

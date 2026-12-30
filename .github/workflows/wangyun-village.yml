@@ -1,0 +1,30 @@
+name: wangyun-village
+on:
+  push:
+    branches: [main]
+    paths: ['games/wangyun-village/**', '.github/workflows/wangyun-village.yml']
+  pull_request:
+    paths: ['games/wangyun-village/**', '.github/workflows/wangyun-village.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wangyun-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: games/wangyun-village
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/wangyun-village/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

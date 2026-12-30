@@ -1,0 +1,70 @@
+// 地面：高度網格＋多層混合（草、土、石、泥、落葉、崖）；河水；草叢實例。
+import * as THREE from 'three';
+import type { Zone } from '../data/schema.ts';
+import type { ZoneLayout } from '../sim/layout.ts';
+import { ARENA, RIVER_HALF, STEPS, fbm, riverC, roadEW, roadNS, smooth, trailNearest, trailX, TRAIL_HALF, CLEARINGS } from '../sim/terrain.ts';
+import { LAYER as L } from './layers.ts';
+import { patch, U } from './shared.ts';
+import { TILE_PARS } from './tilemat.ts';
+
+export const WATER_Y = -0.62;
+type W4 = [number, number, number, number]; // 土、石、泥、落葉
+const gaussAt = (x: number, z: number, cx: number, cz: number, r: number) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
+export function splat(kind: string, x: number, z: number, lay: ZoneLayout): W4 {
+  const n = fbm(x * 0.55 + 3, z * 0.55), n2 = fbm(x * 0.16, z * 0.16 + 9);
+  if (kind === 'village') {
+    const e = (n - 0.5) * 2.2, road = 1 - smooth(1.7, 2.9, Math.abs(z - roadEW(x)) + e * 0.6), ns = z > 0 && z < 26 ? 1 - smooth(1.2, 2.2, Math.abs(x - roadNS(z)) + e * 0.5) : 0, tr = z < 0 ? 1 - smooth(0.7, 1.7, Math.abs(x - trailX(z)) + e * 0.5) : 0, pier = x > 26 && z > 0 && z < 13 ? 1 - smooth(0.8, 1.8, Math.abs(x - 31) + e * 0.4) : 0;
+    let yard = 0; for (const b of lay.buildings) { const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z, u = dx * c - dz * s, v = dx * s + dz * c; yard = Math.max(yard, (1 - smooth(0.4, 2.2, Math.max(Math.abs(u) - b.w / 2 - 0.4, Math.abs(v) - b.d / 2 - 0.9) + e * 0.7)) * (b.style === 'shrine' ? 0.3 : 0.9)); }
+    const plaza = 1 - smooth(5.9, 7.4, Math.hypot(x, z) + e * 0.8), walk = Math.abs(x - STEPS.x) < 4 && z < -4 && z > -13 ? 1 - smooth(1.4, 2.0, Math.abs(x - STEPS.x) + e * 0.3) : 0, up = z < -18 && z > -22.5 ? 1 - smooth(4.2, 6.5, Math.abs(x) + e) : 0;
+    const rd = Math.abs(z - riverC(x)), mud = 1 - smooth(RIVER_HALF - 0.2, RIVER_HALF + 1.7, rd + e * 0.6), tea = z > 24.5 && z < 38 && x > -17 && x < 11 ? 0.55 : 0, forest = Math.max(gaussAt(x, z, -33, 9, 8), gaussAt(x, z, 13, -27, 8), gaussAt(x, z, -11, -28, 6), gaussAt(x, z, -31, -20, 9), smooth(38, 46, Math.abs(x)), smooth(-32, -38, z)) * (0.6 + n);
+    return [Math.min(1, Math.max(road, ns, tr, pier, yard * 0.85, tea)), Math.max(plaza, walk, up), mud, Math.min(1, forest)];
+  }
+  if (kind === 'trail') { const d = trailNearest(x, z).d, e = (n - 0.5) * 2.4, p = 1 - smooth(0.8, TRAIL_HALF + 0.2, d + e * 0.7), st = smooth(-46, -52, z) * (1 - smooth(1.6, 3.4, d + e)), sp = gaussAt(x, z, -16.6, 18.2, 2.4), camp = 1 - smooth(6, 9.5, Math.hypot(x + 8, z + 28) + e); void CLEARINGS; return [Math.max(p, camp), st, sp, Math.min(1, smooth(0.35, 0.7, n2 + 0.2) * 0.9)]; }
+  const r = Math.hypot(x, z), ring = Math.abs(((r + 0.4) % 5.2) - 2.6); return [smooth(0.62, 0.72, n) * 0.6, 1 - smooth(ARENA.r - 1.5, ARENA.r + 0.6, r + (n - 0.5) * 3) * 0.9, 0, ring < 0.2 ? 0.2 : 0.35 * smooth(0.5, 0.8, n2)];
+}
+export function groundMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, kind: string): THREE.MeshStandardMaterial {
+  const base = kind === 'arena' ? 'rock' : kind === 'trail' ? 'forest' : 'grass', stone = kind === 'arena' ? 'flag' : kind === 'trail' ? 'block' : 'crazy', cl = 'cliff', mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  return patch(mat, {
+    key: 'ground' + kind, uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet },
+    vPars: 'attribute vec4 aS; varying vec4 vS; varying vec3 vNw;', vMain: 'vS=aS; vNw=mat3(modelMatrix)*objectNormal;',
+    fPars: /* glsl */`${TILE_PARS} uniform float uWet; varying vec4 vS; varying vec3 vNw; vec2 tNxy; float tR,tPud; vec2 gU;
+void lay(float l,vec2 uv,float w,inout vec4 A,inout vec2 N,inout float H){ if(w<=.004) return; vec4 a=texture(tA,vec3(uv,l)); vec2 n=texture(tN,vec3(uv,l)).ra*2.-1.; float h=w+ (dot(a.rgb,vec3(.6,1.1,.3))-.35)*.55*w; float k=clamp((h-H*.0-(1.-w)*.55)*3.2,0.,1.)*step(.01,w); k=smoothstep(0.,1.,k); A=mix(A,a,k); N=mix(N,n,k); }`,
+    fMap: /* glsl */`{ vec2 p=vW.xz; vec3 nw=normalize(vNw); float big=fbm3(p*.12+5.), mid=fbm3(p*.75+2.);
+  vec4 A=texture(tA,vec3(p/2.6,${L[base]}.)); vec4 A2=texture(tA,vec3(mat2(.8,.6,-.6,.8)*p/5.3,${L[base]}.)); float mm=smoothstep(.35,.65,vn(p*.31)); A=mix(A,A2,mm*.7); vec2 N=texture(tN,vec3(p/2.6,${L[base]}.)).ra*2.-1.; float H=0.;
+  ${kind === 'village' ? 'A.rgb*=mix(vec3(.80,.94,.62),vec3(1.18,1.12,.80),smoothstep(.3,.7,big));' : kind === 'arena' ? 'A.rgb*=vec3(.86,.88,.9);' : 'A.rgb*=mix(vec3(.82,.92,.72),vec3(1.1,1.04,.86),big);'}
+  lay(${L.litter}.,p/3.2,vS.w,A,N,H); lay(${kind === 'village' ? L.path : L.dirt}.,p/3.1,vS.x,A,N,H); lay(${L.silt}.,p/3.,vS.z*.8,A,N,H); lay(${L.pebble}.,p/2.,smoothstep(.55,1.,vS.z)*.9,A,N,H); lay(${L[stone]}.,p/${kind === 'arena' ? '3.' : '3.2'},vS.y,A,N,H);
+  float steep=smoothstep(.80,.62,nw.y+ (mid-.5)*.16); if(steep>.01){ vec3 b=abs(nw); vec2 q=b.x>b.z? vW.zy:vW.xy; vec4 c=texture(tA,vec3(q/3.6,${L[cl]}.)); vec2 cn=texture(tN,vec3(q/3.6,${L[cl]}.)).ra*2.-1.; float ms=smoothstep(.5,.7,mid+nw.y*.3); c.rgb=mix(c.rgb*vec3(.62,.64,.62),vec3(.09,.115,.045),ms*.5); A=mix(A,c,steep); N=mix(N,cn,steep); }
+  ${kind === 'arena' ? 'float rr=length(p); if(rr<17.4){ float bnd=smoothstep(.34,.28,abs(rr-7.2))+smoothstep(.30,.24,abs(rr-14.6))+smoothstep(2.35,2.28,rr)*.6; vec4 bc=texture(tA,vec3(vec2(atan(p.x,p.y)*rr/1.6,rr/1.6),'+L.block+'.)); A.rgb=mix(A.rgb,bc.rgb*vec3(.62,.66,.70),clamp(bnd,0.,1.)); float cr=abs(vn(p*.42+3.)-.5); A.rgb*=mix(.45,1.,smoothstep(.0,.022,cr+ (vn(p*3.)-.5)*.012)); float mo=smoothstep(.52,.72,fbm3(p*.5+20.)+.18*smoothstep(8.,17.,rr)); A.rgb=mix(A.rgb,vec3(.055,.075,.035),mo*.62); }' : ''}
+  float ed=vS.x*(1.-vS.x)*4.; A.rgb*=1.-.22*ed*mid; A.rgb*=.80+.42*big; tNxy=N; tR=A.a; tPud=uWet*smoothstep(.56,.66,fbm3(p*.42+31.)*(.72+.5*max(vS.x,vS.y)))*smoothstep(.93,.98,nw.y); A.rgb*=1.-.45*uWet; A.rgb=mix(A.rgb,A.rgb*.42,tPud); diffuseColor.rgb=A.rgb; gU=p/3.; }`,
+    fRough: 'roughnessFactor=mix(clamp(tR,.35,1.),mix(.42,.05,tPud),uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,gU,tNxy*(1.-tPud),.9);',
+  });
+}
+export function buildGround(zone: Zone, lay: ZoneLayout, tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.Mesh[] {
+  const [x0, z0, x1, z1] = zone.bounds, kind = zone.kind, m = kind === 'village' ? 34 : kind === 'trail' ? 26 : 26, step = kind === 'arena' ? 0.4 : 0.55, X0 = x0 - m, Z0 = z0 - m, w = x1 - x0 + m * 2, d = z1 - z0 + m * 2, mat = groundMaterial(tiles, kind), out: THREE.Mesh[] = [];
+  // 近處細、外圍粗：以非均勻座標軸達成
+  const axis = (a: number, b: number, lo: number, hi: number) => { const r: number[] = []; let x = a; while (x < b) { r.push(x); const o = Math.max(0, lo - x, x - hi); x += step * (1 + Math.min(4, o * 0.16)); } r.push(b); return r; };
+  const xs = axis(X0, X0 + w, x0, x1), zs = axis(Z0, Z0 + d, z0, z1), nx = xs.length, nz = zs.length, tile = 64;
+  for (let bz = 0; bz < nz - 1; bz += tile) for (let bx = 0; bx < nx - 1; bx += tile) {
+    const cx = Math.min(tile, nx - 1 - bx), cz = Math.min(tile, nz - 1 - bz), n = (cx + 1) * (cz + 1), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), sp = new Uint8Array(n * 4), idx: number[] = [], e = 0.25;
+    for (let j = 0, i = 0; j <= cz; j++) for (let k = 0; k <= cx; k++, i++) {
+      const x = xs[bx + k]!, z = zs[bz + j]!, g = lay.terrain.ground, y = g(x, z); pos.set([x, y, z], i * 3); const v = new THREE.Vector3(g(x - e, z) - g(x + e, z), 2 * e, g(x, z - e) - g(x, z + e)).normalize(); nrm.set([v.x, v.y, v.z], i * 3); const s = splat(kind, x, z, lay); sp.set(s.map(q => Math.max(0, Math.min(255, q * 255))), i * 4);
+      if (j < cz && k < cx) { const a = i, b = i + cx + 1; (k + j) % 2 ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setAttribute('aS', new THREE.BufferAttribute(sp, 4, true)); geo.setIndex(idx); geo.computeBoundingSphere(); const me = new THREE.Mesh(geo, mat); me.receiveShadow = true; me.castShadow = kind !== 'village'; out.push(me);
+  }
+  return out;
+}
+/** 河面：順流的細波、岸邊浮沫、隨水深加濃。 */
+export function buildRiver(lay: ZoneLayout): THREE.Mesh {
+  const nu = 150, nv = 14, pos: number[] = [], dep: number[] = [], fl: number[] = [], idx: number[] = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const x = -74 + 148 * i / nu, z = riverC(x) + (j / nv * 2 - 1) * 5.0; pos.push(x, WATER_Y, z); dep.push(WATER_Y - lay.terrain.ground(x, z)); const s = Math.cos(x * 0.11) * 0.198; fl.push(1 / Math.hypot(1, s), s / Math.hypot(1, s)); if (i < nu && j < nv) { const a = i * (nv + 1) + j; idx.push(a, a + 1, a + nv + 2, a, a + nv + 2, a + nv + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 1)); g.setAttribute('aF', new THREE.Float32BufferAttribute(fl, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, waterMaterial()); m.receiveShadow = true; m.renderOrder = 2; return m;
+}
+export function waterMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.07, metalness: 0, transparent: true, envMapIntensity: 1.25 });
+  return patch(mat, { key: 'water', uniforms: { uRainK: U.uWet }, vPars: 'attribute float aD; attribute vec2 aF; varying float vDp; varying vec2 vF;', vMain: 'vDp=aD; vF=aF;', fPars: 'varying float vDp; varying vec2 vF; uniform float uRainK; vec2 wN; float wF; float hW(vec2 p){ return vn(p*vec2(1.1,2.3))*.55+vn(p*vec2(2.9,4.7)+3.1)*.3+vn(p*vec2(6.,9.)+7.7)*.15; }',
+    fMap: /* glsl */`{ vec2 f=vF; vec2 q=vec2(dot(vW.xz,f),dot(vW.xz,vec2(-f.y,f.x))); float t=uTime*.55; vec2 a=q-vec2(t,0.),b=q*1.7-vec2(t*1.5,.3*sin(t)); float e=.07; float h0=hW(a)+.6*hW(b),hx=hW(a+vec2(e,0.))+.6*hW(b+vec2(e,0.)),hy=hW(a+vec2(0.,e))+.6*hW(b+vec2(0.,e)); wN=vec2(h0-hx,h0-hy)/e*.055*smoothstep(60.,6.,length(vW-uEye)); wN=mat2(f.x,f.y,-f.y,f.x)*wN;
+  if(uRainK>.05){ vec2 c=floor(vW.xz*3.),r=fract(vW.xz*3.)-.5; float k=h21(c),ph=fract(uTime*1.3+k); float d=length(r-(vec2(h21(c+3.),h21(c+5.))-.5)*.5); wN+=normalize(r+1e-4)*sin(d*50.-ph*30.)*smoothstep(.5*ph+.02,.5*ph-.06,d)*(1.-ph)*.35*uRainK; }
+  float dp=max(vDp,0.); vec3 deep=vec3(.020,.050,.046),shal=vec3(.085,.115,.070); diffuseColor.rgb=mix(shal,deep,smoothstep(0.,.75,dp)); float sh=vn(vec2(q.x*1.4-t*1.8,q.y*5.)); wF=smoothstep(.17,.02,dp+ (sh-.5)*.12)*smoothstep(.35,.75,sh)*.55; float cres=smoothstep(.84,.95,hW(a*.9+vec2(9.,1.)))*.10; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.76),wF+cres); diffuseColor.a=smoothstep(-.02,.13,dp)*mix(.72,.97,smoothstep(0.,.6,dp)); }`,
+    fRough: 'roughnessFactor=mix(.06,.6,wF);', fNormal: 'normal=normalize((viewMatrix*vec4(normalize(vec3(wN.x,1.,wN.y)),0.)).xyz);' });
+}

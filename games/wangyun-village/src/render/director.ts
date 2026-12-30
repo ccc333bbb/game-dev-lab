@@ -1,0 +1,137 @@
+// 導演：把核心狀態與戰鬥模擬映成畫面。只讀狀態；位置在兩個模擬幀之間內插。
+import * as THREE from 'three';
+import type { GameData } from '../data/schema.ts';
+import type { Actor, Battle, BattleEvent } from '../sim/battle.ts';
+import { rainAmount, timeOfDay } from '../sim/clock.ts';
+import type { GameCore } from '../sim/core.ts';
+import { evalCondition } from '../sim/dsl.ts';
+import { npcPose, type NpcPose } from '../sim/schedule.ts';
+import { Beast, type CharLib, Human, loadChars } from './actors.ts';
+import type { Assets } from './assets.ts';
+import { Rig } from './camera.ts';
+import { Critters } from './critters.ts';
+import type { Doll } from './doll.ts';
+import type { Gfx } from './gfx.ts';
+import { pickupMesh } from './pickups.ts';
+import { U } from './shared.ts';
+import { COLD_C, GOLD, INK, RED, SPARK, Vfx } from './vfx.ts';
+import { LampPool, type Lib, loadLib, ZoneView } from './zoneview.ts';
+
+export interface FrameInput { dt: number; alpha: number; clock: number; battle: Battle | null; lock: string | null; talking: string | null; heroTalk: boolean; auto: boolean; paused: boolean; heroAct?: string | null }
+interface NpcView { h: Human; x: number; z: number; face: number; vx: number; vz: number; pose: NpcPose | null; seen: boolean }
+type FoeView = { h: Human | Beast | null; fade: number; dead: number };
+const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const SWORD_BY_FOE: Record<string, string> = { gu: 'gu', lu: 'lu' };
+export const FOE_MODEL: Record<string, 'human' | 'beast' | 'none'> = { wolf: 'beast', boar: 'beast', blade: 'human', archer: 'human', wraith: 'human', gu: 'human', shigan: 'human', lu: 'human', dummy: 'none' };
+const TRAILS: Record<string, [readonly [number, number, number], number]> = { slash: [[0.80, 0.86, 0.88], 0.85], slash_big: [[0.92, 0.93, 0.90], 1], thrust: [[0.85, 0.9, 0.92], 0.8], wind: [[0.62, 0.95, 0.80], 1], water: [[0.55, 0.85, 1.0], 1], fire: [[1.0, 0.55, 0.2], 1], thunder: [[0.75, 0.85, 1.0], 1], slash_cold: [[0.70, 1.0, 1.15], 1], slash_boss: [[0.80, 1.1, 1.25], 1.1], mist_blade: [[0.70, 1.0, 1.15], 1] };
+/** 進場景前要備妥的角色；村內其餘在背景補齊。 */
+export const CAST: Record<string, string[]> = { village: [], trail: ['wolf', 'boar', 'blade', 'archer', 'wraith', 'shigan'], arena: ['lu', 'wraith'] };
+export class Director {
+  rig: Rig; view: ZoneView | null = null; lib!: Lib; chars!: CharLib; vfx!: Vfx; lamps!: LampPool; hero!: Human; private heroSkin = ''; npcs = new Map<string, NpcView>(); foes = new Map<string, FoeView>(); private views = new Map<string, ZoneView>(); private pick = new Map<string, THREE.Object3D>(); private cr: Critters | null = null; private prev = new Map<string, [number, number, number]>(); private heroPos = new THREE.Vector3(); private heroVel = new THREE.Vector3(); private wind = 1; private gust = 0; rain = 0; hourOverride: number | null = null; private pickKey = ''; private loading = new Set<string>(); private gearKey = ''; private inFightT = 0; private stepPh = 0; onStep: ((surface: string, run: boolean) => void) | null = null; private slow = 1; private slowT = 0; private dummyT = new Map<THREE.Mesh, number>(); quiet = false; shotHour = false; private tmp = new THREE.Vector3(); showHero = true; doll: Doll | null = null; dollOn = false;
+  constructor(public gfx: Gfx, public assets: Assets, public data: GameData) { this.rig = new Rig(gfx.camera); }
+  async load(first: string[], progress: (k: number) => void) {
+    let n = 0; const tick = <T>(p: Promise<T>) => p.then(v => { progress(++n / 3); return v; }); const [lib, chars] = await Promise.all([tick(loadLib(this.assets, this.gfx)), tick(loadChars(this.assets, first))]); this.lib = lib; this.chars = chars; this.lamps = new LampPool(this.gfx.scene, this.gfx); this.vfx = new Vfx(chars.held); this.gfx.scene.add(this.vfx.group); progress(1);
+  }
+  async ensure(ids: string[]) { await Promise.all(ids.map(i => this.chars.get(i))); }
+  private want(id: string) { if (this.chars.have(id) || this.loading.has(id)) return; this.loading.add(id); void this.chars.get(id).catch(() => undefined).finally(() => this.loading.delete(id)); }
+  // ---------- 場景 ----------
+  enter(zone: string) {
+    if (this.view?.id === zone) { this.reset(); return; } if (this.view) this.view.group.visible = false; let v = this.views.get(zone); if (!v) { v = new ZoneView(zone, this.data.zones[zone]!, this.lib, this.gfx); this.gfx.scene.add(v.group); this.views.set(zone, v); if (this.views.size > 4) for (const [k, o] of this.views) if (k !== zone && k !== 'village' && o !== this.view) { o.dispose(); this.views.delete(k); break; } }
+    this.view = v; this.rig.veils = v.cloths; v.group.visible = true; this.vfx.ground = v.space.height; this.reset(); this.cr?.dispose(); this.cr = v.indoor ? null : new Critters(this.chars, v, this.want.bind(this)); if (this.cr) v.group.add(this.cr.group);
+  }
+  private reset() { for (const f of this.foes.values()) f.h?.dispose(); this.foes.clear(); this.vfx.clear(); this.prev.clear(); for (const o of this.pick.values()) o.removeFromParent(); this.pick.clear(); this.pickKey = ''; for (const n of this.npcs.values()) { n.seen = false; n.h.body.root.visible = false; } this.rig.cut(); this.hero?.body.teleport(); this.heroVel.set(0, 0, 0); }
+  // ---------- 主角外觀 ----------
+  async dress(core: GameCore) {
+    const e = core.state.equipment, skin = e.body === 'mianpao' ? 'hero_mianpao' : e.body === 'xuanyi' ? 'hero_xuanyi' : 'hero', key = JSON.stringify(e); if (key === this.gearKey) return; this.gearKey = key; const need = [skin, ...(e.back === 'suoyi' ? ['gear_suoyi'] : []), ...(e.head === 'douli' ? ['gear_douli'] : [])]; await this.ensure(need); if (key !== this.gearKey) return;
+    if (this.heroSkin !== skin) { this.hero?.dispose(); this.hero = new Human(this.chars, skin, this.chars.have(skin)!); this.heroSkin = skin; this.gfx.scene.add(this.hero.body.root); } dressHuman(this.hero, this.chars, e);
+  }
+  // ---------- 每幀 ----------
+  capture(b: Battle) { const put = (a: Actor) => { const p = this.prev.get(a.id); if (p) { p[0] = a.x; p[1] = a.z; p[2] = a.face; } else this.prev.set(a.id, [a.x, a.z, a.face]); }; put(b.player); for (const f of b.foes) put(f); }
+  private lerp(a: Actor, k: number): [number, number, number] { const p = this.prev.get(a.id); if (!p || Math.hypot(p[0] - a.x, p[1] - a.z) > 2.2) return [a.x, a.z, a.face]; return [p[0] + (a.x - p[0]) * k, p[1] + (a.z - p[1]) * k, p[2] + angDiff(p[2], a.face) * k]; }
+  /** 命中時的短暫慢放倍率，由主迴圈套在模擬時間上。 */
+  get timeScale() { return this.slow; }
+  slowmo(k: number, s: number) { this.slow = k; this.slowT = s; }
+  frame(core: GameCore, o: FrameInput) {
+    const v = this.view!, s = core.state, dt = o.dt, zone = this.data.zones[v.id]!, G = v.space.height, hour = this.hourOverride ?? timeOfDay(o.clock) / 60; this.rain = rainAmount(o.clock); if (this.slowT > 0 && (this.slowT -= dt) <= 0) this.slow = 1;
+    U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, v.look);
+    // 主角
+    const b = o.battle; let hx = s.pos[0], hz = s.pos[1], hf = s.face; if (b) { [hx, hz, hf] = this.lerp(b.player, o.alpha); } const hy = G(hx, hz) + (this.seatOf(o) ? 0 : 0); this.heroPos.set(hx, hy, hz); this.heroVel.set(b?.player.vx ?? 0, 0, b?.player.vz ?? 0); const fight = !!b?.inCombat; this.inFightT = fight || b?.player.state === 'attack' || b?.player.state === 'guard' ? 2.6 : Math.max(0, this.inFightT - dt);
+    const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live({ ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
+    U.uHero.value.copy(this.heroPos);
+    if (b) this.drawFoes(b, o, dt * (o.paused ? 0.0001 : this.slow), G); this.drawNpcs(core, o, dt, G, v); this.drawPickups(core, v); this.cr?.update(dt, this.heroPos, hour, this.rain, this.gfx.camera);
+    // 劍光
+    if (b && this.showHero) { this.trailOf('player', b.player, H); for (const f of b.foes) { const q = this.foes.get(f.id); if (q?.h instanceof Human) this.trailOf(f.id, f, q.h); } this.vfx.projectiles(b.projectiles, o.paused ? 0 : o.alpha); this.vfx.hazards(b.hazards, dt); } this.vfx.update(dt * (o.paused ? 0.2 : this.slow));
+    for (const m of v.dummies) { const k = this.dummyT.get(m) ?? 9; if (k < 2) { this.dummyT.set(m, k + dt); m.rotation.z = Math.sin(k * 26) * 0.09 * Math.exp(-k * 4.5); m.rotation.x = Math.cos(k * 21) * 0.05 * Math.exp(-k * 4.5); } }
+    const lock = o.lock && b?.find(o.lock) ? this.at(o.lock, 0, new THREE.Vector3()) : null; this.rig.update(dt, this.heroPos, this.heroVel, { lock, space: v.space, ground: G, zone, fight, auto: o.auto, height: H.body.height }); const c = this.gfx.camera; const near = c.position.distanceTo(this.tmp.copy(this.heroPos).setY(hy + 1.3)); if (this.rig.mode === 'follow') H.body.root.visible = this.showHero && near > 0.72;
+    v.update(c, this.heroPos, this.rain); this.lamps.update(v.lamps, c.position, this.heroPos, dt); this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5);
+  }
+  private seatOf(_o: FrameInput) { return null; }
+  private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz); if (!on || sp < 0.5) { this.stepPh = 0.35; return; } this.stepPh += dt * (sp > 2.6 ? sp / 1.55 : sp / 0.72); if (this.stepPh >= 1) { this.stepPh -= 1; const run = sp > 2.6; this.onStep?.(surface, run); if (run && U.uWet.value < 0.4 && !this.view!.indoor) this.vfx.dust(d.x - d.vx * 0.05, d.z - d.vz * 0.05, 2, 0.4, 0.26); else if (U.uWet.value >= 0.4) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.vfx.parts.emit(4, d.x, this.view!.space.height(d.x, d.z) + 0.04, d.z, Math.cos(a) * 0.9, 1.3, Math.sin(a) * 0.9, 0.3, 0.05, [0.7, 0.8, 0.85], 0.7, 9); } } }
+  private trailOf(id: string, a: Actor, h: Human) { const m = a.move, on = a.state === 'attack' && !!m && a.t > a.startup - 3 && a.t <= a.startup + m.active + 2; const key = m?.vfx ?? 'slash', tr = TRAILS[key] ?? TRAILS.slash!; if (!on && !this.vfx.trails.has(id)) return; if (h.sword || h.bladeLen) this.vfx.trail(id, h.swordBase, h.swordTip, on && !['kick', 'bow', 'cast_ground'].includes(m!.anim), tr[0], tr[1]); }
+  // ---------- 敵人 ----------
+  private makeFoe(a: Actor): FoeView | null {
+    const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0 };
+  }
+  private drawFoes(b: Battle, o: FrameInput, dt: number, G: (x: number, z: number) => number) {
+    const seen = new Set<string>(); for (const a of b.foes) {
+      seen.add(a.id); let q = this.foes.get(a.id); if (!q) { const n = this.makeFoe(a); if (!n) continue; q = n; this.foes.set(a.id, q); } if (!q.h) continue; const [x, z, f] = this.lerp(a, o.alpha), y = G(x, z), dist = Math.hypot(x - this.heroPos.x, z - this.heroPos.z), h = q.h; h.body.root.visible = dist < 52; if (!h.body.root.visible) continue; if (h instanceof Human) { h.body.setLod(dist > this.gfx.spec.lod * 0.7); h.body.look = a.alert && a.state !== 'dead' ? this.hero.head(new THREE.Vector3()) : null; h.body.cloth = dist < 16; }
+      const d = { x, y, z, face: f, vx: a.vx, vz: a.vz }; h.fight(a, d, dt, G, a.alert || a.state === 'attack'); if (a.state === 'dead') q.dead += dt; const gone = a.state === 'dead' ? Math.max(0, (q.dead - 1.7) / 1.5) : 0, vis = Math.min(1, a.visible); q.fade += (vis - q.fade) * Math.min(1, dt * 9); const dis = Math.max(gone, 1 - q.fade), D = h instanceof Human ? h.body.cm.dis : h.dis, hit = h instanceof Human ? h.body.cm.hit : h.hit; D.value = Math.min(1, dis); hit.value.w = Math.max(0, hit.value.w - dt * 7); if (gone > 0.02 && gone < 0.9 && Math.random() < dt * 34) this.vfx.mist(x, y + 0.4, z, 1, 0.5, INK); if (a.kind === 'wraith' && a.state !== 'dead' && Math.random() < dt * 7) this.vfx.mist(x, y + 0.5 + Math.random() * 0.8, z, 1, 0.4, [0.30, 0.37, 0.41]);
+      if (a.kind === 'lu' && a.phase > 0 && Math.random() < dt * 9 * a.phase) this.vfx.parts.emit(5, x + (Math.random() - 0.5) * 0.9, y + Math.random() * 1.7, z + (Math.random() - 0.5) * 0.9, 0, 0.8, 0, 0.8, 0.14, COLD_C, 0.7);
+    } for (const [k, q] of this.foes) if (!seen.has(k)) { q.h?.dispose(); this.foes.delete(k); }
+  }
+  // ---------- 村民 ----------
+  private drawNpcs(core: GameCore, o: FrameInput, dt: number, G: (x: number, z: number) => number, v: ZoneView) {
+    for (const id of Object.keys(this.data.npcs)) {
+      const p = o.battle?.foes.some(f => f.kind === id && f.state !== 'dead') ? null : npcPose(this.data, id, core.state, o.clock); let n = this.npcs.get(id); if (!p || p.zone !== v.id) { if (n) { n.h.body.root.visible = false; n.seen = false; n.pose = p; } continue; }
+      const dist = Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z); if (!n) { if (dist > 46) continue; const g = this.chars.have(id); if (!g) { this.want(id); continue; } const h = new Human(this.chars, id, g); armFoe(h, id, SWORD_BY_FOE[id]); n = { h, x: p.x, z: p.z, face: p.face, vx: 0, vz: 0, pose: p, seen: false }; this.npcs.set(id, n); this.gfx.scene.add(h.body.root); }
+      const talk = o.talking === id; if (!n.seen || Math.hypot(n.x - p.x, n.z - p.z) > 2.5) { n.x = p.x; n.z = p.z; n.face = p.face; n.h.body.teleport(); n.seen = true; } n.pose = p; n.h.body.root.visible = dist < 46; if (!n.h.body.root.visible) { n.x = p.x; n.z = p.z; continue; } const px = n.x, pz = n.z, k = Math.min(1, dt * 10); if (!talk) { n.x += (p.x - n.x) * k; n.z += (p.z - n.z) * k; } const vx = dt > 0 ? (n.x - px) / dt : 0, vz = dt > 0 ? (n.z - pz) / dt : 0; n.vx += (vx - n.vx) * Math.min(1, dt * 8); n.vz += (vz - n.vz) * Math.min(1, dt * 8); const place = this.data.zones[p.zone]!.places[p.place.split('.').pop()!], seat = !p.moving && !!place?.seat; const want = talk && !seat ? Math.atan2(this.heroPos.x - n.x, this.heroPos.z - n.z) : p.face; n.face += angDiff(n.face, want) * Math.min(1, dt * (talk ? 6 : 8)); const y = G(n.x, n.z) + (place?.y ?? 0) * (p.moving ? 0 : 1);
+      n.h.body.setLod(dist > this.gfx.spec.lod * 0.62); n.h.body.cloth = dist < 13; const near = dist < 4.2; n.h.body.look = near || talk ? this.hero.head(new THREE.Vector3()) : null; n.h.talking = talk && !o.heroTalk; const mv = p.moving && !talk; n.h.live({ x: n.x, y, z: n.z, face: n.face, vx: mv ? n.vx : 0, vz: mv ? n.vz : 0 }, talk && !['sit', 'read'].includes(p.act) ? 'talk' : p.act, dt, seat ? null : G, seat ? SEAT_Y : 0);
+    }
+  }
+  private drawPickups(core: GameCore, v: ZoneView) {
+    const list = this.data.zones[v.id]!.pickups.filter(p => core.pickupReady(v.id, p.id)), key = list.map(p => p.id).join(); if (key !== this.pickKey) { this.pickKey = key; for (const [k, o] of this.pick) if (!list.some(p => p.id === k)) { o.removeFromParent(); this.pick.delete(k); } for (const p of list) if (!this.pick.has(p.id)) { const o = pickupMesh(p.look, this.lib, this.chars.held), y = v.space.height(p.pos[0], p.pos[1]); o.position.set(p.pos[0], y, p.pos[1]); o.rotation.y = p.pos[0] * 3.7; v.group.add(o); this.pick.set(p.id, o); } }
+    for (const p of list) if (Math.random() < 0.05 && Math.hypot(p.pos[0] - this.heroPos.x, p.pos[1] - this.heroPos.z) < 16) { const o = this.pick.get(p.id)!; this.vfx.parts.emit(5, p.pos[0] + (Math.random() - 0.5) * 0.5, o.position.y + 0.15 + (o.userData.h ?? 0) + Math.random() * 0.35, p.pos[1] + (Math.random() - 0.5) * 0.5, 0, 0.28, 0, 1.1, 0.10, GOLD, 0.75); }
+  }
+  // ---------- 查詢 ----------
+  /** 某人頭頂或胸口的世界座標（k 為身高比例）。 */
+  at(id: string, k: number, out: THREE.Vector3): THREE.Vector3 { const f = this.foes.get(id)?.h ?? this.npcs.get(id)?.h ?? (id === 'player' ? this.hero : null); if (!f) return out.copy(this.heroPos); out.copy(f.body.root.position); const h = f instanceof Human ? f.body.height : 0.95; out.y += h * k; return out; }
+  headOf(id: string): THREE.Vector3 | null { const h = id === 'player' ? this.hero : (this.npcs.get(id)?.h ?? this.foes.get(id)?.h); return h instanceof Human ? h.head(new THREE.Vector3()) : null; }
+  project(p: THREE.Vector3): { x: number; y: number; on: boolean; d: number } { const c = this.gfx.camera, d = p.distanceTo(c.position), q = this.tmp.copy(p).project(c); return { x: (q.x * 0.5 + 0.5) * this.gfx.w, y: (-q.y * 0.5 + 0.5) * this.gfx.h, on: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1, d }; }
+  npcAt(id: string) { const n = this.npcs.get(id); return n?.seen && n.h.body.root.visible ? n : null; }
+  get heroAt() { return this.heroPos; }
+  // ---------- 戰鬥事件 → 打擊感 ----------
+  events(list: BattleEvent[], b: Battle) {
+    const X = this.vfx, G = this.view!.space.height; for (const e of list) switch (e.type) {
+      case 'start': { const a = b.find(e.id); if (!a || a.team !== 'foe' || !a.move || a.move.telegraph === 'none') break; const m = a.move; X.telegraph(e.id, a.x, a.z, a.face, m.shape.type === 'projectile' ? { type: 'line', reach: 9, width: 0.5 } : m.lunge > 1.5 && m.shape.type !== 'circle' ? { type: 'line', reach: m.lunge + (m.shape.type === 'arc' ? m.shape.reach : 'reach' in m.shape ? m.shape.reach : 1), width: 1.3 } : m.shape, e.startup, m.telegraph === 'red' || !m.guardable); break; }
+      case 'swing': { const a = b.find(e.id), m = this.data.moves[e.move]!; if (!a) break; const fx = Math.sin(a.face), fz = Math.cos(a.face), y = G(a.x, a.z); X.stopTele(e.id); if (m.vfx === 'wind') { X.leaves(a.x, y + 1, a.z, fx, fz, 26, [0.55, 0.9, 0.7]); this.rig.punch(1); } else if (m.vfx === 'fire') { X.sparks(a.x + fx, y + 1, a.z + fz, 14, SPARK, 5); this.rig.shake(0.35); } else if (m.vfx === 'water') { X.ring(a.x, a.z, 3.2, COLD_C, 0.9, 0.8); for (let i = 0; i < 18; i++) { const q = i / 18 * 6.283; X.parts.emit(4, a.x + Math.cos(q) * 1.1, y + 0.2, a.z + Math.sin(q) * 1.1, Math.cos(q) * 0.5, 2.6, Math.sin(q) * 0.5, 0.6, 0.13, COLD_C, 0.8, 7); } } else if (m.vfx === 'thunder' && m.shape.type === 'circle') { const r = b.reachOf(a, m.shape.offset), x = a.x + fx * r, z = a.z + fz * r; X.bolt(x, z); this.gfx.flash = 0.42; this.rig.shake(0.9); } else if (/slash_big|dust|slash_boss/.test(m.vfx ?? '')) { X.dust(a.x + fx * 1.4, a.z + fz * 1.4, 9, 2, 0.6); if (a.team === 'player') this.rig.shake(0.22, fx, fz); } else if (m.vfx === 'mist') X.mist(a.x + fx, y + 1, a.z + fz, 10, 2, COLD_C); break; }
+      case 'hit': { const v = b.find(e.id), a = b.find(e.by), y = G(e.x, e.z), dx = e.x - (a?.x ?? e.x), dz = e.z - (a?.z ?? e.z), l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l, cy = y + (v?.def?.brain === 'wolf' || v?.def?.brain === 'boar' ? 0.55 : 1.12); if (v?.kind === 'dummy') { X.leaves(e.x, cy, e.z, nx, nz, 9, [0.72, 0.6, 0.32]); for (const m of this.view!.dummies) this.dummyT.set(m, 0); this.rig.shake(0.16, nx, nz); break; }
+        const heavy = e.heavy || e.crit; X.ink(e.x - nx * 0.2, cy, e.z - nz * 0.2, nx, nz, heavy ? 20 : 11, v?.kind === 'wraith' ? [0.28, 0.36, 0.40] : INK, heavy ? 4.2 : 3); X.sparks(e.x - nx * 0.25, cy, e.z - nz * 0.25, heavy ? 12 : 6, e.id === 'player' ? RED : SPARK, heavy ? 6 : 4); if (e.crit) X.ink(e.x, cy, e.z, nx, nz, 8, RED, 4.5); const h = e.id === 'player' ? this.hero : this.foes.get(e.id)?.h; if (h) { h.body.push(nx, nz, heavy ? 5.5 : 3.2); const u = h instanceof Human ? h.body.cm.hit : h.hit; u.value.set(1.0, 0.72, 0.55, e.id === 'player' ? 0.25 : 0.42); }
+        this.rig.shake(e.id === 'player' ? (heavy ? 0.6 : 0.4) : heavy ? 0.42 : 0.2, nx, nz); if (heavy && e.id !== 'player') this.rig.punch(0.6); if (e.id === 'player') this.gfx.hurt = Math.min(1, this.gfx.hurt + 0.55); break; }
+      case 'block': X.sparks(e.x, G(e.x, e.z) + 1.15, e.z, 9, SPARK, 4); this.rig.shake(0.24); break;
+      case 'parry': X.sparks(e.x, G(e.x, e.z) + 1.2, e.z, 26, [1, 0.92, 0.7], 8); X.ring(e.x, e.z, 2.0, GOLD, 0.5, 0.9); X.light(e.x, G(e.x, e.z) + 1.3, e.z, '#ffe0a8', 30); this.gfx.flash = 0.12; this.rig.shake(0.34); this.rig.punch(1.1); this.slowmo(0.28, 0.20); break;
+      case 'absorb': { const a = b.player; X.ring(a.x, a.z, 3.4, COLD_C, 0.7, 1); this.rig.punch(0.8); this.slowmo(0.4, 0.14); break; }
+      case 'break': { const a = b.find(e.id); if (a) { X.sparks(a.x, G(a.x, a.z) + 1.2, a.z, 18, RED, 6); X.ring(a.x, a.z, 1.8, RED, 0.6, 0.9); this.rig.shake(0.4); if (e.id !== 'player') this.slowmo(0.4, 0.16); } break; }
+      case 'death': { const a = b.find(e.id); X.stopTele(e.id); if (a) { X.ink(a.x, G(a.x, a.z) + 0.9, a.z, 0, 0, 18, INK, 1); if (a.def?.boss) { this.slowmo(0.18, 1.1); this.gfx.flash = 0.3; } else this.slowmo(0.45, 0.14); } break; }
+      case 'dodge': { const a = b.find(e.id); if (a) X.dust(a.x, a.z, 5, 1, 0.35); break; }
+      case 'evade': { const a = b.player; X.ring(a.x, a.z, 1.3, [0.75, 0.82, 0.8], 0.35, 0.5); break; }
+      case 'vanish': case 'appear': { const a = b.find(e.id); if (a) X.mist(a.x, G(a.x, a.z) + 0.9, a.z, 16, 1.6, a.kind === 'lu' ? COLD_C : [0.32, 0.39, 0.43]); break; }
+      case 'crash': { const a = b.find(e.id); if (a) { X.dust(a.x, a.z, 16, 3, 0.8); this.rig.shake(0.7); } break; }
+      case 'phase': { const a = b.find(e.id); if (a) { X.ring(a.x, a.z, 6, COLD_C, 1.4, 1); X.mist(a.x, G(a.x, a.z) + 1, a.z, 24, 5, COLD_C); this.gfx.flash = 0.35; this.rig.shake(0.8); this.slowmo(0.35, 0.5); } break; }
+      case 'yield': case 'duel_lost': X.stopTele(e.id); this.slowmo(0.35, 0.4); break; case 'player_down': this.slowmo(0.3, 1.2); break; default: break;
+    }
+  }
+  /** 圖鑑、換裝用的立繪角色由 doll.ts 另建。 */
+  condition(c: Parameters<typeof evalCondition>[0], core: GameCore) { return evalCondition(c, core.state); }
+}
+/** 坐姿動畫的座高與凳面差。 */
+export const SEAT_Y = 0;
+export function armFoe(h: Human, kind: string, sword?: string) {
+  if (sword) h.equipSword(sword); else if (kind === 'blade' || kind === 'shigan') { h.hand(kind === 'blade' ? 'dao' : 'bigdao'); h.bladeLen = kind === 'blade' ? 0.8 : 1.08; } else if (kind === 'archer') { h.hand('bow', 'l'); h.bind('spine_03', 'quiver', 'quiver', (bw, H) => { const c = new THREE.Vector3().setFromMatrixPosition(bw), k = H / 1.7; return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.12, 0, 0.42)).setPosition(c.x - 0.03 * k, c.y + 0.02 * k, c.z - 0.175 * k); }); } else if (kind === 'peddler') h.bind('spine_03', 'pole', 'pole', (bw, H) => { const c = new THREE.Vector3().setFromMatrixPosition(bw), k = H / 1.7; return new THREE.Matrix4().setPosition(c.x + 0.13 * k, c.y + 0.21 * k, c.z + 0.02); });
+}
+/** 依裝備換掛件；主角與紙娃娃共用。 */
+export function dressHuman(h: Human, cl: CharLib, e: Partial<Record<string, string | null>>) {
+  h.equipSword(e.hand ?? null); const sy = cl.have('gear_suoyi'), dl = cl.have('gear_douli'); if (sy) h.body.wear(sy, e.back === 'suoyi', 'suoyi'); if (dl) h.body.wear(dl, e.head === 'douli', 'douli');
+  h.attach('head', null, 'head', null); if (e.head === 'zhuzan') h.bind('head', 'zhuzan', 'head', (bw, H) => { const c = new THREE.Vector3().setFromMatrixPosition(bw), k = H / 1.7; return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0.25, 0.18)).setPosition(c.x, c.y + 0.222 * k, c.z - 0.052 * k); });
+  h.attach('acc', null, 'pelvis', null); if (e.acc === 'yupei' || e.acc === 'wolf_charm' || e.acc === 'half_jade') h.bind('pelvis', e.acc, 'acc', (bw, H) => { const c = new THREE.Vector3().setFromMatrixPosition(bw), k = H / 1.7; return new THREE.Matrix4().makeRotationY(-0.35).scale(new THREE.Vector3(1.35, 1.35, 1.35)).setPosition(c.x - 0.115 * k, c.y - 0.02 * k, c.z + 0.155 * k); });
+  h.body.setShoes(e.feet === 'buxue' ? '#23262b' : e.feet ? '#6d5836' : '#2c2723');
+}

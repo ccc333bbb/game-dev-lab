@@ -1,0 +1,78 @@
+// 植被：葉片圖集材質（風、背光、alpha-to-coverage）與實例池。玩家移動時依距離重排高低模與草叢。
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { Zone } from '../data/schema.ts';
+import type { Plant, ZoneLayout } from '../sim/layout.ts';
+import { fbm, trailNearest } from '../sim/terrain.ts';
+import { LAYER } from './layers.ts';
+import { patch, U } from './shared.ts';
+import { TILE_PARS } from './tilemat.ts';
+import { splat } from './ground.ts';
+import type { TierSpec } from './gfx.ts';
+
+const WINDV = (k: string) => `{ vec4 o_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n o_=instanceMatrix*o_;\n#endif\n vec3 w_=(modelMatrix*o_).xyz; vec3 q_=windAt(w_,${k});\n#ifdef USE_INSTANCING\n q_=transpose(mat3(instanceMatrix))*q_/dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz);\n#endif\n transformed+=q_; }`;
+/** 鏡頭到主角之間、以及貼近鏡頭的枝葉以網點溶掉，不擋視線。 */
+const FADE = `if(uHero.y>-50.){ vec3 e=cameraPosition, h=uHero+vec3(0.,1.05,0.), s=h-e; float L=length(s), t=clamp(dot(vW-e,s)/(L*L),0.,1.); float d=length(vW-(e+s*t)), r=mix(1.5,.95,t); float f=1.-smoothstep(r*.55,r,d)*1.; f=max(f*step(t,.93),1.-smoothstep(.9,2.1,length(vW-e))); float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(f>g*.98+.01) discard; }`;
+export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
+  const sway = WINDV('color.b,color.a*.34'), push = `{ vec4 h_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n h_=instanceMatrix*h_; vec2 dh=h_.xz-uHero.xz; float k_=smoothstep(.75,.15,length(dh))*step(abs(h_.y-uHero.y),1.1)*color.a; vec2 pd=normalize(dh+1e-4)*k_*.45; vec3 pl=transpose(mat3(instanceMatrix))*vec3(pd.x,-k_*.18,pd.y); transformed+=pl/dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz);\n#endif\n }`;
+  const mk = (grass: boolean) => patch(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.78, side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.02, alphaToCoverage: true }), {
+    key: 'leaf' + grass, uniforms: { tNl: { value: nmap }, uWet: U.uWet, uHero: U.uHero }, vPars: `uniform vec3 uHero; varying float vH;`, vMain: `vH=position.y; ${sway} ${grass ? push : ''}`,
+    fPars: 'uniform sampler2D tNl; uniform float uWet; uniform vec3 uHero; varying float vH; float lAo;',
+    fMap: `{ vec2 ts=vec2(textureSize(map,0)); vec2 dx=dFdx(vMapUv*ts),dy=dFdy(vMapUv*ts); float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=diffuseColor.a*(1.+mip*.28); float fw=max(fwidth(a),.0001); diffuseColor.a=clamp((a-.42)/fw+.5,0.,1.); ${grass ? '' : FADE} }`,
+    fRough: 'roughnessFactor=mix(.72,.38,uWet);',
+    fNormal: `{ vec3 n0=normalize(vNormal); vec3 tx=texture2D(tNl,vMapUv).xyz*2.-1.; vec3 sv=(viewMatrix*vec4(uSunDir,0.)).xyz; normal=normalize(n0+vec3(tx.xy*.55,0.)+sv*${grass ? '.55' : '.42'}); }`,
+    fEnd: '',
+  });
+  const fix = (m: THREE.MeshStandardMaterial, grass: boolean) => { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `{ float big=fbm3(vW.xz*.09+3.), t=vColor.g; vec3 c=diffuseColor.rgb; c*=.72+.62*t; c=mix(c,c*vec3(1.28,1.10,.62),smoothstep(.52,.86,big)*.75); c=mix(c,c*vec3(.78,.96,.86),smoothstep(.5,.2,big)*.7); c*=1.-.25*uWet; lAo=vColor.r; ${grass ? 'lAo*=mix(.45,1.,smoothstep(0.,.35,vH));' : ''} diffuseColor.rgb=c; }`).replace('#include <aomap_fragment>', '{ float a_=lAo*lAo; reflectedLight.indirectDiffuse*=a_; reflectedLight.directDiffuse*=mix(.55,1.,lAo); reflectedLight.indirectSpecular*=a_*.5; }'); }; };
+  const leaf = mk(false), grass = mk(true); fix(leaf, false); fix(grass, true);
+  const depth = patch(new THREE.MeshDepthMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, depthPacking: THREE.RGBADepthPacking }), { key: 'leafD', vPars: 'attribute vec4 color;', vMain: sway });
+  return { leaf, grass, depth };
+}
+export function trunkMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.MeshStandardMaterial {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'trunk', uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet, uMoss: U.uMoss }, vPars: 'attribute vec4 color; attribute vec4 aC; attribute float aL; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY;', vMain: `vC=aC; vM=uv; vL=aL; vAo=color.r; vY=position.y; ${WINDV('color.b,color.a*.34')}`,
+    fPars: `${TILE_PARS} uniform float uWet,uMoss; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY; vec4 tCol; vec2 tNxy;`, fMap: `{ float l=floor(vL+.5); tCol=texture(tA,vec3(vM,l)); tNxy=texture(tN,vec3(vM,l)).ra*2.-1.; vec3 c=tCol.rgb*pow(vC.rgb,vec3(2.2)); float m=smoothstep(1.05-uMoss*.7,1.2-uMoss*.5,fbm3(vW.xz*2.+vW.y*.8)+.5*exp(-max(vY,0.)*.7)); if(l<${LAYER.linen}.-.5||l>${LAYER.linen}.+.5) c=mix(c,vec3(.075,.11,.035),m*.6); diffuseColor.rgb=c*(1.-.35*uWet); }`,
+    fRough: 'roughnessFactor=mix(tCol.a,tCol.a*.45,uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,vM,tNxy,1.);', fAO: '{ float a_=vAo*vAo; reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; }' });
+}
+interface Species { trunk?: THREE.BufferGeometry; leaf?: THREE.BufferGeometry; trunk_lo?: THREE.BufferGeometry; leaf_lo?: THREE.BufferGeometry }
+/** 量化座標先轉回浮點，否則套用節點矩陣時會被裁在 ±1。 */
+export function floatGeo(src: THREE.BufferGeometry): THREE.BufferGeometry { const g = src.clone(); for (const k of ['position', 'normal']) { const at = g.getAttribute(k); if (!at) continue; const b = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { b[i * 3] = at.getX(i); b[i * 3 + 1] = at.getY(i); b[i * 3 + 2] = at.getZ(i); } g.setAttribute(k, new THREE.BufferAttribute(b, 3)); } return g; }
+export function speciesOf(g: GLTF): Record<string, Species> {
+  const out: Record<string, Species> = {}; g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const nm = (m.userData.name as string) ?? m.name, mt = /^(.*?)\/?(trunk_lo|leaf_lo|trunk|leaf)$/.exec(nm); if (!mt) return; const geo = floatGeo(m.geometry).applyMatrix4(m.matrixWorld), sp = (out[mt[1]!] ??= {}), k = mt[2] as keyof Species;
+    if (k.startsWith('trunk')) { const n = geo.getAttribute('position').count, bam = mt[1]!.startsWith('bamboo'), pine = /pine/.test(mt[1]!), aC = new Uint8Array(n * 4), aL = new Float32Array(n), uv = geo.getAttribute('uv'), q = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const node = bam ? uv.getY(i) : 0; aL[i] = bam ? LAYER.linen : pine ? LAYER.bark_pine : LAYER.bark; aC.set(bam ? (node > 0.5 ? [150, 146, 112, 255] : [92, 116, 58, 255]) : /plum/.test(mt[1]!) ? [120, 100, 92, 255] : [226, 214, 200, 255], i * 4); q[i * 2] = uv.getX(i) * 1; q[i * 2 + 1] = bam ? geo.getAttribute('position').getY(i) : uv.getY(i) / (pine ? 1.1 : 1.3); } geo.setAttribute('uv', new THREE.BufferAttribute(q, 2)); geo.setAttribute('aC', new THREE.BufferAttribute(aC, 4, true)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); }
+    sp[k] = geo; }); return out;
+}
+interface Pool { mesh: THREE.InstancedMesh; n: number }
+type Mats = ReturnType<typeof leafMaterials> & { trunk: THREE.MeshStandardMaterial };
+export interface Item { sp: string; x: number; y: number; z: number; s: number; rot: number; tx: number; tz: number }
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
+export class Flora {
+  group = new THREE.Group(); private pools = new Map<string, Pool>(); trees: (Item & { m: THREE.Matrix4 })[] = []; private cells = new Map<string, Item[]>(); private last = new THREE.Vector3(1e9, 0, 0); private fr = new THREE.Frustum(); private lastDir = new THREE.Vector3(); private sph = new THREE.Sphere();
+  constructor(private sp: Record<string, Species>, private mats: Mats, private spec: () => TierSpec, private zone: Zone, private lay: ZoneLayout, private seed = 1) {}
+  private pool(key: string, geo: THREE.BufferGeometry, mat: THREE.Material, cap: number, cast: boolean): Pool { let p = this.pools.get(key); if (!p) { const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; if (mat !== this.mats.trunk) im.customDepthMaterial = this.mats.depth; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(im); p = { mesh: im, n: 0 }; this.pools.set(key, p); } return p; }
+  static mat(i: Item, m = new THREE.Matrix4()) { return m.compose(P.set(i.x, i.y, i.z), Q.setFromEuler(E.set(i.tx, i.rot, i.tz)), SC.set(i.s, i.s, i.s)); }
+  add(i: Item) { this.trees.push({ ...i, m: Flora.mat(i) }); }
+  plant(p: Plant, sp: string, sink = 0.05) { this.add({ sp, x: p.x, y: this.lay.terrain.ground(p.x, p.z) - sink, z: p.z, s: p.s, rot: p.rot, tx: Math.sin(p.rot * 7) * 0.04, tz: Math.cos(p.rot * 5) * 0.04 }); }
+  /** 某格的草與野花，密度由地表混合權重決定；第一次用到才計算。 */
+  private cell(cx: number, cz: number): Item[] {
+    const k = `${cx},${cz}`; let c = this.cells.get(k); if (c) return c; c = []; this.cells.set(k, c); const S = 6; let s = (cx * 73856093) ^ (cz * 19349663) ^ this.seed; const r = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); return ((s ^= s >>> 16) >>> 0) / 4294967296; }; const kind = this.zone.kind; if (kind === 'interior') return c; const T = this.lay.terrain, tries = kind === 'arena' ? 30 : 210;
+    for (let i = 0; i < tries; i++) {
+      const x = (cx + r()) * S, z = (cz + r()) * S, w = splat(kind, x, z, this.lay), bare = Math.max(w[0], w[1], w[2] * 0.8), n = fbm(x * 0.22 + 4, z * 0.22), y = T.ground(x, z); if (y < -0.5) { if (kind === 'village' && w[2] > 0.3 && y > -0.95 && r() < 0.30 && fbm(x * 0.3, z * 0.3) > 0.48) c.push({ sp: 'reed', x, y: y - 0.05, z, s: 0.7 + r() * 0.5, rot: r() * 6.28, tx: 0, tz: 0 }); continue; }
+      if (r() < bare * 1.15 || r() > 0.30 + n * 1.1) continue; const nyx = T.ground(x + 0.3, z) - T.ground(x - 0.3, z), nyz = T.ground(x, z + 0.3) - T.ground(x, z - 0.3); if (Math.hypot(nyx, nyz) > 0.75) continue;
+      if (this.lay.buildings.some(b => { const cc = Math.cos(b.rot), ss = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * cc - dz * ss) < b.w / 2 + 0.5 && Math.abs(dx * ss + dz * cc) < b.d / 2 + 0.95; })) continue;
+      const q = r(), wood = w[3], sp = wood > 0.5 && q < 0.22 ? 'fern' : n > 0.62 && q < 0.10 ? 'flower' : q < 0.16 ? 'weed' : q < 0.55 ? 'grass_b' : 'grass_a'; c.push({ sp, x, y: y - 0.02, z, s: (sp === 'fern' ? 0.7 : 0.62) + r() * 0.65 + (kind === 'trail' ? 0.12 : 0), rot: r() * 6.28, tx: -nyz * 0.8, tz: nyx * 0.8 });
+    } return c;
+  }
+  /** 以相機與玩家位置重排實例。每移動 1.2 公尺或轉頭 8 度更新一次。 */
+  update(cam: THREE.PerspectiveCamera, focus: THREE.Vector3, force = false) {
+    const dir = cam.getWorldDirection(new THREE.Vector3()); if (!force && this.last.distanceToSquared(cam.position) < 1.4 && this.lastDir.dot(dir) > 0.990) return; this.last.copy(cam.position); this.lastDir.copy(dir); const S = this.spec();
+    const fov = cam.fov; cam.fov = fov + 16; cam.updateProjectionMatrix(); this.fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cam.fov = fov; cam.updateProjectionMatrix(); for (const p of this.pools.values()) p.n = 0;
+    const put = (key: string, geo: THREE.BufferGeometry | undefined, mat: THREE.Material, m: THREE.Matrix4, cast: boolean, cap: number) => { if (!geo) return; const p = this.pool(key, geo, mat, cap, cast); if (p.n < cap) p.mesh.setMatrixAt(p.n++, m); };
+    for (const t of this.trees) { const g = this.sp[t.sp]; if (!g) continue; const d = Math.hypot(t.x - cam.position.x, t.z - cam.position.z); this.sph.center.set(t.x, t.y + 3.4 * t.s, t.z); this.sph.radius = 6.5 * t.s; const near = d < 12; if (!near && !this.fr.intersectsSphere(this.sph)) continue; const small = !g.trunk, lo = d > (small ? S.lod * 0.8 : S.lod), cap = 900; if (small && d > 60) continue;
+      if (lo) { put(t.sp + 'TL', g.trunk_lo ?? g.trunk, this.mats.trunk, t.m, d < 44 && false, cap); put(t.sp + 'LL', g.leaf_lo ?? g.leaf, this.mats.leaf, t.m, false, cap); } else { put(t.sp + 'T', g.trunk, this.mats.trunk, t.m, true, 160); put(t.sp + 'L', g.leaf, this.mats.leaf, t.m, true, 160); } }
+    const R = 13 + 15 * S.grass, dens = S.grass, C = 6, cx = Math.floor(focus.x / C), cz = Math.floor(focus.z / C), rc = Math.ceil(R / C) + 1; void trailNearest;
+    if (this.zone.kind !== 'interior') for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) { this.sph.center.set((cx + i + 0.5) * C, focus.y + 0.5, (cz + j + 0.5) * C); this.sph.radius = 5.5; if (!this.fr.intersectsSphere(this.sph)) continue; const c = this.cell(cx + i, cz + j), N = Math.ceil(c.length * dens); for (let q = 0; q < N; q++) { const t = c[q]!, d = Math.hypot(t.x - focus.x, t.z - focus.z); if (d > R) continue; const f = d > R * 0.75 ? 1 - (d - R * 0.75) / (R * 0.25) : 1; Flora.mat({ ...t, s: t.s * f }, M); const g = this.sp[t.sp]!; put('g' + t.sp, d < 9 ? g.leaf : g.leaf, this.mats.grass, M, false, 5000); } }
+    for (const p of this.pools.values()) { p.mesh.count = p.n; p.mesh.visible = p.n > 0; p.mesh.instanceMatrix.needsUpdate = true; p.mesh.instanceMatrix.clearUpdateRanges(); p.mesh.instanceMatrix.addUpdateRange(0, p.n * 16); }
+  }
+  dispose() { for (const p of this.pools.values()) p.mesh.dispose(); }
+}

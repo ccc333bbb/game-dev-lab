@@ -1,0 +1,26 @@
+entries:
+  - { when: { quest: herb, stage: gather }, node: herb }
+  - { when: { raining: true }, node: rain }
+  - { when: { time: ['05:00', '08:30'] }, node: morning }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 小心，別踩著簸箕。這一架是昨天才翻過的。 ]
+    options: &hub
+      - { label: 腳還疼嗎？, when: { and: [{ not: { quest: herb, stage: inactive } }, { not: { var: npc.girl_foot, value: true } }] }, next: foot }
+      - { label: 你去過山上嗎？, next: hill }
+      - { label: 告辭 }
+  morning: { lines: [ 你來得早。霧沒散的時候，藥草的葉子是立著的，像在聽什麼。 ], options: *hub }
+  rain: { lines: [ 剛收進來，雨就下了。它是在等我呢。 ], options: *hub }
+  herb:
+    lines: [ 師父讓你採銀背草？我畫個記號給你。, 村西空屋再過去，竹子最密的地方有一叢；空屋南邊，靠河又一叢；往山道的小徑走到一半，左手邊，還有一叢。 ]
+    options: *hub
+  foot:
+    lines: [ 不疼了。……是我自己笨，看見霧裡有人招手，就多走了兩步。, 那個人穿著我娘的衣裳。 ]
+    onEnter: [ { set_var: npc.girl_foot, value: true }, { xp: 10 } ]
+    options:
+      - { label: 那不是她, next: foot2 }
+      - { label: 她招手的樣子，像嗎, next: foot3 }
+  foot2: { lines: [ 我知道。, 可是我還是跟師父說，我是踩著石頭滑的。你也別說。 ] }
+  foot3: { lines: [ ……像。, 就是太像了，我才停下來的。我娘從來不招手，她都是直接喊我回去吃飯。 ] }
+  hill: { lines: [ 去過一回，到泉邊就回來了。泉水是甜的，喝完一整天不累。, 再往上，霧會貼著人走。你走，它走。 ] }
