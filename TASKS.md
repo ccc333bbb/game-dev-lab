@@ -13,6 +13,7 @@
 - 檔案範圍：`games/wangyun-village/`、`.github/workflows/wangyun-village.yml`
 - 進度：`games/wangyun-village/PROGRESS.md`；分支 `task/wangyun-*`
 - 領取：Claude Code，2026-12-28
+- 狀態：六個階段都做完並合併；人物與動物仍是替代品，幀率、手感、聲音待實機確認
 
 ## 待領取
 

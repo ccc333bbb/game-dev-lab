@@ -5,6 +5,7 @@ import type { GameCore } from './core.ts';
 import type { Space } from './space.ts';
 import { nextRandom, type RngState } from './rng.ts';
 import { rollDamage } from './stats.ts';
+import { evalCondition } from './dsl.ts';
 import { BRAINS, type BrainState, newBrain } from './brains.ts';
 
 export const HZ = 60, DT = 1 / HZ;
@@ -12,7 +13,7 @@ export const BUFFER_FRAMES = 9;            // 輸入緩衝 150ms
 export const PARRY_FRAMES = 9;             // 精準格擋窗 150ms
 const DODGE = { frames: 27, i0: 2, i1: 15, dist: 3.5, cancelAt: 17 };
 const STAGGER = 130, STAGGER_BONUS = 1.5;
-const RUN = 4.7, WALK = 1.6;
+const RUN = 4.7, WALK = 1.6, STRAFE = 3.4;
 
 export type ActorState = 'free' | 'attack' | 'dodge' | 'guard' | 'hurt' | 'stagger' | 'drink' | 'dead' | 'yield';
 export interface PlayerInput {
@@ -127,7 +128,7 @@ export class Battle {
       if (f.state === 'free' && f.def!.brain !== 'dummy' && this.player.state !== 'dead') BRAINS[f.def!.brain](this, f);
       this.stepActor(f);
     }
-    this.separate(); this.stepProjectiles(); this.stepHazards();
+    this.separate(); this.holdSeal(); this.stepProjectiles(); this.stepHazards();
     if (this.tokens.melee && !this.holds(this.tokens.melee)) { this.tokens.melee = null; this.tokens.gapUntil = this.frame + 26; }
     if (this.tokens.ranged && !this.holds(this.tokens.ranged)) this.tokens.ranged = null;
     this.foes = this.foes.filter(f => f.state !== 'dead' || f.t < 240);
@@ -155,11 +156,11 @@ export class Battle {
     this.playerActions(input);
     const mag = Math.min(1, Math.hypot(input.mx, input.mz)); p.vx = p.vz = 0;
     if (p.state === 'free' || p.state === 'guard' || p.state === 'drink') {
-      const spd = (p.state === 'free' ? (input.run && mag > 0.5 ? RUN : WALK + (RUN - WALK) * 0.55 * Math.max(0, mag - 0.5) * 2) : 1.3) * (1 + (st.spd - 10) * 0.012);
+      const foe = this.lock ? this.find(this.lock) : null, near = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 7.5;
+      const spd = (p.state === 'free' ? (input.run && mag > 0.5 ? (near ? STRAFE : RUN) : WALK + (RUN - WALK) * 0.55 * Math.max(0, mag - 0.5) * 2) : 1.3) * (1 + (st.spd - 10) * 0.012);
       if (mag > 0.05) {
-        const target = this.lock ? this.find(this.lock) : null;
         const dir = Math.atan2(input.mx, input.mz);
-        const want = target && !input.run ? Math.atan2(target.x - p.x, target.z - p.z) : dir;
+        const want = foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir; // 鎖定時面向對手側移，拉開距離才轉身跑
         p.face += angDiff(p.face, want) * Math.min(1, 14 * DT);
         this.translate(p, Math.sin(dir) * spd * mag * DT, Math.cos(dir) * spd * mag * DT);
       } else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }
@@ -288,7 +289,12 @@ export class Battle {
     if (m.lunge && a.t > a.startup - 4 && a.t <= end) {
       let step = m.lunge / (m.active + 4);
       if (target && m.lunge < 5 && !m.iframes) { const d = Math.hypot(target.x - a.x, target.z - a.z) - a.radius - target.radius - 0.35; step = Math.min(step, Math.max(0, d)); }
-      const hit = this.translate(a, Math.sin(a.face) * step, Math.cos(a.face) * step);
+      let sx = Math.sin(a.face) * step, sz = Math.cos(a.face) * step;
+      if (foe && target && m.lunge >= 5 && a.def?.brain !== 'boar') { // 長突刺從身側掠過，不從人身上穿過去
+        const dx = target.x - a.x, dz = target.z - a.z, fx = Math.sin(a.face), fz = Math.cos(a.face), ahead = dx * fx + dz * fz, side = dx * fz - dz * fx, need = a.radius + target.radius + 0.42 - Math.abs(side);
+        if (need > 0 && ahead > -0.6 && ahead < 2.6) { const k = Math.min(need, 0.42) * (side > 0 ? -1 : 1); sx += fz * k; sz -= fx * k; }
+      }
+      const hit = this.translate(a, sx, sz);
       if (hit && a.def?.brain === 'boar' && a.moveId === 'boar_charge' && a.t > a.startup + 4) {
         this.events.push({ type: 'crash', id: a.id }); a.poise = 0; a.stun = STAGGER + 20; this.set(a, 'stagger'); return;
       }
@@ -417,7 +423,7 @@ export class Battle {
     this.core.dispatch({ type: 'event', name: v.kind + '_yield' }); return true;
   }
   kill(v: Actor): void {
-    v.hp = 0; this.set(v, 'dead'); v.alert = false; this.events.push({ type: 'death', id: v.id, kind: v.kind });
+    v.hp = 0; this.set(v, 'dead'); v.alert = false; const near = 1.75 - Math.hypot(v.x - this.player.x, v.z - this.player.z); if (near > 0 && !v.def!.boss) this.push(v, this.player.x, this.player.z, near); /* 倒下時退開，不疊在腳上 */ this.events.push({ type: 'death', id: v.id, kind: v.kind });
     this.core.dispatch({ type: 'slay', zone: this.zone, spawn: v.id, kind: v.kind });
   }
   private push(v: Actor, ax: number, az: number, dist: number): void {
@@ -469,11 +475,18 @@ export class Battle {
     }
     this.hazards = this.hazards.filter(h => h.life > 0);
   }
+  /** 退路封住沒有。主角進到裡面才封，封上後誰都不能再下去。 */
+  sealed = false;
+  private holdSeal(): void {
+    const q = this.core.data.zones[this.zone]?.seal; if (!q) return; const p = this.player, on = evalCondition(q.when, this.core.state);
+    if (!on) this.sealed = false; else if (!this.sealed && p.z < q.z - 1.2) this.sealed = true;
+    if (on) for (const a of this.sealed ? [p, ...this.foes] : this.foes) if (a.x > q.x[0]! && a.x < q.x[1]! && a.z > q.z - (a === p ? 0 : 1)) a.z = q.z - (a === p ? 0 : 1); // 對手離劍影牆再遠一步，不會站到牆外
+  }
   /** 角色彼此推開，敵人不重疊、也不穿過主角。 */
   private separate(): void {
     const all = [this.player, ...this.foes].filter(a => a.state !== 'dead' && a.visible > 0.35);
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-      const a = all[i]!, b = all[j]!, min = a.radius + b.radius + (a.team === b.team ? 0.35 : 0.02);
+      const a = all[i]!, b = all[j]!, min = a.radius + b.radius + (a.team === b.team ? 0.6 : 0.30);
       let dx = b.x - a.x, dz = b.z - a.z; const d = Math.hypot(dx, dz); if (d >= min) continue;
       if ((a.team === 'player' && (a.state === 'dodge' || a.moveId === 'skill_wind'))) continue; // 閃避與流光可穿身
       if (d < 1e-5) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }

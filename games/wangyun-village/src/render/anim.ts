@@ -28,11 +28,21 @@ export class AnimLib {
     for (let b = 0; b < nb; b++) { const k = w * (mask ? mask[b]! : 1); if (k <= 0) continue; const i = b * 4; if (k >= 1) nlerp(out.q, i, c.q, A + i, c.q, B + i, x); else { nlerp(tmp, 0, c.q, A + i, c.q, B + i, x); nlerp(out.q, i, out.q, i, tmp, 0, k); } }
     const k = w * (mask ? mask[this.index.get(this.root)!]! : 1); for (let i = 0; i < 3; i++) { const v = c.p[f * 3 + i]! * (1 - x) + c.p[f * 3 + 3 + i]! * x; out.p[i] = out.p[i]! * (1 - k) + v * k; }
   }
-  /** 自然步速（公尺／秒，原骨架比例）。以較低那隻腳的水平後退速度取中位數。 */
+  /** 自然步速（公尺／秒，原骨架比例）。只看貼地的影格，取水平後退速度的中位數；騰空的影格不算。 */
   speed(name: string): number {
     let s = this.speeds.get(name); if (s !== undefined) return s; const c = this.clip(name), nb = this.bones.length, m = this.bones.map(() => new THREE.Matrix4()), L = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), root = this.index.get(this.root)!, F = this.feet.map(n => this.index.get(n)!), hist: THREE.Vector3[][] = [];
     for (let f = 0; f < c.n; f++) { for (let b = 0; b < nb; b++) { const d = this.bones[b]!; Q.fromArray(c.q, (f * nb + b) * 4); if (b === root) P.fromArray(c.p, f * 3); else P.copy(d.t); L.compose(P, Q, one); d.p < 0 ? m[b]!.copy(L) : m[b]!.multiplyMatrices(m[d.p]!, L); } hist.push(F.map(i => new THREE.Vector3().setFromMatrixPosition(m[i]!))); }
-    const v: number[] = [], dt = c.dur / (c.n - 1); for (let f = 1; f < c.n; f++) { let lo = 0; for (let k = 1; k < F.length; k++) if (hist[f]![k]!.y < hist[f]![lo]!.y) lo = k; const d = (hist[f - 1]![lo]!.z - hist[f]![lo]!.z) / dt; if (Math.abs(d) > 0.05) v.push(d); } v.sort((a, b) => a - b); s = Math.max(0.2, Math.abs(v[v.length >> 1] ?? 1)); this.speeds.set(name, s); let best = -9, at = 0; for (let f = 0; f < c.n; f++) { const d = hist[f]![0]!.z - hist[f]![F.length - 1]!.z; if (d > best) { best = d; at = f; } } this.ph0.set(name, at / (c.n - 1)); return s;
+    const v: number[] = [], dt = c.dur / (c.n - 1); F.forEach((_, k) => { const lo = Math.min(...hist.map(h => h[k]!.y)) + 0.06; for (let f = 1; f < c.n; f++) { const a = hist[f - 1]![k]!, q = hist[f]![k]!; if (a.y < lo && q.y < lo) { const d = (a.z - q.z) / dt; if (d > 0.05) v.push(d); } } }); v.sort((a, b) => a - b); s = Math.max(0.2, v[v.length >> 1] ?? 1); this.speeds.set(name, s); let best = -9, at = 0; for (let f = 0; f < c.n; f++) { const d = hist[f]![0]!.z - hist[f]![F.length - 1]!.z; if (d > best) { best = d; at = f; } } this.ph0.set(name, at / (c.n - 1)); return s;
+  }
+  /** 走跑混合 r（0 走、1 跑）時，一個完整步伐循環能走多遠。混合後的步幅不是兩者的線性內插，所以直接量。 */
+  stride(walk: string, run: string, r: number): number {
+    const x = Math.max(0, Math.min(1, r)) * 8, i = Math.min(7, Math.floor(x)), u = x - i; return this.strideAt(walk, run, i) * (1 - u) + (u > 0 ? this.strideAt(walk, run, i + 1) * u : 0);
+  }
+  private strides = new Map<string, number>();
+  private strideAt(walk: string, run: string, i: number): number {
+    const key = `${walk}|${run}|${i}`, was = this.strides.get(key); if (was !== undefined) return was; const N = 48, nb = this.bones.length, pose = new Pose(nb), m = this.bones.map(() => new THREE.Matrix4()), L = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), root = this.index.get(this.root)!, F = this.feet.map(n => this.index.get(n)!), h: number[][] = [], pw = this.phase0(walk), pr = this.phase0(run);
+    for (let f = 0; f <= N; f++) { this.sample(walk, (f / N + pw) * this.dur(walk), pose); if (i) this.sample(run, (f / N + pr) * this.dur(run), pose, i / 8); for (let b = 0; b < nb; b++) { const d = this.bones[b]!; Q.fromArray(pose.q, b * 4); if (b === root) P.fromArray(pose.p); else P.copy(d.t); L.compose(P, Q, one); d.p < 0 ? m[b]!.copy(L) : m[b]!.multiplyMatrices(m[d.p]!, L); } h.push(F.flatMap(k => { const e = m[k]!.elements; return [e[13]!, e[14]!]; })); }
+    const v: number[] = []; F.forEach((_, k) => { const lo = Math.min(...h.map(q => q[k * 2]!)) + 0.05; for (let f = 1; f <= N; f++) if (h[f - 1]![k * 2]! < lo && h[f]![k * 2]! < lo) { const d = (h[f - 1]![k * 2 + 1]! - h[f]![k * 2 + 1]!) * N; if (d > 0.05) v.push(d); } }); v.sort((a, b) => a - b); const s = Math.max(0.2, v[v.length >> 1] ?? 1); this.strides.set(key, s); return s;
   }
   private ph0 = new Map<string, number>();
   /** 左腳最前時的相位，讓走與跑可以同步混合。 */

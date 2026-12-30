@@ -13,51 +13,56 @@ def blob(x, y, rx, ry): im = layer(); ImageDraw.Draw(im).ellipse([*P(x - rx, y -
 def poly(pts): im = layer(); ImageDraw.Draw(im).polygon([P(*p) for p in pts], fill=255); return im
 def line(pts, w): im = layer(); d = ImageDraw.Draw(im); d.line([P(*p) for p in pts], fill=255, width=w, joint='curve'); return im
 def curve(a, b, c, n=24): t = np.linspace(0, 1, n)[:, None]; a, b, c = map(np.array, (a, b, c)); return ((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t ** 2 * c).tolist()
-def face(sex='m', age=0, brow=(.022, .85), lip=(150, 84, 74), lipa=.5, blush=.0, stubble=.0, tan=.0, brow_c=(34, 27, 24), liner=.7, wing=0.0, bags=.15, brow_tilt=0.0, arch=.030):
+def stroke(pts, ws, n=60): # 一筆：沿曲線由粗到細
+    im = layer(); d = ImageDraw.Draw(im); pts = np.array(pts, float); t = np.linspace(0, 1, n); tt = np.linspace(0, 1, len(pts)); X = np.interp(t, tt, pts[:, 0]); Y = np.interp(t, tt, pts[:, 1]); w = np.interp(t, np.linspace(0, 1, len(ws)), ws) / 2; dx, dy = np.gradient(X), np.gradient(Y); l = np.hypot(dx, dy) + 1e-9; nx, ny = -dy / l, dx / l
+    d.polygon([P(x, y) for x, y in zip(X + nx * w, Y + ny * w)] + [P(x, y) for x, y in zip((X - nx * w)[::-1], (Y - ny * w)[::-1])], fill=255); return im
+HAIRX = [0, 14, 30, 46, 58, 68, 76, 84]; HAIRY = [.262, .290, .300, .262, .190, .085, .00, -.045] # 與 head.py 的 hairline 同一條
+def face(sex='m', age=0, brow=(.026, .95), lip=(156, 84, 74), lipa=.5, blush=.0, beard=.0, tan=.0, brow_c=(30, 24, 22), bags=.0, brow_tilt=0.0, arch=.030, shadow=(150, 78, 66), sh=.22):
     f = Face()
-    # 大面積色溫：額與下巴偏黃、鼻頰偏紅、眼窩偏冷
-    f.add(blob(.5, .50, .17, .10), (178, 92, 74), .20 + blush * .3, 46)
+    # 工筆淡彩：只留大塊、乾淨的色溫，不畫毛孔
+    f.add(blob(.5, .52, .10, .10), (196, 104, 84), .10 + blush * .15, 50)
     for q in (-1, 1):
-        f.add(blob(.5 + q * .215, .545, .085, .065), (188, 84, 72), .16 + blush, 40); f.add(blob(.5 + q * .17, .375, .105, .050), (112, 70, 66), .26 + bags * .4, 22); f.add(blob(.5 + q * .06, .50, .018, .10), (120, 74, 60), .16, 16); f.add(blob(.5 + q * .036, .607, .017, .010), (58, 26, 22), .75, 5); f.add(blob(.5 + q * .30, .60, .06, .20), (120, 76, 60), .16, 44)
-    f.add(blob(.5, .618, .055, .012), (112, 62, 52), .30, 9)
-    # 唇
-    up = [(.5 - .120, .722), (.5 - .055, .695), (.5 - .018, .690), (.5, .697), (.5 + .018, .690), (.5 + .055, .695), (.5 + .120, .722), (.5, .726)]; lo = [(.5 - .118, .722), (.5, .726), (.5 + .118, .722), (.5 + .06, .752), (.5, .762), (.5 - .06, .752)]
-    f.add(poly(up), tuple(int(c * .82) for c in lip), lipa, 7); f.add(poly(lo), lip, lipa * .92, 8); f.add(line(curve((.5 - .125, .7205), (.5, .7265), (.5 + .125, .7205)), 5), (58, 22, 20), .80, 2.5); f.add(blob(.5, .740, .035, .007), (232, 170, 155), .25 * lipa, 6); f.add(blob(.5, .782, .05, .010), (110, 66, 54), .28, 10)
-    # 眉：一根根的筆觸
+        f.add(blob(.5 + q * .225, .545, .080, .060), (208, 88, 74), .10 + blush, 44); f.add(blob(.5 + q * .175, .352, .105, .034), shadow, sh, 16); f.add(blob(.5 + q * .058, .47, .014, .10), (140, 84, 66), .16, 14); f.add(blob(.5 + q * .036, .607, .015, .008), (70, 30, 26), .70, 4); f.add(blob(.5 + q * .32, .62, .06, .20), (146, 88, 66), .12, 44)
+        f.add(line(curve((.5 + q * .088, .372), (.5 + q * .165, .318), (.5 + q * .268, .362)), 4), (112, 60, 50), .42, 2.5) # 雙眼皮一線
+        if bags: f.add(line(curve((.5 + q * .105, .462), (.5 + q * .17, .486), (.5 + q * .245, .452)), 6), (130, 74, 62), .5 * bags, 6)
+    f.add(blob(.5, .618, .050, .010), (130, 70, 58), .24, 9)
+    # 唇：上深下淺，中間一線
+    up = [(.5 - .112, .722), (.5 - .055, .697), (.5 - .018, .690), (.5, .697), (.5 + .018, .690), (.5 + .055, .697), (.5 + .112, .722), (.5, .726)]; lo = [(.5 - .108, .722), (.5, .726), (.5 + .108, .722), (.5 + .06, .752), (.5, .763), (.5 - .06, .752)]
+    f.add(poly(up), tuple(int(c * .80) for c in lip), lipa, 5); f.add(poly(lo), lip, lipa * .92, 6); f.add(stroke(curve((.5 - .118, .7195), (.5, .7270), (.5 + .118, .7195)), [.001, .0045, .003, .0045, .001]), (66, 24, 22), .85, 1.6); f.add(blob(.5, .741, .032, .006), (240, 186, 170), .30 * lipa, 6); f.add(blob(.5, .784, .045, .009), (130, 78, 62), .22, 10)
+    # 眉：一筆墨，起筆散、收筆尖
     for q in (-1, 1):
-        im = layer(); d = ImageDraw.Draw(im); th, al = brow
-        for i in range(460):
-            t = rng.random(); x = .070 + t * .215; y = .322 - arch * np.sin(min(1, t * 1.25) * np.pi * .62) + .034 * max(0, t - .62) * 2 + brow_tilt * (t - .3); w = th * (.55 + .75 * np.sin(np.pi * min(1, t * .95 + .12))) * (1 if t < .75 else (1 - t) / .25 * .8 + .2); o = (rng.random() - .5) * 2 * w; ang = -.9 + t * 1.15 + rng.normal() * .12; L = .020 + .012 * rng.random()
-            x0, y0 = .5 + q * x, y + o; d.line([P(x0, y0), P(x0 + q * L * np.cos(ang), y0 + L * np.sin(ang) * .8)], fill=int(200 + 55 * rng.random()), width=4)
-        f.add(im, brow_c, al, 2.0); f.add(im, brow_c, al * .7, 7)
-        # 眼線（重彩）：上緣濃、尾端微揚
-        c = curve((.5 + q * .085, .412), (.5 + q * .165, .360), (.5 + q * (.262 + wing), .398 - wing * .7)); f.add(line(c, 9), (26, 16, 15), liner, 3); f.add(line(curve((.5 + q * .10, .425), (.5 + q * .17, .437), (.5 + q * .245, .412)), 4), (70, 38, 34), liner * .5, 3); f.add(line(curve((.5 + q * .090, .388), (.5 + q * .165, .343), (.5 + q * .262, .383)), 4), (92, 52, 44), .5, 3)
-    if age: # 皺紋
+        th, al = brow; T_ = np.linspace(0, 1, 40); X = .066 + T_ * .222; Y = .316 - arch * np.sin(np.minimum(1, T_ * 1.25) * np.pi * .62) + .034 * np.maximum(0, T_ - .62) * 2 + brow_tilt * (T_ - .3); W_ = th * np.interp(T_, [0, .10, .38, .72, 1], [.62, .95, 1, .60, .04]); f.add(stroke(np.stack([.5 + q * X, Y], 1), W_), brow_c, al * .80, 3.2)
+        im = layer(); d = ImageDraw.Draw(im) # 眉頭幾絲飛白
+        for i in range(90):
+            t = rng.random() ** 1.5; x = .062 + t * .20; y = np.interp(t, T_, Y) + rng.uniform(-.55, .45) * np.interp(t, T_, W_); L = .016 + .010 * rng.random(); ang = np.interp(t, [0, .3, .8], [-1.0, -.45, .25]); d.line([P(.5 + q * x, y), P(.5 + q * (x + L * np.cos(ang)), y + L * np.sin(ang) * .8)], fill=255, width=3)
+        f.add(im, brow_c, al * .55, 1.6)
+    if age: # 皺紋：幾筆淡墨線
         a = age
-        for i in range(3): f.add(line(curve((.30, .175 + i * .042), (.5, .160 + i * .042 + .01 * (i % 2)), (.70, .175 + i * .042)), 5), (104, 62, 48), .42 * a, 3.5)
+        for i in range(3): f.add(stroke(curve((.32, .175 + i * .040), (.5, .160 + i * .040), (.68, .175 + i * .040)), [.001, .005, .001]), (128, 76, 58), .34 * a, 3)
         for q in (-1, 1):
-            f.add(line(curve((.5 + q * .065, .600), (.5 + q * .145, .655), (.5 + q * .150, .745)), 8), (104, 58, 46), .55 * a, 5); f.add(line(curve((.5 + q * .105, .462), (.5 + q * .17, .486), (.5 + q * .245, .452)), 6), (110, 62, 54), .5 * a, 5); f.add(line(curve((.5 + q * .13, .760), (.5 + q * .15, .80), (.5 + q * .135, .85)), 6), (104, 60, 48), .35 * a, 5)
-            for k in range(3): f.add(line(curve((.5 + q * .275, .400 + k * .014), (.5 + q * .30, .395 + k * .022), (.5 + q * .335, .385 + k * .034)), 4), (104, 60, 48), .5 * a, 2.5)
-        for _ in range(int(16 * a)): f.add(blob(.18 + rng.random() * .64, .12 + rng.random() * .6, .004 + rng.random() * .006, .004 + rng.random() * .005), (112, 66, 44), .30, 4)
-    if stubble: f.add(blob(.5, .86, .30, .17), (62, 60, 62), stubble, 40); f.add(blob(.5, .668, .11, .022), (62, 58, 60), stubble, 12)
+            f.add(stroke(curve((.5 + q * .066, .600), (.5 + q * .145, .650), (.5 + q * .148, .738)), [.002, .009, .001]), (126, 72, 56), .50 * a, 4); f.add(stroke(curve((.5 + q * .13, .765), (.5 + q * .148, .80), (.5 + q * .135, .84)), [.001, .005, .001]), (126, 72, 56), .30 * a, 4)
+            for k in range(3): f.add(stroke(curve((.5 + q * .285, .400 + k * .014), (.5 + q * .31, .395 + k * .022), (.5 + q * .345, .385 + k * .034)), [.004, .001]), (126, 72, 56), .40 * a, 2.5)
+    if beard: f.add(blob(.5, .90, .22, .10), (74, 62, 58), beard, 34); f.add(blob(.5, .668, .085, .013), (74, 60, 56), beard * .9, 8)
     if tan: f.add(blob(.5, .42, .34, .30), (150, 78, 48), tan, 70)
-    # 毛孔與斑駁
-    n = rng.normal(size=(N // 4, N // 4)); n = np.asarray(Image.fromarray(((n - n.min()) / np.ptp(n) * 255).astype(np.uint8)).resize((N, N), Image.BICUBIC).filter(ImageFilter.GaussianBlur(2)), float) / 255; f.add(Image.fromarray((np.clip(n - .52, 0, 1) * 900).clip(0, 255).astype(np.uint8)), (140, 78, 62), .10)
-    # 髮際陰影
-    y = np.linspace(0, 1, N)[:, None] * np.ones((1, N)); f.add(Image.fromarray((np.clip((.115 - y) / .115, 0, 1) ** 1.3 * 255).astype(np.uint8)), (44, 32, 28), .75 if sex != 'c' else .6)
-    x = np.linspace(0, 1, N)[None]; f.a = f.a * np.clip((1 - y) / .10, 0, 1) * np.clip(np.minimum(x, 1 - x) / .10, 0, 1) # 邊緣淡出，接頸部不留縫
+    # 髮際：貼著髮殼邊緣一圈淡墨與細毛，讓髮色慢慢化進皮膚
+    im = layer(); d = ImageDraw.Draw(im); im2 = layer(); d2 = ImageDraw.Draw(im2); A = np.linspace(-80, 80, 400); hx = .5 + A / 19.6 * .17; hv = np.array([np.mean([np.interp(abs(a + o), HAIRX, HAIRY) for o in (-5, -2.5, 0, 2.5, 5)]) for a in A]); hy = 1 - np.where(hv > 0, .60 + .35 * hv / .33, .60 + hv * 1.6); m = (hx > -.1) & (hx < 1.1); d.polygon([P(x, y + .010) for x, y in zip(hx[m], hy[m])] + [P(1.1, -.1), P(-.1, -.1)], fill=255)
+    for i in range(520): a = rng.uniform(-62, 62); x = .5 + a / 19.6 * .17; y = np.interp(a, A, hy); L = rng.uniform(.012, .034); d2.line([P(x, y - .012), P(x - np.sign(a) * L * .35 * abs(a) / 60, y + L)], fill=int(rng.uniform(110, 255)), width=int(rng.integers(1, 4)))
+    hc = (40, 30, 27) if sex != 'c' else (52, 38, 32); f.add(im, hc, .72, 9); f.add(im2, hc, .46, 1.3)
+    x = np.linspace(0, 1, N)[None]; y = np.linspace(0, 1, N)[:, None] * np.ones((1, N)); f.a = f.a * np.clip((1 - y) / .10, 0, 1) * np.clip(np.minimum(x, 1 - x) / .10, 0, 1) # 邊緣淡出，接頸部不留縫
     return np.concatenate([f.rgb, f.a[..., None] * 255], 2)
 def eyes():
-    im = np.zeros((N, N, 4)); im[..., 3] = 255; yy, xx = np.mgrid[0:N, 0:N] / N
-    for k, (cx, cy, c0, c1) in enumerate([(.25, .25, (74, 44, 26), (26, 15, 10)), (.75, .25, (150, 172, 180), (70, 90, 104)), (.25, .75, (150, 104, 40), (70, 40, 16)), (.75, .75, (90, 60, 40), (30, 20, 14))]):
-        r = np.hypot(xx - cx, yy - cy) / .24; ang = np.arctan2(yy - cy, xx - cx); m = r < 1.05; w = np.stack([np.full_like(r, 226), np.full_like(r, 218), np.full_like(r, 208)], -1); w = w * (1 - .35 * np.clip((r - .5) / .5, 0, 1))[..., None] - np.clip((cy - yy) / .24, 0, 1)[..., None] * 46; ir = .50; fib = .82 + .25 * np.sin(ang * 37 + np.sin(ang * 11) * 2) * np.clip(r / ir, 0, 1); t = np.clip(r / ir, 0, 1)[..., None]; irc = np.array(c0) * (1 - t ** 3) * fib[..., None] + np.array(c1) * t ** 3; irc = irc * (1 - .45 * np.clip((cy - yy) / .1, 0, 1))[..., None] + np.array(c0) * .55 * np.clip((yy - cy) / .10, 0, 1)[..., None]
-        k1 = np.clip((ir - r) / .05, 0, 1)[..., None]; col = w * (1 - k1) + irc * k1; pu = np.clip((.24 - r) / .04, 0, 1)[..., None]; col = col * (1 - pu) + np.array([10, 7, 7]) * pu; hl = np.clip((.075 - np.hypot(xx - cx + .040, yy - cy + .045)) / .02 / .24 * .24, 0, 1)[..., None]; hl = np.clip((.026 - np.hypot(xx - cx + .036, yy - cy + .042)) / .008, 0, 1)[..., None]; col = col * (1 - hl) + 255 * hl; im[..., :3] = np.where(m[..., None], col, im[..., :3])
+    """大而清楚的虹膜：深色外圈、下半透亮、瞳孔分明；上緣一道瞼影。"""
+    im = np.zeros((N, N, 4)); im[..., 3] = 255; yy, xx = np.mgrid[0:N, 0:N] / N; ss = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
+    for cx, cy, c0, c1 in [(.25, .25, (168, 108, 62), (62, 34, 20)), (.75, .25, (150, 172, 180), (70, 90, 104)), (.25, .75, (150, 104, 40), (70, 40, 16)), (.75, .75, (90, 60, 40), (30, 20, 14))]:
+        r = np.hypot(xx - cx, yy - cy) / .24; dn = (yy - cy) / .24; ang = np.arctan2(yy - cy, xx - cx); m = r < 1.05; ir = .52; w = np.stack([np.full_like(r, 240), np.full_like(r, 233), np.full_like(r, 224)], -1) * (1 - .22 * ss(.62, 1., r))[..., None]; w = w * (1 - .26 * ss(-.05, -.50, dn))[..., None]
+        t = np.clip(r / ir, 0, 1); lit = ss(-.25, .45, dn) * ss(1.0, .75, t); fib = .90 + .16 * np.sin(ang * 31 + np.sin(ang * 9) * 2) * t; irc = (np.array(c1)[None, None] * (1 - lit[..., None]) + np.array(c0)[None, None] * lit[..., None]) * fib[..., None]; irc = irc * (1 - .70 * ss(.80, 1., t))[..., None]
+        k1 = np.clip((ir - r) / .035, 0, 1)[..., None]; col = w * (1 - k1) + irc * k1; pu = np.clip((.21 - r) / .035, 0, 1)[..., None]; col = col * (1 - pu) + np.array([9, 6, 6]) * pu; im[..., :3] = np.where(m[..., None], col, im[..., :3])
     return im
 def hair():
     im = np.zeros((N, N, 4)); x = np.arange(N); fine = rng.random(N); g = lambda s: np.convolve(np.concatenate([rng.random(N)] * 3), np.exp(-np.linspace(-3, 3, s) ** 2) / np.exp(-np.linspace(-3, 3, s) ** 2).sum(), 'same')[N:2 * N]
     a, b, c = g(3), g(17), g(61); lum = .42 + (a - .5) * .9 + (b - .5) * 1.4 + (c - .5) * 1.6; end = .72 + g(9) * .9 - .32; gap = g(13); v = np.linspace(0, 1, N)[:, None]
     wav = np.stack([np.roll(lum, int(6 * np.sin(q * 9))) for q in np.linspace(0, 1, N)]); im[..., :3] = (np.clip(wav * (1 + .18 * np.sin(v * 7)), .12, 1) * 255)[..., None]
-    al = np.clip((end[None] - v) / .05, 0, 1) * np.clip(1 - np.clip((v - .15) / .8, 0, 1) * np.clip((gap[None] - .50) * 14, 0, 1), 0, 1) * np.clip((v - .09 * fine[None] - .05 * g(9)[None]) / .015, 0, 1); im[..., 3] = al * 255; return im
+    al = np.clip((end[None] - v) / .05, 0, 1) * np.clip(1 - np.clip((v - .15) / .8, 0, 1) * np.clip((gap[None] - .50) * 14, 0, 1), 0, 1) * np.clip((v - .07 * fine[None] - .04 * g(9)[None]) / .09, 0, 1); im[..., 3] = al * 255; return im
 def misc():
     im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im); h = 256
     for i in range(4): # 回紋
@@ -69,8 +74,8 @@ def misc():
     for i in range(16): d.line([(i * 64 + 10, 512 + 128), (i * 64 + 44, 512 + 128)], fill=255, width=12)
     for i in range(8): d.arc([i * 128 - 20, 800, i * 128 + 148, 960], 180, 360, fill=255, width=12); d.arc([i * 128 + 14, 836, i * 128 + 114, 940], 180, 360, fill=255, width=10)
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.5)), float); return np.stack([np.full_like(a, 255)] * 3 + [a], 2)
-CELLS = [face('m', brow=(.020, .92), stubble=.05, bags=.05, liner=.75, brow_tilt=-.05), face('m', .55, (.022, .85), stubble=.20, tan=.16, liner=.5, bags=.3), face('m', 1.0, (.018, .55), brow_c=(120, 112, 104), tan=.10, liner=.35, bags=.6, lipa=.4),
-         face('f', brow=(.010, .80), lip=(186, 66, 62), lipa=.78, blush=.16, liner=.95, wing=.022, bags=0, brow_tilt=.03, arch=.024), face('c', brow=(.011, .7), lip=(190, 92, 84), lipa=.55, blush=.22, liner=.65, bags=0, brow_tilt=.03, arch=.026), eyes(), hair(), misc()]
+CELLS = [face('m', brow=(.030, 1.), brow_tilt=-.055, arch=.024), face('m', .45, (.031, 1.), beard=.24, tan=.12, bags=.25), face('m', 1.0, (.026, .85), brow_c=(116, 108, 100), tan=.08, bags=.5, lipa=.4),
+         face('f', brow=(.0165, .92), lip=(196, 62, 58), lipa=.80, blush=.13, brow_tilt=.02, arch=.030, shadow=(186, 74, 66), sh=.30), face('c', brow=(.0175, .85), lip=(200, 92, 84), lipa=.55, blush=.20, brow_tilt=.02, arch=.028, sh=.14), eyes(), hair(), misc()]
 S = 512; out = Image.new('RGBA', (S * 4, S * 2))
 for i, c in enumerate(CELLS): out.paste(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA').resize((S, S), Image.LANCZOS), (i % 4 * S, i // 4 * S))
 out.save(sys.argv[1])

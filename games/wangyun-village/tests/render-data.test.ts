@@ -3,11 +3,12 @@ import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import icons from '../src/ui/icons.json';
-import { ACTS, BEAST_MOVES, HUMAN_MOVES } from '../src/render/actors.ts';
+import { ACTS, actAt, BEAST_MOVES, HUMAN_MOVES } from '../src/render/actors.ts';
 import { AnimLib } from '../src/render/anim.ts';
 import { FOE_MODEL } from '../src/render/director.ts';
 import { HELD } from '../src/render/held.ts';
 import { LAYERS } from '../src/render/layers.ts';
+import { DECOR } from '../src/render/decor.ts';
 import { PROPS } from '../src/render/props.ts';
 import { LOOKS, PLANT_PROP } from '../src/render/zoneview.ts';
 import { CREDITS } from '../src/ui/credits.ts';
@@ -30,12 +31,13 @@ describe('素材', () => {
   });
 });
 describe('資料 → 畫面', () => {
-  it('道具都有外形', () => { const miss = new Set<string>(); for (const z of Object.values(DATA.zones)) for (const p of z.layout.props) if (!PROPS[p.k] && !PLANT_PROP[p.k]) miss.add(p.k); expect([...miss]).toEqual([]); });
+  it('道具都有外形', () => { const miss = new Set<string>(); for (const z of Object.values(DATA.zones)) for (const p of z.layout.props) if (!PROPS[p.k] && !DECOR[p.k] && !PLANT_PROP[p.k]) miss.add(p.k); expect([...miss]).toEqual([]); });
   it('招式的動作都有對應的切段，且切段引用的片段存在', () => {
     const h = clips('human.anim', 'pelvis', ['foot_l', 'foot_r']), b = clips('beast.anim', 'hips', ['front_leg_foot_l', 'back_leg_foot_l']); for (const [k, m] of Object.entries(DATA.moves)) if (k !== 'dummy_none') expect(HUMAN_MOVES[m.anim] ?? BEAST_MOVES[m.anim], `${k} → ${m.anim}`).toBeTruthy();
     for (const [k, c] of Object.entries(HUMAN_MOVES)) expect(() => h.clip(c.c), k).not.toThrow(); for (const [k, c] of Object.entries(BEAST_MOVES)) expect(() => b.clip(c.c), k).not.toThrow(); for (const [k, a] of Object.entries(ACTS)) { if (a.c) expect(() => h.clip(a.c), k).not.toThrow(); if (a.held) expect(HELD[a.held], a.held).toBeTruthy(); }
   });
-  it('村民作息的動作都有演出', () => { for (const [id, n] of Object.entries(DATA.npcs)) for (const s of n.schedule) expect(ACTS[s.act], `${id}：${s.act}`).toBeTruthy(); });
+  it('結局每頁的人物都有模型與動作', () => { for (const [id, e] of Object.entries(DATA.endings)) for (const p of e.pages) for (const f of p.cast ?? []) { expect(ACTS[f.act], `${id}：${f.who} ${f.act}`).toBeTruthy(); expect(existsSync(pub(`chars/${f.who}.glb`)), f.who).toBe(true); } });
+  it('村民作息的動作都有演出', () => { for (const [id, n] of Object.entries(DATA.npcs)) for (const s of n.schedule) expect(ACTS[actAt(s.act, s.place)], `${id}：${s.act}`).toBeTruthy(); });
   it('敵人與村民都有模型檔', () => { for (const k of Object.keys(DATA.enemies)) { expect(FOE_MODEL[k], k).toBeTruthy(); if (FOE_MODEL[k] !== 'none') expect(existsSync(pub(`chars/${k}.glb`)), k).toBe(true); } for (const k of Object.keys(DATA.npcs)) expect(existsSync(pub(`chars/${k}.glb`)), k).toBe(true); });
   it('物品與劍意都有圖示', () => { for (const [k, i] of Object.entries(DATA.items)) expect(icons.names, `${k}：${i.icon}`).toContain(i.icon); for (const s of Object.values(DATA.skills)) expect(icons.names).toContain(s.element); });
   it('每個區域都有氣氛設定', () => { for (const z of Object.values(DATA.zones)) expect(LOOKS[z.kind], z.kind).toBeTruthy(); });

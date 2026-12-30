@@ -170,8 +170,9 @@ export const Quest = z.strictObject({
   main: z.boolean().default(false),
   giver: z.string(),
   summary: z.string(),
+  // at：地圖上蓋朱印的去處（村民、出入口、查看點或地點）；[去處, 變數] 表示變數成立後就不再標
   // 五態：inactive（隱含）/ 進行中的各步 / complete / failed / obsolete
-  stages: z.record(id, z.strictObject({ text: z.string(), hint: z.string().optional(), end: z.enum(['complete', 'failed', 'obsolete']).optional() })),
+  stages: z.record(id, z.strictObject({ text: z.string(), hint: z.string().optional(), at: z.array(z.union([id, z.tuple([id, z.string()])])).default([]), end: z.enum(['complete', 'failed', 'obsolete']).optional() })),
 });
 export type Quest = z.infer<typeof Quest>;
 
@@ -227,7 +228,13 @@ export const Shop = z.strictObject({
 export type Shop = z.infer<typeof Shop>;
 
 // ---------- 結局 ----------
-export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1) })) });
+/** 結局頁上的人物：站位、朝向、動作，走動的附速度。 */
+export const Figure = z.strictObject({ who: id, at: z.tuple([z.number(), z.number()]), face: z.number(), act: z.string().default('idle'), go: z.tuple([z.number(), z.number()]).optional(), up: z.number().optional() });
+export type Figure = z.infer<typeof Figure>;
+/** 只在這一頁出現的道具；kite 會飛（go 是速度）。 */
+export const StageProp = z.strictObject({ k: z.string(), x: z.number(), z: z.number(), y: z.number().optional(), rot: z.number().optional(), s: z.number().optional(), t: z.string().optional(), go: z.tuple([z.number(), z.number()]).optional() });
+export type StageProp = z.infer<typeof StageProp>;
+export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1), cast: z.array(Figure).optional(), props: z.array(StageProp).optional(), clear: z.boolean().optional(), broken: z.boolean().optional() })) });
 export type Ending = z.infer<typeof Ending>;
 
 // ---------- 區域 ----------
@@ -239,6 +246,7 @@ export type Collider = z.infer<typeof Collider>;
 export const Zone = z.strictObject({
   name: z.string(),
   kind: z.enum(['village', 'trail', 'arena', 'interior']),
+  sub: z.string().optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]), // x0 z0 x1 z1
   size: z.tuple([z.number(), z.number()]).optional(),
   music: z.string(),
@@ -252,6 +260,7 @@ export const Zone = z.strictObject({
   enemies: z.array(z.strictObject({ id, kind: id, pos: vec2, face: z.number().default(0), when: Condition.optional(), respawn: z.number().optional(), group: z.string().optional() })).default([]),
   pickups: z.array(z.strictObject({ id, pos: vec2, label: z.string(), look: z.string(), effects: z.array(Effect), when: Condition.optional(), respawnHours: z.number().optional() })).default([]),
   inspects: z.array(z.strictObject({ id, pos: vec2, r: z.number().default(1.6), label: z.string(), dialogue: id, when: Condition.optional() })).default([]),
+  seal: z.strictObject({ x: vec2, z: z.number(), when: Condition }).optional(), // 進到裡面後封住的退路（頭目戰）：x 兩端、z 位置
   shots: z.record(z.string(), z.strictObject({ eye: z.tuple([z.number(), z.number(), z.number()]), look: z.tuple([z.number(), z.number(), z.number()]), fov: z.number().optional(), player: z.tuple([z.number(), z.number(), z.number()]).optional() })).default({}),
   layout: z.record(z.string(), z.any()).default({}),        // 建築/道具擺放，渲染層與碰撞層共用
 });

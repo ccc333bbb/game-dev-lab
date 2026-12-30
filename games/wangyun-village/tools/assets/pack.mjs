@@ -1,5 +1,5 @@
 // 把離線產出的 GLB 壓成遊戲用檔：減面 LOD、量化、meshopt；動作合併成單檔。
-// 用法：node tools/assets/pack.mjs <chars|anims|plants|rocks|atlas|animals> <來源> …
+// 用法：node tools/assets/pack.mjs <chars|anims|plants|rocks|atlas|face|animals> <來源> …
 import fs from 'node:fs/promises'; import path from 'node:path'; import sharp from 'sharp';
 import { Document, NodeIO } from '@gltf-transform/core'; import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder, resample } from '@gltf-transform/functions'; import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -16,7 +16,9 @@ async function write(doc, name, q = {}, skipReorder = false) {
 /** 以位置＋法線＋UV 誤差減面，回傳各級索引。 */
 function lods(pos, nrm, uv, idx, targets) {
   const n = pos.length / 3, at = new Float32Array(n * 5); for (let i = 0; i < n; i++) { at.set(nrm.subarray(i * 3, i * 3 + 3), i * 5); at[i * 5 + 3] = uv[i * 2]; at[i * 5 + 4] = uv[i * 2 + 1]; }
-  let cur = idx; return targets.map(([t, err]) => { const [r] = MeshoptSimplifier.simplifyWithAttributes(cur, pos, 3, at, 5, [0.35, 0.35, 0.35, 1.5, 1.5], null, Math.min(cur.length, t * 3), err, ['Permissive', 'RegularizeLight']); return (cur = r); });
+  // 零件交界與 UV 接縫的頂點（同位置多份）鎖住，第一級減面才不會裂出細縫
+  const seen = new Map(), lock = new Uint8Array(n); for (let i = 0; i < n; i++) { const k = `${pos[i * 3].toFixed(5)},${pos[i * 3 + 1].toFixed(5)},${pos[i * 3 + 2].toFixed(5)}`, j = seen.get(k); if (j === undefined) seen.set(k, i); else lock[i] = lock[j] = 1; }
+  let cur = idx; return targets.map(([t, err], lv) => { const [r] = MeshoptSimplifier.simplifyWithAttributes(cur, pos, 3, at, 5, [0.35, 0.35, 0.35, 1.5, 1.5], lv ? null : lock, Math.min(cur.length, t * 3), err, ['Permissive', 'RegularizeLight']); return (cur = r); });
 }
 function compact(sets, attrs) { // attrs: [array, size][]
   const n = attrs[0][0].length / attrs[0][1], map = new Int32Array(n).fill(-1); let c = 0; for (const s of sets) for (const i of s) if (map[i] < 0) map[i] = c++;
@@ -67,4 +69,5 @@ if (cmd === 'chars') await chars(src, extra?.split(','));
 if (cmd === 'anims') { await anims(src + '/human/animations', 'chars/human.anim', HUMAN, ['pelvis']); await anims(src + '/fox/animations', 'chars/beast.anim', 'idle idle-alert walk trot run bark bite sneak howl death sleep shake-off jump sit scratch-ear'.split(' '), ['root', 'hips']); await anims(src + '/bird/animations', 'chars/bird.anim', 'flap glide idle hop walk take-off land'.split(' '), ['root', 'hips']); }
 if (cmd === 'plants') await plants(src);
 if (cmd === 'rocks') { const d = await io.read(src); await write(d, 'env/rocks.glb', { quantizePosition: 13 }); }
-if (cmd === 'atlas') { await tex(src + '/env/foliage_a.png', 'env/foliage_a.ktx2', { srgb: true, q: 190 }); await tex(src + '/env/foliage_n.png', 'env/foliage_n.ktx2', { srgb: false, q: 90 }); await tex(src + '/face_atlas.png', 'chars/atlas.ktx2', { srgb: true, q: 200 }); await fs.copyFile(src + '/env/foliage.json', path.join(OUT, 'env/foliage.json')); }
+if (cmd === 'face') await tex(src + '/face_atlas.png', 'chars/atlas.ktx2', { srgb: true, q: 200 });
+if (cmd === 'foliage') { await tex(src + '/foliage_a.png', 'env/foliage_a.ktx2', { srgb: true, q: 190 }); await tex(src + '/foliage_n.png', 'env/foliage_n.ktx2', { srgb: false, q: 90 }); await fs.copyFile(src + '/foliage.json', path.join(OUT, 'env/foliage.json')); }

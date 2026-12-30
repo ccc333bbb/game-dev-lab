@@ -1,7 +1,7 @@
 """葉片圖集：每格先用 numpy 長出 3D 小枝，再以 Cycles 正交烘出顏色（含縫隙陰影）、透明度與法線。
 用法：python leaves.py <輸出資料夾>  → foliage_a.png（RGBA）、foliage_n.png（法線 XY）"""
 import sys, math, numpy as np, bpy
-ANCHOR = {'bamboo_a': (0, .55), 'bamboo_b': (0, .55), 'grass': (0, -1), 'reed': (0, -1), 'weed': (0, -1), 'flower': (0, -1), 'willow': (0, .98)}; META = {}
+ANCHOR = {'bamboo_a': (0, .95), 'bamboo_b': (0, .95), 'grass': (0, -1), 'reed': (0, -1), 'weed': (0, -1), 'flower': (0, -1), 'willow': (0, .98)}; META = {}
 N = 4; CELL = 512; rng = np.random.default_rng(7)
 CELLS = ['broad_a', 'broad_b', 'pine_a', 'pine_b', 'bamboo_a', 'bamboo_b', 'willow', 'plum', 'tea', 'fern', 'grass', 'weed', 'maple', 'reed', 'bush', 'flower']
 nz = lambda v: v / max(1e-9, np.linalg.norm(v))
@@ -52,10 +52,11 @@ def cell(name):
         def tuft(m, p, d, t):
             for q in range(46): a = rng.uniform(0, 2 * math.pi); e = rng.uniform(.25, 1.25); x = nz(np.cross(d, [0, 0, 1.])); y = np.cross(d, x); dd = nz(d * math.cos(e) + (x * math.cos(a) + y * math.sin(a)) * math.sin(e) + np.array([0, .25, .15])); m.leaf(p - d * rng.uniform(0, .10), dd, nz(rv() + [0, 0, 1.5]), rng.uniform(.20, .30), .012, hue((.17, .25, .13) if rng.random() < .65 else (.29, .36, .17), .15), fold=.1, curl=.12, peak=.3, seg=2)
         for a in ((-66, -34, -4, 28, 62) if name == 'pine_a' else (-78, -46, -14, 18, 50, 80)): twig(m, [0, -.9, 0], [math.sin(math.radians(a)), math.cos(math.radians(a)), rng.uniform(-.2, .2)], rng.uniform(1.15, 1.45), 1, tuft, (.25, .17, .12), .016, .12, -.03)
-    elif name.startswith('bamboo'):
-        def spray(m, p, d, t):
-            for q in range(3): m.leaf(p, nz(d * .5 + np.array([rng.uniform(-.8, .8), -.75 - rng.random() * .4, rng.uniform(-.3, .5)])), nz(np.array([rng.uniform(-.4, .4), .2, 1.])), rng.uniform(.34, .52), rng.uniform(.045, .062), hue((.33, .42, .17) if rng.random() < .7 else (.52, .54, .24), .14), curl=rng.uniform(.2, .6), peak=.28)
-        for a in ((-80, -48, -14, 24, 58) if name == 'bamboo_a' else (-66, -30, 8, 44, 82)): twig(m, [0, .55, 0], [math.sin(math.radians(a)), math.cos(math.radians(a)) * .35 + .05, rng.uniform(-.2, .2)], rng.uniform(.7, 1.0), 1, spray, (.42, .42, .20), .008, .10, .10)
+    elif name.startswith('bamboo'): # 水墨竹的「个」字葉：一截細枝垂下三四簇，每簇幾片長葉，縮小後仍看得出是竹
+        for a in ((-70, -34, -2, 30, 64) if name == 'bamboo_a' else (-56, -18, 16, 50, 78)): # 葉要瘦長、彼此分開；胖了、黏了，縮小就成了楓葉
+            P = curve([0, .95, 0], [math.sin(math.radians(a)), -math.cos(math.radians(a)) * .8, rng.uniform(-.1, .3)], rng.uniform(.55, .95), 6, .10, .09); m.stem(P, .012, .005, (.42, .42, .20))
+            for k, o in enumerate((P[-1], P[4], P[2])):
+                for w in ((-30, -4, 24) if k == 0 else (-42, 38) if k == 1 else (-52, 20)): b = math.radians(w + a * .30 + rng.uniform(-9, 9)); m.leaf(o, [math.sin(b), -math.cos(b), rng.uniform(-.15, .30)], nz(np.array([rng.uniform(-.45, .45), .15, 1.])), rng.uniform(.62, .92) * (1 if k == 0 else .85), rng.uniform(.060, .078), hue((.31, .41, .16) if rng.random() < .7 else (.50, .53, .24), .18), curl=rng.uniform(.10, .40), peak=.24, seg=7)
     elif name == 'willow': # 一整條垂絲（貼圖上端是枝頭）
         for x in (-.55, -.2, .15, .5):
             P = curve([x, .98, 0], [rng.uniform(-.05, .05), -1, 0], 1.94, 22, .035); m.stem(P, .008, .003, (.36, .33, .16))
@@ -115,6 +116,6 @@ if __name__ == '__main__':
         an = (np.array(ANCHOR.get(nm, (0, -.92))) - ctr) * k; ext = (hi - lo) * k / 2 if nm != 'willow' else np.array([.75, 1]); META[nm] = {'u': [round((x + .5 - ext[0] / 2 * 1.01) / N, 5), round((x + .5 + ext[0] / 2 * 1.01) / N, 5)], 'v': [round((y + .5 - ext[1] / 2 * 1.01) / N, 5), round((y + .5 + ext[1] / 2 * 1.01) / N, 5)], 'anchor': [round(float(an[0] / ext[0] / 2 + .5), 4), round(float(.5 - an[1] / ext[1] / 2), 4)], 'aspect': round(float(ext[0] / ext[1]), 4)}
         for mode in ('color', 'normal'): render(v, f, c, f'{out}/_t_{mode}.png', mode)
         t = np.asarray(Image.open(f'{out}/_t_color.png').convert('RGBA')).astype(float) / 255; q = np.asarray(Image.open(f'{out}/_t_normal.png').convert('RGBA')).astype(float) / 255; sl = np.s_[y * CELL:(y + 1) * CELL, x * CELL:(x + 1) * CELL]
-        rgb = bleed(t[..., :3], t[..., 3]); A[sl] = (np.dstack([np.clip(rgb, 0, 1) * 1.32, t[..., 3]]) * 255).astype(np.uint8); B[sl] = (bleed(q[..., :3], q[..., 3]) * 255).astype(np.uint8); print(nm, len(f), round(float((t[..., 3] > .5).mean()), 3), flush=True)
+        rgb = bleed(t[..., :3], t[..., 3]); A[sl] = (np.dstack([np.clip(rgb * {'plum': 1.04, 'flower': 1.08}.get(nm, 1.32), 0, .98), t[..., 3]]) * 255).astype(np.uint8); B[sl] = (bleed(q[..., :3], q[..., 3]) * 255).astype(np.uint8); print(nm, len(f), round(float((t[..., 3] > .5).mean()), 3), flush=True)
     import json; json.dump(META, open(f'{out}/foliage.json', 'w'))
     Image.fromarray(A).save(f'{out}/foliage_a.png'); Image.fromarray(B).save(f'{out}/foliage_n.png')

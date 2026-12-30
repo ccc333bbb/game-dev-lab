@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutOf, spaceOf } from '../src/sim/layout.ts';
 import { findPath, npcPose } from '../src/sim/schedule.ts';
 import type { Space } from '../src/sim/space.ts';
+import { terrainOf } from '../src/sim/terrain.ts';
 import { rainWindow, toMin } from '../src/sim/clock.ts';
 import { DATA, newGame } from './helpers.ts';
 
@@ -61,4 +62,12 @@ describe('村民作息', () => {
   });
   it('入夜後顧長亭在橋上，清晨離開', () => { const c = newGame(); expect(npcPose(DATA, 'gu', c.state, 1440 + toMin('21:00'))!.place).toBe('bm'); expect(npcPose(DATA, 'gu', c.state, 1440 + toMin('08:00'))!.zone).toBe('inn1'); });
   it('路網：村中任兩個用到的地點都連通', () => { const z = DATA.zones.village!, names = [...new Set(z.links.flat())]; for (const n of names) expect(findPath('village', z, 'c0', n).pts.length).toBeGreaterThan(0); });
+});
+
+describe('地形', () => {
+  it('山道能走的地方沒有土稜或陡坎，腳不會被地面遮住', () => {
+    const T = terrainOf('trail'), bad: string[] = [];
+    for (let x = -30; x <= 28; x += 0.5) for (let z = -85; z <= 63; z += 0.5) for (const [a, b] of [[0.5, 0], [0, 0.5]] as const) if (T.walkable(x, z) && T.walkable(x + a, z + b)) { const s = Math.abs(T.ground(x + a, z + b) - T.ground(x, z)) / 0.5; if (s > 0.7) bad.push(`${x},${z} 坡度 ${s.toFixed(2)}`); }
+    expect(bad).toEqual([]);
+  });
 });

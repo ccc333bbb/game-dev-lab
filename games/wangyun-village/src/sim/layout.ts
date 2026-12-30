@@ -4,21 +4,21 @@ import { Space } from './space.ts';
 import { ARENA, BRIDGE, CLEARINGS, PIER, RIVER_HALF, STEPS, fbm, riverC, roadEW, roadNS, terrainOf, trailNearest, trailX, TRAIL_HALF, type Terrain } from './terrain.ts';
 import { nextRandom } from './rng.ts';
 
-export interface Building { id: string; x: number; z: number; w: number; d: number; rot: number; floors: number; sign?: string; style?: string; door?: string; wall?: string; roof?: string; open?: boolean }
+export interface Building { id: string; x: number; z: number; w: number; d: number; rot: number; floors: number; sign?: string; style?: string; door?: string; wall?: string; roof?: string; open?: boolean; /** 沒人住：窗紙破、不點燈、不冒煙 */ vacant?: boolean }
 export interface Prop { k: string; x: number; z: number; rot?: number; s?: number; y?: number; [extra: string]: unknown }
 export interface Plant { k: string; x: number; z: number; s: number; rot: number }
 
 /** 道具腳印：[寬, 深] 為方形、[半徑] 為圓形；沒列出的不擋路。 */
 export const FOOTPRINT: Record<string, [number, number] | [number]> = {
-  well: [1.15], old_tree: [1.35], paifang_post: [0.35], stone_lantern: [0.38], stone_table: [0.62], stone_stool: [0.24],
-  stall: [2.6, 1.3], dummy: [0.35], cart: [1.5, 2.4], woodpile: [1.8, 0.7], jar: [0.42], jars: [1.3, 0.7], rack: [2.2, 0.5], fence: [2, 0.16],
-  anvil: [0.5], forge: [1.9, 1.5], grindstone: [0.55], bench: [1.6, 0.45], notice: [1.5, 0.3], boat: [0, 0], rock_l: [1.3], rock_m: [0.75], stele: [1.5, 0.6],
+  well: [1.15], old_tree: [1.85], paifang_post: [0.35], stone_lantern: [0.38], stone_table: [0.62], stone_stool: [0.24],
+  stall: [2.6, 1.3], dummy: [0.35], cart: [1.5, 2.4], woodpile: [1.8, 0.7], jar: [0.42], jars: [1.3, 0.7], rack: [2.2, 0.5], fence: [2, 0.16], prayer_rail: [2, 0.2],
+  anvil: [0.5], forge: [1.9, 1.5], grindstone: [0.55], bench: [1.6, 0.45], stone_bench: [1.35, 0.46], notice: [1.5, 0.3], boat: [0, 0], rock_l: [1.3], rock_m: [0.75], stele: [1.5, 0.6],
   counter: [3.2, 0.8], table: [1.5, 1.5], table_s: [1.1, 0.8], stool: [0.26], shelf: [2.2, 0.55], shelf_tall: [1.8, 0.6], cabinet: [2.4, 0.6], herb_cabinet: [3.0, 0.6], bed: [1.5, 2.3],
   stairs: [1.5, 3.4], stove: [2.0, 1.1], screen: [2.4, 0.25], altar: [3.2, 1.1], incense: [0.6], pillar: [0.24], loom: [1.5, 1.6], chest: [0.9, 0.6],
-  sword_l: [0.45], sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], dead_pine: [0.7], pine: [0.45], campfire: [0.7], crate: [0.8, 0.8], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
+  sword_l: [0.45], sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], dead_pine: [0.7], pine: [0.45], campfire: [0.7], crate: [0.8, 0.8], jar_rack: [2.2, 0.55], brazier: [0.42], log: [2.0, 0.45], stump: [0.34], cairn: [0.42], signpost: [0.12], washstand: [0.3], orchid: [0.2], candle_row: [1.5, 0.4], tools_lean: [1.0, 0.42], umbrella_stand: [0.17], bamboo_pole: [0.16], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
 };
 /** 亭子四柱離中心的距離。 */
-const TALL = new Set(['stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'rock_l', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'dead_pine', 'pine']);
+const TALL = new Set(['jar_rack', 'stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'rock_l', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'dead_pine', 'pine']);
 const MID: Record<string, number> = { rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6 };
 export const PAVILION = 1.75;
 export const TREE_R: Record<string, number> = { tree_a: 0.42, tree_b: 0.42, pine_a: 0.4, pine_b: 0.4, plum: 0.32, willow: 0.5, rock: 0.8 };
@@ -67,12 +67,14 @@ export function layoutOf(zoneId: string, zone: Zone): ZoneLayout {
     const spots = scatter(23, [-62, -58, 60, 64], 2600, 3.6, (x, z) => (clear(x, z, 1.3) ? wood(x, z) : 0));
     for (const [x, z] of spots) { const high = terrain.ground(x, z) > 3 || z < -26; trees.push(plant(high ? (h(x, z) < 0.5 ? 'pine_a' : 'pine_b') : h(x, z) < 0.5 ? 'tree_a' : 'tree_b', x, z, x + z * 3, 0.85, 0.5)); }
     for (const [x, z] of [[-13, 13.2], [-26, 13.5], [18.5, 13.4], [35, 12.2], [-7.5, 22.8]] as const) trees.push(plant('willow', x, z, x, 0.95, 0.25));
+    for (const q of [[-13, 13.2], [-26, 13.5], [18.5, 13.4], [35, 12.2], [-7.5, 22.8], [-6.3, -22.5], [7.8, -21.4], [8.4, -29.5], [-19, 12.6], [26.5, -11.5], [-3.6, -11.2]]) for (let i = trees.length; i--;) { const t = trees[i]!; if (t.k !== 'willow' && Math.hypot(t.x - q[0]!, t.z - q[1]!) < 6.2) trees.splice(i, 1); } // 指定的柳與梅周圍不留雜樹
     for (const [x, z] of [[-6.3, -22.5], [7.8, -21.4], [8.4, -29.5], [-19, 12.6], [26.5, -11.5], [-3.6, -11.2]] as const) trees.push(plant('plum', x, z, x, 0.9, 0.3));
   } else if (zone.kind === 'trail') {
     clear = (x, z, m) => trailNearest(x, z).d > TRAIL_HALF + 0.5 + m && !hitP(x, z, 0.5 + m);
     const grove = (x: number, z: number) => gauss(x, z, -6, 38, 16, 13) + gauss(x, z, -14, 20, 8, 7) * 0.8;
-    for (const [x, z] of scatter(31, [-34, 18, 22, 66], 6000, 0.62, (x, z) => (clear(x, z, 0.1) ? grove(x, z) : 0))) bamboo.push(plant('bamboo', x, z, x * 5 + z, 0.8, 0.6));
-    for (const [x, z] of scatter(37, [-52, -104, 46, 78], 5200, 2.9, (x, z) => { const d = trailNearest(x, z).d; return clear(x, z, 0.7) && grove(x, z) < 0.3 ? Math.min(1, fbm(x * 0.14, z * 0.14) * 2.1 - 0.6) * (d < 14 ? 1 : 0.55) : 0; }))
+    const steep = (x: number, z: number) => Math.hypot(terrain.ground(x + 0.7, z) - terrain.ground(x - 0.7, z), terrain.ground(x, z + 0.7) - terrain.ground(x, z - 0.7)) / 1.4; // 陡壁上種樹，樹腳一定懸空
+    for (const [x, z] of scatter(31, [-34, 18, 22, 66], 6000, 0.62, (x, z) => (clear(x, z, 0.1) && steep(x, z) < 0.95 ? grove(x, z) : 0))) bamboo.push(plant('bamboo', x, z, x * 5 + z, 0.8, 0.6));
+    for (const [x, z] of scatter(37, [-52, -104, 46, 78], 5200, 2.9, (x, z) => { const d = trailNearest(x, z).d; return steep(x, z) < 0.95 && clear(x, z, 0.7) && grove(x, z) < 0.3 ? Math.min(1, fbm(x * 0.14, z * 0.14) * 2.1 - 0.6) * (d < 14 ? 1 : 0.55) : 0; }))
       trees.push(plant(z < 0 ? (h(x, z) < 0.55 ? 'pine_a' : 'pine_b') : h(x, z) < 0.35 ? 'pine_a' : h(x, z) < 0.7 ? 'tree_a' : 'tree_b', x, z, x + z, 0.85, 0.55));
     for (const [x, z] of scatter(41, [-30, -90, 34, 66], 1500, 3.4, (x, z) => { const d = trailNearest(x, z).d; return d > TRAIL_HALF + 0.6 && d < TRAIL_HALF + 4 ? 0.5 : 0; })) trees.push(plant('rock', x, z, x - z, 0.6, 0.9));
   } else if (zone.kind === 'arena') clear = (x, z, m) => Math.hypot(x, z) > ARENA.r + m;

@@ -8,8 +8,12 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uFogCol: { value: new THREE.Color(0.7, 0.75, 0.78) }, uFogSun: { value: new THREE.Color(1, 0.85, 0.7) },
   uFog: { value: new THREE.Vector4(0.008, 0.05, 0, 3.5) },   // 遠霧密度、地霧密度、地霧底高、地霧衰減高
-  uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.35 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.2 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
   uWin: { value: new THREE.Color(0, 0, 0) }, uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
+  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時擋在鏡頭與對手之間的道具要化開：xyz 對手胸口、w 強度
+  uSeeA: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uSeeB: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, -1)) }, uSeeY: { value: Array.from({ length: 10 }, () => new THREE.Vector2()) },   // 整件淡出的小道具外框，見 see.ts
+  uRim: { value: new THREE.Vector4(0.34, 0.52, 0.86, 0) },   // 夜裡替人物勾邊的月光：rgb、w 強度
+  uFoes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // 敵人腳邊的草要伏下去：xyz 位置、w 強度
 };
 export type Shared = typeof U;
 
@@ -36,7 +40,7 @@ vec3 windAt(vec3 w,float ph,float amp){
   return vec3(uWind.x*a+side.x*sin(t*1.7)*.18*amp*uWind.z, -abs(a)*.18, uWind.y*a+side.y*sin(t*1.7)*.18*amp*uWind.z);
 }`;
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
-export interface Patch { key: string; uniforms?: Record<string, THREE.IUniform>; vPars?: string; vMain?: string; vNormal?: string; fPars?: string; fMap?: string; fNormal?: string; fRough?: string; fAO?: string; fEmis?: string; fEnd?: string; mist?: boolean }
+export interface Patch { key: string; uniforms?: Record<string, THREE.IUniform>; vPars?: string; vMain?: string; vSkin?: string; vPost?: string; vNormal?: string; fPars?: string; fMap?: string; fNormal?: string; fRough?: string; fAO?: string; fEmis?: string; fEnd?: string; mist?: boolean }
 const used = (s: string) => Object.fromEntries((Object.keys(U) as (keyof Shared)[]).filter(k => new RegExp(`\\b${k}\\b`).test(s)).map(k => [k, U[k] as THREE.IUniform]));
 /** 把共用霧與自訂片段插進 three 內建材質。vMain 可改 transformed（本地座標）；片段可用 vW（世界座標）。 */
 export function patch<M extends THREE.Material>(mat: M, p: Patch): M {
@@ -45,7 +49,7 @@ export function patch<M extends THREE.Material>(mat: M, p: Patch): M {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${NOISE}\n${/windAt/.test(p.vMain ?? '') ? WIND : ''}\n${p.vPars ?? ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${p.vNormal ?? ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${p.vMain ?? ''}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 w_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n w_=instanceMatrix*w_;\n#endif\n vW=(modelMatrix*w_).xyz; }`);
+      .replace('#include <project_vertex>', `${p.vSkin ?? ''}\n#include <project_vertex>\n${p.vPost ?? ''}\n{ vec4 w_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n w_=instanceMatrix*w_;\n#endif\n vW=(modelMatrix*w_).xyz; }`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${NOISE}\n${p.mist === false || dep ? '' : FOG}\n${p.fPars ?? ''}`);
     const at = (chunk: string, code?: string) => { if (code) f = f.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`); };
     at('map_fragment', p.fMap); at('normal_fragment_maps', p.fNormal); at('metalnessmap_fragment', p.fRough); at('aomap_fragment', p.fAO); at('emissivemap_fragment', p.fEmis);

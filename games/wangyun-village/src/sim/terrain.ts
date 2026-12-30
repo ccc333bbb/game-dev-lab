@@ -78,15 +78,16 @@ export const CLEARINGS: { id: string; x: number; z: number; r: number; y: number
   { id: 'spring', x: -15, z: 19, r: 4.6, y: 5.0 }, { id: 'pine', x: 19, z: -21, r: 4.0, y: 10.4 }, { id: 'gate', x: 3, z: -82, r: 5.5, y: 19.6 }];
 const NOOKS: [number, number, number, number, number, number][] = [[-2, 21, 4.8, -15, 19, 5.0], [6, -19, 10.2, 19, -21, 10.4]];
 export const TRAIL_HALF = 2.5;
+/** 離山道多遠，以及那裡該有的高度。各路段的高度按遠近混合；空地中央壓平，往外漸漸接回路面的坡度，路在空地裡才不會變成一道土稜。 */
 export function trailNearest(x: number, z: number): { d: number; y: number } {
-  let d = Infinity, y = 0;
+  let d = Infinity, sw = 0, sy = 0; const put = (q: number, y: number) => { if (q < d) d = q; const w = 1 / (Math.hypot(q, 0.35) + 0.4) ** 4; sw += w; sy += w * y; };
   const seg = (ax: number, az: number, ay: number, bx: number, bz: number, by: number, slack: number) => {
     const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    const q = Math.hypot(x - ax - dx * t, z - az - dz * t) + slack; if (q < d) { d = q; y = ay + (by - ay) * t; }
+    put(Math.hypot(x - ax - dx * t, z - az - dz * t) + slack, ay + (by - ay) * t);
   };
   for (let i = 1; i < TRAIL.length; i++) { const a = TRAIL[i - 1]!, b = TRAIL[i]!; seg(...a, ...b, 0); }
   for (const n of NOOKS) seg(...n, 1.1);
-  for (const c of CLEARINGS) { const q = Math.max(0, Math.hypot(x - c.x, z - c.z) - c.r + TRAIL_HALF); if (q < d) { d = q; y = c.y; } }
+  let y = sy / sw; for (const c of CLEARINGS) { const r = Math.hypot(x - c.x, z - c.z); d = Math.min(d, Math.max(0, r - c.r + TRAIL_HALF)); y += (c.y - y) * smooth(c.r + 3, c.r * 0.5, r); }
   return { d, y };
 }
 const trail: Terrain = {
@@ -108,14 +109,15 @@ const arena: Terrain = {
   ground(x, z) {
     const r = Math.hypot(x, z), s = ARENA.steps;
     let y = (fbm(x * 0.35, z * 0.35) - 0.5) * 0.16 - smooth(ARENA.r + 1.6, ARENA.r + 9, r + (fbm(x * 0.2, z * 0.2) - 0.5) * 5) * 26;
-    if (Math.abs(x) < s.w + 1.5 && z > s.z0) { const t = Math.max(0, Math.min(1, (z - s.z0) / (s.z1 - s.z0))); const k = smooth(s.w + 1.5, s.w - 0.2, Math.abs(x)); y = y * (1 - k) - s.drop * t * k; }
+    if (Math.abs(x) < s.w + 1.5 && z > s.z0) { const t = Math.max(0, Math.min(3.4, (z - s.z0) / (s.z1 - s.z0))); /* 走不到的下半段一路沒入雲霧 */ const k = smooth(s.w + 1.5, s.w - 0.2, Math.abs(x)); y = y * (1 - k) - (s.drop * t + Math.max(0, t - 1) ** 2 * 4.6) * k; }
     if (z < -ARENA.r + 0.5) { // 北面山壁：錯落的石峰，不是一面圓丘
       const n = fbm(x * 0.11 + 7, z * 0.09), c = Math.abs(noise2(x * 0.31 + 2, z * 0.27) * 2 - 1), k = smooth(25, 7, Math.abs(x) + (n - 0.5) * 9);
-      y += smooth(-ARENA.r + 0.5, -ARENA.r - 7, z + (c - 0.5) * 3) * (13 + 20 * n - 7 * c) * k + smooth(-ARENA.r - 6, -ARENA.r - 14, z) * 16 * n * k;
+      y += smooth(-ARENA.r + 0.5, -ARENA.r - 7, z + (c - 0.5) * 3) * (3.5 + 6 * n - 2 * c) * k * smooth(1.5, 7, Math.abs(x)) + smooth(-ARENA.r - 8, -ARENA.r - 18, z) * 7 * n * k * smooth(3, 10, Math.abs(x));
     }
     return y;
   },
-  height(x, z) { return arena.ground(x, z); },
+  /** 石階的踏面比底下的坡高一截（structures.ts 的階石頂面），腳與地上的圖案都要落在踏面上。 */
+  height(x, z) { const s = ARENA.steps; return arena.ground(x, z) + (Math.abs(x) < s.w ? 0.14 * smooth(s.z0 - 0.15, s.z0 + 0.45, z) : 0); },
   walkable: (x, z) => Math.hypot(x, z) < ARENA.r || (Math.abs(x) < ARENA.steps.w - 0.5 && z > 0 && z < ARENA.steps.z1 - 0.5),
   surface: () => 'stone',
 };

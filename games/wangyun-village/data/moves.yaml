@@ -70,7 +70,7 @@ archer_kick:
 # ── 霧傀：瞬移、散霧彈 ──
 wraith_orbs:
   { name: 散霧, startup: 40, active: 2, recovery: 40, power: 0.75, poise: 10, knockback: 0.2, stun: 14, track: 3,
-    shape: { type: projectile, speed: 6.5, radius: 0.45, life: 2.4, count: 3, spread: 26 }, telegraph: arc, anim: cast_sky, sfx: wraith_cast, vfx: mist }
+    shape: { type: projectile, speed: 6.5, radius: 0.45, life: 2.4, count: 3, spread: 26 }, telegraph: arc, anim: cast_reach, sfx: wraith_cast, vfx: mist }
 wraith_claw:
   { name: 幽爪, startup: 28, active: 5, recovery: 36, power: 1.2, poise: 20, knockback: 0.5, stun: 20, lunge: 1.2, track: 2.6,
     shape: { type: arc, reach: 2.1, arc: 150 }, telegraph: arc, anim: claw, sfx: wraith_claw, vfx: mist }

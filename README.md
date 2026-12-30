@@ -4,6 +4,20 @@
 設計案例、沉澱方法論為知識樹與技能、並行開發原型，
 逐步把「醜」這個最大問題系統性解決。
 
+## 玩望雲村
+
+水墨武俠瀏覽器 RPG，從標題玩到結局約 30–40 分鐘（推估）。
+裝好 Node.js 22.12 以上，下載這個 repo 後執行：
+
+```
+cd games/wangyun-village
+npm start
+```
+
+再用瀏覽器打開 <http://localhost:5173>。素材都在 repo 裡，不必另外抓。
+詳細步驟見[說明](games/wangyun-village/README.md)，操作與攻略見
+[遊戲手冊](games/wangyun-village/docs/MANUAL.md)。
+
 ## 方法
 
 - 世界先於系統（玩家在世界內）／模擬先於世界（玩家俯瞰）
@@ -18,7 +32,7 @@
 - `framework/` — 知識樹、研究筆記、拆解案例、WBS
 - `skills/` — 遊戲開發技能（設計/美術/地圖/規格/操控）
 - `experiments/` — 原型與試稿台
-- `games/` — 遊戲正式版位置說明（望雲村通過驗收後移入）
+- `games/` — 遊戲正式版：[望雲村](games/wangyun-village/README.md)
 - `AGENTS.md` / `CONTRIBUTING.md` / `TASKS.md` / `ASSETS.md` — 加入開發入口、任務看板、資產授權
 - `templates/` — 共用模板
 

@@ -30,7 +30,7 @@ lu:
   speed: 1.6
   run: 4.6
   radius: 0.42
-  aggro: 60
+  aggro: 19
   leash: 200
   xp: 200
   brain: guardian

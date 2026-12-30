@@ -1,4 +1,5 @@
 name: 劍塚
+sub: 萬劍無聲，霧起於此
 kind: arena
 bounds: [-20, -20, 20, 28]
 music: boss
@@ -12,6 +13,7 @@ places:
   gu_side: { pos: [4.6, 13], face: -2.6 }
 portals:
   - { id: d_trail, pos: [0, 26.6], r: 1.8, label: 下山, to: [trail, arena], when: { not: { var: global.boss_active, value: true } } }
+seal: { x: [-4.6, 4.6], z: 16.3, when: { var: global.boss_active, value: true } }
 enemies:
   - { id: lu, kind: lu, pos: [0, -6], face: 0, when: { and: [{ var: global.boss_ready, value: true }, { not: { var: global.boss_down, value: true } }] } }
 inspects:
@@ -27,6 +29,11 @@ layout:
     - { k: sword_l, x: -8.4, z: 11.4, rot: 1.9 }
     - { k: sword_l, x: 9.4, z: 11.0, rot: 0.2 }
     - { k: dead_pine, x: 14.4, z: -9.4, rot: 2.0, s: 1.2 }
+    - { k: brazier, x: -5.8, z: -12.8, s: 1.5, fire: true }
+    - { k: brazier, x: 5.8, z: -12.8, s: 1.5, fire: true }
+    - { k: brazier, x: -14.4, z: 6.8, s: 1.4, fire: true }
+    - { k: brazier, x: 14.4, z: 7.2, s: 1.4, fire: true }
+    - { k: stone_bench, x: -2.7, z: -12.3, rot: 1.0 }
     - { k: stone_lantern, x: -3.8, z: 15.2 }
     - { k: stone_lantern, x: 3.8, z: 15.2 }
 shots:

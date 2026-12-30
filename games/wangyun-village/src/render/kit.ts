@@ -22,6 +22,9 @@ export class Kit {
   }
   pop(): this { this.m = this.stack.pop()!; this.sync(); return this; }
   in(x: number, y: number, z: number, ry: number, f: () => void, rx = 0, rz = 0, s: number | V3 = 1): this { this.at_(x, y, z, ry, rx, rz, s); f(); return this.pop(); }
+  /** 大件裡可以單獨淡出的零件（亭柱、橋燈）；top 是淡到多高為止。 */
+  parts: { from: number; to: number; x: number; y: number; z: number; rot: number; top: number }[] = [];
+  part(f: () => void, top = 1e9) { const e = this.m.elements, from = this.n; f(); this.parts.push({ from, to: this.n, x: e[12]!, y: e[13]!, z: e[14]!, rot: Math.atan2(e[8]!, e[10]!), top: e[13]! + top }); }
   rnd(): number { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   world(x: number, y: number, z: number): THREE.Vector3 { return new THREE.Vector3(x, y, z).applyMatrix4(this.m); }
   private grow() {
@@ -58,6 +61,7 @@ export class Kit {
     for (const sx of [1, -1]) for (const sz of [1, -1]) { const A: V3 = [sx * xi, -yi, sz * Z], C: V3 = [sx * X, -yi, sz * zi], D: V3 = [sx * X, yi, sz * zi], F: V3 = [sx * xi, yi, sz * Z]; E((sx > 0 ? 'X' : 'x') + (sz > 0 ? 'Z' : 'z'), sx * sz > 0 ? [A, C, D, F] : [C, A, F, D], 'z'); }
     for (const sy of [1, -1]) for (const sz of [1, -1]) { const A: V3 = [-xi, sy * yi, sz * Z], C: V3 = [xi, sy * yi, sz * Z], D: V3 = [xi, sy * Y, sz * zi], F: V3 = [-xi, sy * Y, sz * zi]; E((sy > 0 ? 'Y' : 'y') + (sz > 0 ? 'Z' : 'z'), sy * sz > 0 ? [A, C, D, F] : [C, A, F, D], 'x'); }
     for (const sy of [1, -1]) for (const sx of [1, -1]) { const A: V3 = [sx * X, sy * yi, zi], C: V3 = [sx * X, sy * yi, -zi], D: V3 = [sx * xi, sy * Y, -zi], F: V3 = [sx * xi, sy * Y, zi]; E((sy > 0 ? 'Y' : 'y') + (sx > 0 ? 'X' : 'x'), sy * sx > 0 ? [A, C, D, F] : [C, A, F, D], 'z'); }
+    if (b > 0.03) for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) { const A: V3 = [sx * X, sy * yi, sz * zi], C: V3 = [sx * xi, sy * Y, sz * zi], D: V3 = [sx * xi, sy * yi, sz * Z]; E((sx > 0 ? 'X' : 'x') + (sy > 0 ? 'Y' : 'y') + (sz > 0 ? 'Z' : 'z'), sx * sy * sz > 0 ? [A, C, D, D] : [C, A, D, D], 'x'); }
   }
   /** 兩點間的方樑。 */
   beam(a: V3, b: V3, w: number, h: number, s: Surf, o: { bevel?: number; skip?: string; ao?: number } = {}) {
