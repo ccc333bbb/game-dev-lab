@@ -16,7 +16,8 @@
 three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。接手先讀
 該目錄的 `PROGRESS.md`。`experiments/` 保留原樣，只當參考。
 
-- 分支與 PR：`task/wangyun-foundation`（PR #1）→ `task/wangyun-slice`（PR #2，疊在 #1 上）。都還沒合併，合併由 owner 決定。
+- 開發紀錄：fallrising/game-dev-lab 的 [PR #1](https://github.com/fallrising/game-dev-lab/pull/1)（地基）與 [PR #2](https://github.com/fallrising/game-dev-lab/pull/2)（其餘五階段），都已合併。
+- 給玩家看的說明在該目錄的 `README.md` 與 `docs/MANUAL.md`；改了按鍵、數值或存檔規則，手冊要一起改。
 - 看得到的東西改完一定要截圖看：`npm run build && npm run shoot`；戰鬥與走動用 `npm run clip` 逐格錄。容器只有軟體算圖，幀率不算數。
 - 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
 - 狼與村狗沿骨架放樣、野豬用隱式曲面融成一張皮（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。

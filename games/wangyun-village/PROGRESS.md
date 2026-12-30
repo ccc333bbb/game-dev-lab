@@ -6,8 +6,8 @@
 
 | 階段 | 狀態 | 證據 |
 |---|---|---|
-| 1 地基 | 完成，[PR #1](https://github.com/fallrising/game-dev-lab/pull/1) 待審 | 單元測試；鍵盤自動通關 |
-| 2 黃金切片 | 完成，[PR #2](https://github.com/fallrising/game-dev-lab/pull/2) 待審；獨立審查七輪 | 102 項測試、截圖、短片、三種輸入自動通關 |
+| 1 地基 | 完成，[PR #1](https://github.com/fallrising/game-dev-lab/pull/1) | 單元測試；鍵盤自動通關 |
+| 2 黃金切片 | 完成，[PR #2](https://github.com/fallrising/game-dev-lab/pull/2)；獨立審查七輪 | 102 項測試、截圖、短片、三種輸入自動通關 |
 | 3 世界 | 完成，同在 PR #2 | 全村、七間室內、山道、劍塚；全遊戲總驗通過 |
 | 4 系統與戰鬥 | 完成，同在 PR #2；手感**待實機驗證** | `tests/balance.test.ts` 量每種敵人的交手時間；`tools/slide.mjs` 量腳步 |
 | 5 內容、UI、聲音 | 完成，同在 PR #2；聲音**待實機驗證** | `story.test.ts` 走完三種結局；`tools/audio.mjs` 量響度，未經人耳確認 |
@@ -15,7 +15,7 @@
 
 第 2 到 6 階段沒有另開 PR：後面的階段一直在改前面的檔案，拆開會互相疊改同一批檔案，不好審。
 
-逐條證據見 [ACCEPTANCE.md](ACCEPTANCE.md)。
+逐條證據見 [ACCEPTANCE.md](ACCEPTANCE.md)。玩家說明見 [README.md](README.md) 與[遊戲手冊](docs/MANUAL.md)。
 
 ### 獨立審查
 

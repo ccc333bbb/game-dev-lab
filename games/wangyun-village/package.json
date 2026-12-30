@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "望雲村：水墨武俠瀏覽器 RPG",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   },
   "scripts": {
     "start": "npm install --no-audit --no-fund && vite --host",
