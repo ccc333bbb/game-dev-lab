@@ -46,7 +46,7 @@ void main(){
   if(d<.99999){ vec3 px1=vpos(V+vec2(e.x*2.,0.),texture2D(tDepth,V+vec2(e.x*2.,0.)).x)-p, px2=p-vpos(V-vec2(e.x*2.,0.),texture2D(tDepth,V-vec2(e.x*2.,0.)).x), py1=vpos(V+vec2(0.,e.y*2.),texture2D(tDepth,V+vec2(0.,e.y*2.)).x)-p, py2=p-vpos(V-vec2(0.,e.y*2.),texture2D(tDepth,V-vec2(0.,e.y*2.)).x);
     vec3 dx=abs(px1.z)<abs(px2.z)?px1:px2, dy=abs(py1.z)<abs(py2.z)?py1:py2; vec3 n=normalize(cross(dx,dy)); float R=.75, rs=R*uProj[1][1]*.5/max(-p.z,.3); rs=min(rs,.18); float occ=0.;
     for(int i=0;i<${S.ao};i++){ float f=(float(i)+j)/${S.ao}.; float a=float(i)*2.39996+j*6.283; vec2 o=vec2(cos(a),sin(a))*rs*sqrt(f)*vec2(uProj[0][0]/uProj[1][1],1.); vec2 q=(floor((V+o)*vec2(ds))+.5)*e; vec3 s=vpos(q,texture2D(tDepth,q).x)-p; float l2=dot(s,s); occ+=max(0.,dot(s,n)-.02-.004*-p.z)/(l2+.06)*smoothstep(R*R*2.2,0.,l2)*.5; }
-    ao=clamp(1.-occ*${(5.2 / S.ao).toFixed(3)},0.,1.); ao=mix(ao*ao*.5+ao*.5,1.,smoothstep(50.,90.,-p.z)); }
+    ao=clamp(1.-occ*${(5.2 / S.ao).toFixed(3)},0.,1.); ao=mix(ao*ao*.5+ao*.5,1.,max(smoothstep(50.,90.,-p.z),.86*smoothstep(11.,34.,-p.z))); /* 遠處已被霧蓋住，暗縫若照樣壓上去會浮在霧前面 */ }
   // 體積：燈籠光暈以解析解積分，日光束沿視線取樣陰影圖
   vec3 w=(uInvV*vec4(p,1.)).xyz, dir=w-uEye; float L=length(dir); dir/=L; L=min(L,70.); vec3 sc=vec3(0.);
   if(uLamp>.02) for(int i=0;i<8;i++){ if(uC[i].w<=0.) continue; vec3 q=uL[i].xyz-uEye; float b=dot(q,dir); float h=sqrt(max(.02,dot(q,q)-b*b)); float I=(atan((L-b)/h)-atan(-b/h))/h; sc+=uC[i].rgb*uC[i].w*I*exp(-h*.9)*.012*uLamp; }

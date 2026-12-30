@@ -18,6 +18,7 @@ export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
     key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd, uSit: sit }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit,uRim; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
 float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }
+float linen(vec2 p){ vec2 fw=fwidth(p)*560.; float f=clamp(1.35-max(fw.x,fw.y)*.62,0.,1.); if(f<=0.) return .5; float a=vn(vec2(p.x*560.,p.y*15.)),b=vn(vec2(p.x*15.+7.,p.y*560.)); return mix(.5,(a+b)*.5+.35*(max(a,b)-.62),f); } /* 粗麻的竹節紗：經緯兩向的細長濃淡 */
 float rg(float n){ n=2.*n-1.; return exp(-8.*n*n); } /* 褶頂要圓：尖稜的導數會跳，畫面上是一串白點 */
 float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.xz/max(length(p.xz),.02);
   if(pal==3||pal==4){ float a=(p.z+.02)*9.+sd; float w=.25+exp(-pow((y-.47)/.10,2.))+1.1*exp(-pow((y-.20)/.07,2.))+.7*exp(-pow((y-.80)/.09,2.)); return rg(vn(vec2(y*24.+sin(a)*.8,a*.42+s*5.)))*min(w,1.); }
@@ -26,11 +27,11 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   float ga=rg(vn(r2*4.6+vec2(y*2.2,y*1.6)))*smoothstep(1.20,1.0,y); vec2 ap=vec2(s-.17,y-1.22); float ar=rg(vn(vec2((ap.x*.75-ap.y*.65)*30.+sd,p.z*7.)))*exp(-dot(ap,ap)/.014)*smoothstep(.215,.175,s)*1.3; return mix(mix(skirt,max(ga*.8,ar),up),af,arm); }`,
     // 衣褶：以靜止姿勢的位置決定，袖子繞臂成圈、腰上收攏、裙身直垂、膝與腳踝堆褶
     fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? texture2D(tAtlas,vec2(vU2.x,vU2.y)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
-  if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); hB=vn(vR.xy*620.)*.10; }
+  if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); float mo=fbm3(vR.xy*34.+vR.z*19.),m2=vn(vR.xy*150.+vR.z*90.); c*=mix(vec3(.93,.86,.83),vec3(1.05,1.07,1.05),smoothstep(.28,.68,mo))*(.965+.07*m2); hB=vn(vR.xy*620.)*.16+m2*.22; }
   else if(kd==2.){ float s=aT.r; float nr=smoothstep(3.6,1.4,length(vViewPosition)), ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); al=clamp((aT.a-mix(.30,.42,nr))/max(fwidth(aT.a),mix(.02,.60,nr))+.5+(ig-.5)*.22*nr,0.,1.); /* 近看髮梢由密到疏，遠看收緊 */ c=base*mix(.40+1.6*s,.80+.45*s,smoothstep(.12,.45,dot(base,vec3(.33)))); }
   else if(kd==10.){ c=base*(.50+1.3*aT.r); if(vC.a>.02){ float th=1.-vC.a, az=atan(vR.x,vR.z+.02); /* 頭皮與鬍根的邊緣：一根根由密到疏 */ float n=vn(vec2(az*190.+vn(vR.xy*60.)*2.,vR.y*46.+az*9.))*.55+vn(vec2(az*420.,vR.y*90.))*.45; al=clamp((th*1.45-n)/.62+.05,0.,1.); al=min(al,smoothstep(0.,.10,th)); } }
   else if(kd==5.){ c=mix(base,aT.rgb,aT.a); }
-  else if(kd==1.||kd==7.){ float w=weave(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); float F=folds(vR,pi_); hB=w*.8+fo*9.+fo2*3.+F*9.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.92+.16*fo)*mix(.80,1.07,smoothstep(.0,.55,F)); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
+  else if(kd==1.||kd==7.){ float w=weave(rp),li=linen(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); float F=folds(vR,pi_); hB=w*.8+li*.45+fo*9.+fo2*3.+F*9.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.925+.15*li)*(.92+.16*fo)*mix(.80,1.07,smoothstep(.0,.55,F)); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
   else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
   else if(kd==4.){ c=base*(.8+.4*vn(rp*60.)); hB=vn(rp*90.)*.6; }
   else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }
@@ -39,7 +40,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   else c=base*(.86+.26*vn(rp*40.));
   if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ float nd=smoothstep(.65,1.65,length(vViewPosition)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
   if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); if(al<.03) discard; diffuseColor=vec4(c,al); /* 不用內建的 alphaTest：它會把覆蓋率壓回全有全無 */ }`,
-    fRough: `roughnessFactor=kd<.5? mix(.60,.44,smoothstep(.35,.9,cAo)) : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
+    fRough: `roughnessFactor=kd<.5? mix(.66,.52,smoothstep(.35,.9,cAo)) : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
     /* 衣褶被推開後，看得見的面可能帶著背對鏡頭的法線：彎回可見側，免得出現黑條 */
     fNormal: /* glsl */`if(!gl_FrontFacing&&dot(normal,vViewPosition)<0.) normal=-normal;
  { vec3 v_=normalize(vViewPosition); float nv=dot(normal,v_); if(nv<.10) normal=normalize(normal+v_*(.10-nv)); }

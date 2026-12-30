@@ -64,7 +64,7 @@ layout:
     - { k: log, x: -11.4, z: 39.4, rot: 0.7 }
     - { k: stump, x: -2.2, z: 41.2 }
     - { k: cairn, x: -4.0, z: 23.8 }
-    - { k: signpost, x: -4.6, z: 21.6, rot: 0.9, t: 山泉 }
+    - { k: signpost, x: -4.6, z: 21.6, rot: 1.35, t: 山泉 }
     - { k: log, x: 9.2, z: 3.4, rot: 2.3, l: 2.6 }
     - { k: stump, x: 17.6, z: 3.0 }
     - { k: cairn, x: 20.1, z: -5.6 }

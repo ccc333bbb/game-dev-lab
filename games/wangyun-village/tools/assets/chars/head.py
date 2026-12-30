@@ -116,7 +116,17 @@ class Head:
         rg = np.array(rg); v, f = G.tube(rg, closed_u=full); f = [q for q in f]; c = v[np.array([q[0] for q in f])]; nn = G.normals(v, f)
         if ((v - s.C) * nn).sum(1).mean() < 0: f = [q[::-1] for q in f]; nn = -nn
         tri = lambda x: 1 - abs((x % 2) - 1); uv = np.stack([.03 + .94 * np.tile(tri((A - az[0]) / 60), N), np.repeat(.16 + .14 * tt, m)], 1)
-        return Part(v, f, np.tile(one('head'), (len(v), 1)), 'hair', 'scalp', cell(uv, 'hair'), nrm=nn, name='shell')
+        s.fuzz(D0, T, m, full); return Part(v, f, np.tile(one('head'), (len(v), 1)), 'hair', 'scalp', cell(uv, 'hair'), nrm=nn, name='shell')
+    def fuzz(s, D0, T, m, full):
+        """髮際絨髮：貼著皮膚的一圈薄帶，從髮殼底下往外由密到疏（濃淡寫在 sway，由著色器畫成一根根）。"""
+        rows = ((.16, 0.), (.05, .12), (-.02, .45), (-.075, .80), (-.12, 1.)); R = np.zeros((len(rows), m)); DD = np.zeros((len(rows), m, 3))
+        for j, d0 in enumerate(D0):
+            e = T - d0 * (T @ d0); e /= np.linalg.norm(e) + 1e-9
+            for i, (a, _) in enumerate(rows): d = d0 * math.cos(a) + e * math.sin(a); DD[i, j] = d; R[i, j] = np.linalg.norm(s.surf(d, 0) - s.C)
+        for i in range(len(rows)): pad = np.pad(R[i], 7, mode='wrap' if full else 'edge'); R[i] = np.minimum(R[i], np.array([np.median(pad[j:j + 15]) for j in range(m)]) + .002)
+        v, f = G.tube(s.C + DD * (R + np.array([.0022, .0018, .0013, .0011, .0009])[:, None])[..., None], closed_u=full); nn = G.normals(v, f)
+        if ((v - s.C) * nn).sum(1).mean() < 0: f = [q[::-1] for q in f]; nn = -nn
+        uv = np.stack([np.tile(.03 + .94 * abs(((np.arange(m) / 9.) % 2) - 1), len(rows)), np.full(len(v), .20)], 1); s.fz = getattr(s, 'fz', []) + [Part(v, f, np.tile(one('head'), (len(v), 1)), 'hair', 'scalp', cell(uv, 'hair'), sway=np.repeat([q[1] for q in rows], m), nrm=nn, name='fuzz')]
     def lock(s, pts, w, nrm, th=.45, root=.35, u=None):
         """一綹實心的毛：扁橢圓截面、兩頭收尖，像毛筆尖。"""
         p = np.asarray(pts, float); n = len(p); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; Nn = np.tile(np.asarray(nrm, float), (n, 1)); Nn = Nn - (Nn * T).sum(1, keepdims=True) * T; Nn /= np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9; S = np.cross(T, Nn); t = np.linspace(0, 1, n); r = w * np.interp(t, [0, .22, .55, .82, 1], [root, 1, .82, .42, .02]) / 2; a = np.linspace(0, 2 * np.pi, 8, endpoint=False)
@@ -125,10 +135,11 @@ class Head:
         u = s.rng.uniform(0, .7) if u is None else u; s.S.append((v, f, np.stack([np.tile(u + .22 * (1 - abs(np.linspace(-1, 1, 8))), n), np.repeat(.17 + .13 * t, 8)], 1), np.zeros(len(v)), None, nn))
     def loose(s, start, dirs, length, w, sway=.8, n=8, W=None, nrm=None, curl=.12, taper=(.7, .04), xlim=None, snap=.09, back=False, raw=False): # 由起點依方向場往下垂
         p = np.array(start, float)
-        for _ in range(12 if back else 0): # 起點要在後腦上；太低時往上找
+        for i in range(24 if back else 0): # 起點要在後腦上；太低時往上找，太靠側邊時往中間收（只往上找會一路爬到頭頂，髮片就懸空）
             h = s.tree.ray_cast(Vector((p[0], p[1], -.6)), Vector((0, 0, 1)))
-            if h[0] is not None and h[0][2] < s.C[2] - .055 * s.k: p[2] = h[0][2] - .008; break
-            p[1] += .006
+            if h[0] is not None and h[0][2] < s.C[2] - .055 * s.k: p[2] = h[0][2] - .006; break
+            if i % 4 == 3: p[1] += .006
+            else: p[0] *= .95
         pts = [p.copy()]
         for i in range(1, n):
             d = np.array([np.interp(i / (n - 1), np.linspace(0, 1, len(dirs)), [q[k] for q in dirs]) for k in range(3)]); d /= np.linalg.norm(d); p = p + d * length / (n - 1)
@@ -224,7 +235,7 @@ class Head:
         elif kind == 'low':
             t = np.array([0, .05, -1.]); out.append(s.shell(t, part=.25, seed=seed)); c = s.surf(t, .020); out += s.bun(c, (.040, .032, .026), pin=True, band=None)
         if kind == 'none': return out
-        return out + s.flush()
+        return out + getattr(s, 'fz', []) + s.flush()
     # ---------- 帽 ----------
     def scarf(s, pal='accent', knot=True):
         """包頭巾：貼著顱頂的布，髮際上一指寬，後腦打結垂兩角。"""

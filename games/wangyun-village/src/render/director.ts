@@ -118,9 +118,9 @@ export class Director {
     for (const p of list) if (Math.random() < 0.05 && Math.hypot(p.pos[0] - this.heroPos.x, p.pos[1] - this.heroPos.z) < 16) { const o = this.pick.get(p.id)!; this.vfx.parts.emit(5, p.pos[0] + (Math.random() - 0.5) * 0.5, o.position.y + 0.15 + (o.userData.h ?? 0) + Math.random() * 0.35, p.pos[1] + (Math.random() - 0.5) * 0.5, 0, 0.28, 0, 1.1, 0.10, GOLD, 0.75); }
   }
   // ---------- 查詢 ----------
-  /** 某人頭頂或胸口的世界座標（k 為身高比例）。 */
   /** 胸口位置：人取胸椎骨，蹲下、彎腰、倒地都跟著走；獸取身體中段。 */
   chest(id: string, out: THREE.Vector3): THREE.Vector3 { const h = this.foes.get(id)?.h ?? this.npcs.get(id)?.h ?? null; if (!(h instanceof Human)) return this.at(id, 0.6, out); return out.setFromMatrixPosition(h.body.by.get('spine_03')!.matrixWorld); }
+  /** 某人頭頂或胸口的世界座標（k 為身高比例）。 */
   at(id: string, k: number, out: THREE.Vector3): THREE.Vector3 { const f = this.foes.get(id)?.h ?? this.npcs.get(id)?.h ?? (id === 'player' ? this.hero : null); if (!f) return out.copy(this.heroPos); out.copy(f.body.root.position); const h = f instanceof Human ? f.body.height : 0.95; out.y += h * k; return out; }
   headOf(id: string): THREE.Vector3 | null { const h = id === 'player' ? this.hero : (this.npcs.get(id)?.h ?? this.foes.get(id)?.h); return h instanceof Human ? h.head(new THREE.Vector3()) : null; }
   project(p: THREE.Vector3): { x: number; y: number; on: boolean; d: number } { const c = this.gfx.camera, d = p.distanceTo(c.position), q = this.tmp.copy(p).project(c); return { x: (q.x * 0.5 + 0.5) * this.gfx.w, y: (-q.y * 0.5 + 0.5) * this.gfx.h, on: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1, d }; }

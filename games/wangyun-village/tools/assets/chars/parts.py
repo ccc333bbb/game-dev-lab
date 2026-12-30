@@ -271,8 +271,8 @@ def skin_part(r, chest=True, hands=True, neck=True):
         c = r.v[f].mean(0)
         if hands and (hn[f].min() > .25 or (wr[f].max() > .5 and np.linalg.norm(c - r.P['hand_l' if c[0] > 0 else 'hand_r']) < .075 * r.k)): sel.append(f)
         elif sl < .95 and r.arm[f].min() > .6 and armt(c) > sl - .16: sel.append(f)
-        elif chest and c[2] > nk[2] and abs(c[0]) < .13 * r.k and nk[1] - .21 * r.k < c[1] and W[f][:, I['head']].max() < .3 and r.arm[f].max() < .05: sel.append(f)
-        elif neck and c[1] > nk[1] - .03 * r.k and W[f][:, I['neck_01']].max() > .25 and hw[f].max() < .5: sel.append(f)
+        elif chest and c[2] > nk[2] and abs(c[0]) < .098 * r.k and nk[1] - .21 * r.k < c[1] and W[f][:, I['head']].max() < .3 and r.arm[f].max() < .05: sel.append(f)
+        elif neck and c[1] > nk[1] - .03 * r.k and W[f][:, I['neck_01']].max() > .25 and hw[f].max() < .5 and (c[1] > nk[1] + .05 * r.k or abs(c[0]) < .078 * r.k): sel.append(f) # 斜方肌那片藏在衣下，頭一轉會從領後穿出來
     v, f, w, u = G.compact(r.v, sel, W); return Part(v, f, w, 'skin', 'skin', np.full((len(v), 2), -1.0), nrm=skin_normals(r)[u], name='skin')
 
 # ---------- 基本形 ----------
