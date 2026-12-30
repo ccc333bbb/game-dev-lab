@@ -140,9 +140,13 @@ export const PROPS: Record<string, Fn> = {
   spring: (k, o) => { for (let i = 0; i < 6; i++) { const a = -1.4 + i * 0.55; k.in(Math.sin(a) * 1.9 - 0.2, 0, -Math.cos(a) * 1.5, i, () => rock(k, o, i + 3, 1.8 + 0.4 * Math.sin(i * 3), '#b0b4a8')); } },
 };
 function roofQuarter(k: Kit, R: number, y: number, h: number) { // 攢尖頂的一面
-  const Y = (t: number) => y + h * (0.45 * (1 - t) + 0.55 * (1 - t) ** 2), lift = (q: number, t: number) => 0.62 * Math.max(0, (q - 0.4) / 0.6) ** 1.8 * t ** 2.4, f = (s: number, t: number): V3 => { const q = Math.min(1, Math.abs(s) / Math.max(0.001, t * R)), l = lift(q, t); return [s * (1 + l * 0.08), Y(t) + l, t * R + l * 0.3]; };
-  k.grid((u, v) => f((u * 2 - 1) * (0.02 + v * 0.98) * R, 0.02 + v * 0.98), 12, 8, S('clay', '#384347', { band: true, ao: 0.75 }), { flip: true, uv: (u, v) => [u * 6, v * R * 1.25 / 0.9] }); k.grid((u, v) => { const p = f((u * 2 - 1) * (0.02 + v * 0.98) * R, 0.02 + v * 0.98); return [p[0], p[1] - 0.12, p[2]]; }, 12, 5, S('plank', '#6b5442', { ao: 0.45 }));
+  // 翹角處兩面同時外擴（x、z 加同一個量），相鄰兩面的邊線才完全重合
+  const Y = (t: number) => y + h * (0.45 * (1 - t) + 0.55 * (1 - t) ** 2), lift = (q: number, t: number) => 0.62 * Math.max(0, (q - 0.4) / 0.6) ** 1.8 * t ** 2.4, f = (s: number, t: number): V3 => { const q = Math.min(1, Math.abs(s) / Math.max(0.001, t * R)), l = lift(q, t); return [s + Math.sign(s) * l * 0.3, Y(t) + l, t * R + l * 0.3]; };
+  const P = (u: number, v: number, dy = 0): V3 => { const t = 0.02 + v * 0.98, p = f((u * 2 - 1) * t * R, t); return [p[0], p[1] - dy, p[2]]; };
+  k.grid((u, v) => P(u, v), 14, 9, S('clay', '#384347', { band: true, ao: 0.75 }), { flip: true, uv: (u, v) => [u * 6, v * R * 1.25 / 0.9] }); k.grid((u, v) => P(u, v, 0.12), 14, 9, S('plank', '#5a4a3c', { ao: 0.42 }), { uv: (u, v) => [(u * 2 - 1) * (0.02 + v * 0.98) * R / 1.8, v * R * 1.25 / 1.8] });
+  k.grid((u, v) => P(u, 1, 0.12 * (1 - v)), 14, 1, S('timber', '#43342a'), { uv: (u, v) => [u * R * 2, v * 0.12] }); // 封簷板
+  for (let i = -6; i <= 6; i++) { const s = i * R / 6.6, t0 = Math.max(0.56, Math.abs(s) / R), a = f(s * Math.min(1, t0), t0), b = f(s, 0.985); if (t0 < 0.95) k.beam([a[0], a[1] - 0.16, a[2]], [b[0], b[1] - 0.16, b[2]], 0.07, 0.085, S('timber', '#6e5140', { ao: 0.6 })); } // 椽子
   for (let i = -10; i <= 10; i++) { const s = i * R / 10.5, a = Math.max(0.06, Math.abs(s) / R); k.tube(Array.from({ length: 7 }, (_, j) => { const p = f(s, a + (1 - a) * j / 6); return [p[0], p[1] + 0.015, p[2]] as V3; }), 0.062, 6, S('clay', '#58686d', { band: true })); const e = f(s, 1); k.in(e[0], e[1] + 0.01, e[2], 0, () => k.disc2(0.075, 8, 0.02, S('clay', '#4d575c'))); }
-  k.sweep(Array.from({ length: 9 }, (_, j) => { const t = 0.04 + 1.0 * j / 8, tt = Math.min(1, t), p = f(tt * R, tt); return [p[0] + (t - tt) * R, p[1] + 0.03 + (t > 1 ? 0.08 : 0), p[2] + (t - tt) * R] as V3; }), [[0.085, -0.03], [0.085, 0.12], [0.05, 0.17], [-0.05, 0.17], [-0.085, 0.12], [-0.085, -0.03]], S('clay', '#4a565a'));
+  k.sweep(Array.from({ length: 9 }, (_, j) => { const t = 0.04 + 1.0 * j / 8, tt = Math.min(1, t), p = f(tt * R, tt); return [p[0] + (t - tt) * R, p[1] + 0.03 + (t > 1 ? 0.08 : 0), p[2] + (t - tt) * R] as V3; }), [[0.085, -0.12], [0.085, 0.12], [0.05, 0.17], [-0.05, 0.17], [-0.085, 0.12], [-0.085, -0.12]], S('clay', '#4a565a'));
 }
 export { steps };
