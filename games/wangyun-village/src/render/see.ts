@@ -10,6 +10,7 @@ export const SEE_BOX_PARS = 'uniform vec4 uSee; uniform vec4 uSeeA[10],uSeeB[10]
 export const SEE_BOX = /* glsl */`if(uSee.w>.01){ float fd=0.; ${BOXES} if(fd*uSee.w>${DITHER}) discard; }`;
 /** 大件：以鏡頭到主角、到對手、到兩人之間低處的三條視線為軸化開；踩得到的面不化開。落在小道具範圍內的改用整件的淡出值。 */
 export const SEE = /* glsl */`if(uSee.w>.01){ vec3 e_=cameraPosition; float fd=0.; for(int k=0;k<3;k++){ vec3 a_=uHero+vec3(0.,1.05,0.), s_=(k==0? a_ : k==1? uSee.xyz : mix(a_,uSee.xyz,.5)-vec3(0.,.45,0.))-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); vec3 o_=vW-e_-s_*t_; o_.y*=o_.y<0.? .52 : 1.; /* 往下多化開一截，腳與地上的提示才看得到 */ fd=max(fd,(1.-smoothstep(.55,1.05,length(o_)))*smoothstep(.95,.86,t_)); }
+ fd=max(fd,(1.-smoothstep(2.2,4.2,length(vW-e_)))*smoothstep(-.4,.2,vW.y-e_.y)); /* 鏡頭鑽到簷下時，貼在鏡頭上方的屋簷會蓋住半個畫面 */
  if(vNw.y>.6&&vW.y<max(uHero.y,uSee.y-1.05)+.4) fd=0.; ${BOXES} if(fd*uSee.w>${DITHER}) discard; }`;
 
 /** 由剛寫進 Kit 的頂點算出一件道具在自己座標裡的外框；太大的回傳 null，走逐點化開。 */
