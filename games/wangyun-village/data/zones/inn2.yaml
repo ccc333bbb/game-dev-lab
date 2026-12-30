@@ -49,6 +49,6 @@ layout:
     - { k: orchid, x: 5.7, z: -1.2 }
     - { k: orchid, x: -1.9, z: 3.8 }
     - { k: drape, x: -4.6, y: 2.6, z: -0.7, w: 1.6, h: 0.5, n: 3, c: '#8a5a4c' }
-    - { k: scroll, t: shan, x: -6.28, y: 2.0, z: 3.35, rot: 1.5708, w: 0.6, h: 1.4 }
+    - { k: scroll, t: shan, x: -6.28, y: 2.0, z: 1.42, rot: 1.5708, w: 0.6, h: 1.4 }
 shots:
   room: { eye: [4.8, 3.0, 3.6], look: [-2.8, 0.7, -2.4], fov: 56 }

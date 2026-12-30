@@ -4,7 +4,7 @@ import { Space } from './space.ts';
 import { ARENA, BRIDGE, CLEARINGS, PIER, RIVER_HALF, STEPS, fbm, riverC, roadEW, roadNS, terrainOf, trailNearest, trailX, TRAIL_HALF, type Terrain } from './terrain.ts';
 import { nextRandom } from './rng.ts';
 
-export interface Building { id: string; x: number; z: number; w: number; d: number; rot: number; floors: number; sign?: string; style?: string; door?: string; wall?: string; roof?: string; open?: boolean }
+export interface Building { id: string; x: number; z: number; w: number; d: number; rot: number; floors: number; sign?: string; style?: string; door?: string; wall?: string; roof?: string; open?: boolean; /** 沒人住：窗紙破、不點燈、不冒煙 */ vacant?: boolean }
 export interface Prop { k: string; x: number; z: number; rot?: number; s?: number; y?: number; [extra: string]: unknown }
 export interface Plant { k: string; x: number; z: number; s: number; rot: number }
 
@@ -12,7 +12,7 @@ export interface Plant { k: string; x: number; z: number; s: number; rot: number
 export const FOOTPRINT: Record<string, [number, number] | [number]> = {
   well: [1.15], old_tree: [1.85], paifang_post: [0.35], stone_lantern: [0.38], stone_table: [0.62], stone_stool: [0.24],
   stall: [2.6, 1.3], dummy: [0.35], cart: [1.5, 2.4], woodpile: [1.8, 0.7], jar: [0.42], jars: [1.3, 0.7], rack: [2.2, 0.5], fence: [2, 0.16], prayer_rail: [2, 0.2],
-  anvil: [0.5], forge: [1.9, 1.5], grindstone: [0.55], bench: [1.6, 0.45], notice: [1.5, 0.3], boat: [0, 0], rock_l: [1.3], rock_m: [0.75], stele: [1.5, 0.6],
+  anvil: [0.5], forge: [1.9, 1.5], grindstone: [0.55], bench: [1.6, 0.45], stone_bench: [1.35, 0.46], notice: [1.5, 0.3], boat: [0, 0], rock_l: [1.3], rock_m: [0.75], stele: [1.5, 0.6],
   counter: [3.2, 0.8], table: [1.5, 1.5], table_s: [1.1, 0.8], stool: [0.26], shelf: [2.2, 0.55], shelf_tall: [1.8, 0.6], cabinet: [2.4, 0.6], herb_cabinet: [3.0, 0.6], bed: [1.5, 2.3],
   stairs: [1.5, 3.4], stove: [2.0, 1.1], screen: [2.4, 0.25], altar: [3.2, 1.1], incense: [0.6], pillar: [0.24], loom: [1.5, 1.6], chest: [0.9, 0.6],
   sword_l: [0.45], sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], dead_pine: [0.7], pine: [0.45], campfire: [0.7], crate: [0.8, 0.8], jar_rack: [2.2, 0.55], brazier: [0.42], log: [2.0, 0.45], stump: [0.34], cairn: [0.42], signpost: [0.12], washstand: [0.3], orchid: [0.2], candle_row: [1.5, 0.4], tools_lean: [1.0, 0.42], umbrella_stand: [0.17], bamboo_pole: [0.16], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],

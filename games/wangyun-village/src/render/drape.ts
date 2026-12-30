@@ -33,4 +33,4 @@ export const DRAPE_MAIN = /* glsl */`if(uLegR[0]>0.&&aLeg.x>.5&&aLeg.x<3.5){ vec
 #endif
  }`;
 /** 褲與鞋在深度上略往後退：殘餘的一兩公分穿插由衣襬蓋住。貼地的鞋底不退，免得陷進地面。 */
-export const DRAPE_POST = /* glsl */`if(uLegR[0]>0.&&aLeg.x>3.5){ float b=.032*smoothstep(.10,.30,vR.y),z=mvPosition.z-b; gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z)*gl_Position.w; }`;
+export const DRAPE_POST = /* glsl */`if(uLegR[0]>0.&&aLeg.x>3.5){ float b=.032*smoothstep(.10,.30,vR.y)+.045*smoothstep(.18,.34,(modelMatrix*vec4(transformed,1.)).y-modelMatrix[3].y),z=mvPosition.z-b; gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z)*gl_Position.w; }`;

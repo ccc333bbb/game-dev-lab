@@ -13,9 +13,20 @@
 | 5 內容、UI、聲音 | 進行中 | `tools/audio.mjs` 量響度；聲音未經人耳確認 |
 | 6 打磨與發佈 | 進行中 | `tools/perf.mjs` 量下載量與繪製量 |
 
+逐條證據見 [ACCEPTANCE.md](ACCEPTANCE.md)。
+
 ### 待改
 
 - 幀率、手感、聲音都**待實機驗證**。
+
+### 待使用者提供
+
+這幾個來源的下載頁擋自動程式，沒有繞過；目前以 CC0 的 MakeHuman、Mesh2Motion 與自製網格替代。要換成正式角色，請用瀏覽器下載後放進 repo 以外的資料夾再告訴我：
+
+- Quaternius「Universal Base Characters [Standard].zip」「Universal Animation Library [Standard].zip」（quaternius.itch.io，皆 CC0）
+- Poly Pizza 上的 Stylized Nature MegaKit 與動物 GLB，清單在 `scripts/fetch-assets.mjs`
+
+另有一項要決定：中文字型目前用系統楷體，各裝置長得不一樣。內嵌楷體字型多半是 OFL 授權，不在「CC0 或 CC BY」之內，要先點頭。
 
 ## 怎麼跑
 

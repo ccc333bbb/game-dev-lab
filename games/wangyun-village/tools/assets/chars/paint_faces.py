@@ -57,7 +57,7 @@ def hair():
     im = np.zeros((N, N, 4)); x = np.arange(N); fine = rng.random(N); g = lambda s: np.convolve(np.concatenate([rng.random(N)] * 3), np.exp(-np.linspace(-3, 3, s) ** 2) / np.exp(-np.linspace(-3, 3, s) ** 2).sum(), 'same')[N:2 * N]
     a, b, c = g(3), g(17), g(61); lum = .42 + (a - .5) * .9 + (b - .5) * 1.4 + (c - .5) * 1.6; end = .72 + g(9) * .9 - .32; gap = g(13); v = np.linspace(0, 1, N)[:, None]
     wav = np.stack([np.roll(lum, int(6 * np.sin(q * 9))) for q in np.linspace(0, 1, N)]); im[..., :3] = (np.clip(wav * (1 + .18 * np.sin(v * 7)), .12, 1) * 255)[..., None]
-    al = np.clip((end[None] - v) / .05, 0, 1) * np.clip(1 - np.clip((v - .15) / .8, 0, 1) * np.clip((gap[None] - .50) * 14, 0, 1), 0, 1) * np.clip((v - .09 * fine[None] - .05 * g(9)[None]) / .015, 0, 1); im[..., 3] = al * 255; return im
+    al = np.clip((end[None] - v) / .05, 0, 1) * np.clip(1 - np.clip((v - .15) / .8, 0, 1) * np.clip((gap[None] - .50) * 14, 0, 1), 0, 1) * np.clip((v - .07 * fine[None] - .04 * g(9)[None]) / .09, 0, 1); im[..., 3] = al * 255; return im
 def misc():
     im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im); h = 256
     for i in range(4): # 回紋

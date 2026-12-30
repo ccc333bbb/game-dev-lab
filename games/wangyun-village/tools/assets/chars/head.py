@@ -8,6 +8,7 @@ I = mh.IDX; rnd = np.random.default_rng
 CELLS = {'m_young': 0, 'm_mid': 1, 'old': 2, 'female': 3, 'child': 4, 'eyes': 5, 'hair': 6, 'misc': 7}
 def cell(uv, name): c = CELLS[name]; uv = np.asarray(uv, float); return np.stack([(c % 4 + np.clip(uv[:, 0], .004, .996)) / 4, (c // 4 + np.clip(uv[:, 1], .004, .996)) / 2], 1)
 
+PROF = __import__('os').environ.get('PROF')
 class Head:
     def __init__(s, r, paint='m_young'):
         s.r = r; b = r.b; W = b.W; v = r.v; hw = W[:, [I[n] for n in ('head', 'jaw', 'eye_l', 'eye_r', 'lid_l', 'lid_r')]].sum(1); bf = [mh.FACES[i] for i in mh.group_faces('body')]; s.k = r.k
@@ -16,6 +17,7 @@ class Head:
         eye = (r.P['eye_l'] + r.P['eye_r']) / 2; s.eye = eye; hv = np.unique(np.concatenate(sel)); mid = hv[abs(v[hv, 0]) < .004]; fr = mid[v[mid, 2] > r.P['head'][2] + .03]; nose = fr[np.argmax(v[fr, 2] * (v[fr, 1] < eye[1]))]; s.nose = v[nose]
         prof = sorted([(y, max(v[i, 2] for i in fr if abs(v[i, 1] - y) < .0025)) for y in np.unique(v[fr, 1].round(4)) if y < s.nose[1] - .012 and y > s.nose[1] - .075]); ys = np.array([p[0] for p in prof]); zs = np.array([p[1] for p in prof])
         loc = [i for i in range(1, len(ys) - 1) if zs[i] <= zs[i - 1] and zs[i] < zs[i + 1] and ys[i] > s.nose[1] - .05 and ys[i] < s.nose[1] - .018] or [int(np.argmin(abs(ys - (s.nose[1] - .032))))]; s.mouth = np.array([0, ys[loc[-1]], zs[loc[-1]]])
+        b2 = [(float(v[i, 1]), float(v[i, 2])) for i in fr if s.nose[1] - .024 < v[i, 1] <= s.nose[1]]; yy = np.arange(s.nose[1] - .022, s.nose[1], .0006); zz = np.interp(yy, *zip(*sorted((y, max(z for y_, z in b2 if abs(y_ - y) < .0012)) for y, _ in b2))); s.nbase = float(np.clip(yy[int(np.argmax(np.gradient(zz)))] - .001, s.nose[1] - .018, s.nose[1] - .004)); PROF and print('nb', round(s.nose[1] - s.nbase, 4), [round(float(q), 4) for q in zz]) # 鼻底：鼻孔的彩繪要對上去
         s.chin = min(v[i, 1] for i in fr if v[i, 2] > s.mouth[2] - .035 and v[i, 1] > s.mouth[1] - .07); s.top = v[hv, 1].max(); s.H = s.top - s.chin; s.C = np.array([0, eye[1] + .10 * s.H, r.P['head'][2] + .012])
         bt = r.tree(v, bf)
         def inner(f): # 嘴巴附近、正前方被別的面擋住 → 口腔內壁
@@ -26,13 +28,15 @@ class Head:
     def uv(s, v):
         """以五官為基準的正面圓柱投影：v 0 下巴、.28 嘴、.40 鼻底、.60 眼、.95 髮際。"""
         a = np.degrees(np.arctan2(v[:, 0], v[:, 2] - s.C[2] + .02)); ea = math.degrees(math.atan2(abs(s.r.P['eye_l'][0]), s.eye[2] - s.C[2] + .02)); u = .5 + a / ea * .17
-        return np.stack([u, 1 - np.interp(v[:, 1], [s.chin - .02, s.mouth[1], s.nose[1] - .012, s.eye[1], s.eye[1] + .33 * s.H], [0, .28, .40, .60, .95])], 1)
+        return np.stack([u, 1 - np.interp(v[:, 1], [s.chin - .02, s.mouth[1], s.nbase, s.eye[1], s.eye[1] + .33 * s.H], [0, .28, .40, .60, .95])], 1)
     def parts(s, ratio=1.0):
         out = [Part(s.hv, s.hf, s.hW, 'skin', 'skin', cell(s.uv(s.hv), s.paint), nrm=s.hn, name='head')]; r = s.r
         for q in 'lr':
             f = [mh.FACES[i] for i in mh.group_faces(f'helper-{q}-eye')]; v, f, w, _ = G.compact(r.v, f, r.b.W); c = r.P['eye_' + q]; rad = np.linalg.norm(v - v.mean(0), axis=1).max(); d = (v - v.mean(0)) / rad
             out.append(Part(v, f, np.tile(one('eye_' + q), (len(v), 1)), 'eye', 'eye', cell(np.stack([.25 + d[:, 0] * .24, .25 - d[:, 1] * .24], 1), 'eyes'), name='eye'))
-        v, f, w, _ = G.compact(r.v, s.lash, r.b.W); out.append(Part(v, f, w, 'hair', 'solid', name='lash')); return out
+        v, f, w, _ = G.compact(r.v, s.lash, r.b.W); v = np.array([(lambda q: np.array(q) + (c - np.array(q)) * .42)(s.tree.find_nearest(Vector(c))[0]) for c in v]); out.append(Part(v, f, w, 'hair', 'solid', name='lash'))
+        # 唇縫後墊一條深色，張口說話時不會看穿到背景；兩端收尖、貼著唇後，不從嘴角露出來
+        x = np.linspace(-.017, .017, 9) * s.k; hh = .0055 * (1 - (x / x[-1]) ** 2 * .85) * s.k; T_ = [s.tree.ray_cast(Vector((float(q), s.mouth[1] - .004 * s.k, .5)), Vector((0, 0, -1)))[0] for q in x]; z = np.array([(t.z if t else s.mouth[2]) - .0075 for t in T_]); v = np.concatenate([np.stack([x, s.mouth[1] + o * hh, z], 1) for o in (1, -1)]); f = [[i, i + 9, i + 10, i + 1] for i in range(8)]; out.append(Part(v, f, np.tile(one('head'), (18, 1)), 'leather', 'solid', name='mouth')); return out
 
     # ---------- 頭髮 ----------
     def surf(s, d, lift):
@@ -46,10 +50,10 @@ class Head:
             m = (lo + hi) / 2; d = p * math.cos(m) + np.array([0, math.sin(m), 0]); (lo, hi) = (m, hi) if s.surf(d, 0)[1] < y else (lo, m)
         return p * math.cos(lo) + np.array([0, math.sin(lo), 0])
     def cap(s, lift=.005):
-        a = np.degrees(np.arctan2(s.hv[:, 0], s.hv[:, 2] - s.C[2])); hl = np.array([s.hairline(x) for x in a]); ear = (abs(s.hv[:, 0]) > np.percentile(abs(s.hv[:, 0]), 97)); in_ = (s.hv[:, 1] > hl + .004) & ~ear; f = [q for q in s.hf if in_[q].all()]; v, f, w, _ = G.compact(s.hv, f, s.hW); n = G.normals(v, f); d = v - s.C; r = np.linalg.norm(d, axis=1)
-        k = np.clip((v[:, 1] - np.array([s.hairline(math.degrees(math.atan2(p[0], p[2] - s.C[2]))) for p in v])) / .03, 0, 1); v = v + n * (lift * (.25 + .75 * k))[:, None]
+        a = np.degrees(np.arctan2(s.hv[:, 0], s.hv[:, 2] - s.C[2])); hl = np.array([s.hairline(x) for x in a]); ear = (abs(s.hv[:, 0]) > np.percentile(abs(s.hv[:, 0]), 97)); in_ = (s.hv[:, 1] > hl - .013) & ~ear; f = [q for q in s.hf if in_[q].all()]; v, f, w, _ = G.compact(s.hv, f, s.hW); n = G.normals(v, f); d = v - s.C; r = np.linalg.norm(d, axis=1)
+        v0 = v.copy(); k = np.clip((v[:, 1] - np.array([s.hairline(math.degrees(math.atan2(p[0], p[2] - s.C[2]))) for p in v])) / .03, 0, 1); v = v + n * (lift * (.25 + .75 * k))[:, None]
         el = np.arcsin(np.clip(d[:, 1] / r, -1, 1)); uv = np.stack([.04 + ((np.degrees(np.arctan2(d[:, 0], d[:, 2])) / 360 * 5) % 1) * .4, .3 + .3 * (el / 1.6)], 1)
-        return Part(v, f, w, 'hair', 'scalp', cell(np.stack([np.clip(.25 + d[:, 0] * 1.6, .03, .47), np.clip(.5 - d[:, 2] * 2.5, .25, .75)], 1), 'hair'), name='cap')
+        return Part(v, f, w, 'hair', 'scalp', cell(np.stack([np.clip(.25 + d[:, 0] * 1.6, .03, .47), np.clip(.5 - d[:, 2] * 2.5, .25, .75)], 1), 'hair'), sway=1 - np.clip((v0[:, 1] - np.array([s.hairline(math.degrees(math.atan2(p[0], p[2] - s.C[2]))) for p in v0]) + .012) / .022, 0, 1), name='cap') # 邊緣疏密交給著色器：sway 在頭皮上是「稀疏度」
     def strand(s, pts, w0, nrm, u=None, taper=(.7, .25), W=None, sway=0.0, v0=0.0, curl=.12):
         """一束髮片：橫向 3 點、中間略拱。貼圖 v 沿長度（末端透明）。"""
         p = np.asarray(pts, float); n = len(p); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; N = np.asarray(nrm, float); N = N - (N * T).sum(1, keepdims=True) * T; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; S = np.cross(T, N); t = np.linspace(0, 1, n)
@@ -76,6 +80,9 @@ class Head:
                     if part and abs(a) < 80: d = d + np.array([np.sign(a or 1) * part * math.sin(math.pi * t) * (1 - abs(a) / 80), 0, 0]); d /= np.linalg.norm(d)
                     pts.append(s.surf(d, lift * min(1, .15 + t * 4) + L * .0025 + bulge * math.sin(math.pi * min(1, t * 1.1)) * up)); ns.append(d)
                 s.strand(pts, w * s.k * s.rng.uniform(.85, 1.2), ns, taper=(.55, .55), v0=.0)
+        if not s.flat: # 額角細毛：短、細、貼著皮膚，讓髮際由疏到密
+            for i in range(110):
+                a = s.rng.uniform(-76, 76); y = s.hairline(a) - s.rng.uniform(.002, .015); d0 = s.az_dir(a, y); om = math.acos(np.clip(d0 @ T, -1, 1)); g = s.rng.uniform(.035, .055) / (.1 * om); ds = [(math.sin((1 - t) * om) * d0 + math.sin(t * om) * T) / max(math.sin(om), 1e-4) for t in np.linspace(0, g, 5)]; s.strand([s.surf(d, .0008 + .004 * q) for d, q in zip(ds, np.linspace(0, 1, 5))], .0046 * s.k, ds, taper=(.35, .9), curl=.02)
         if part: # 補滿中分線，免得頭頂露出凹槽
             for i in range(7):
                 a = (i / 6 * 2 - 1) * 9; d0 = s.az_dir(a, s.hairline(a)); om = math.acos(np.clip(d0 @ T, -1, 1)); ds = [(math.sin((1 - t) * om) * d0 + math.sin(t * om) * T) / math.sin(om) for t in np.linspace(0, 1, 9)]; s.strand([s.surf(d, lift * min(1, .15 + t * 4) + bulge * .72 * math.sin(math.pi * min(1, t * 1.1))) for d, t in zip(ds, np.linspace(0, 1, 9))], w * s.k, ds, taper=(.55, .55))
@@ -107,15 +114,23 @@ class Head:
         if band: v, f = lathe([(.0215, -.006), (.024, -.004), (.024, .006), (.0215, .008)], 14); v = v * s.k @ R.T + np.asarray(c) - R @ np.array([0, size[1] * .92 * s.k, 0]); out.append(Part(v, f, None, band, 'cloth', bone='head'))
         if pin: k = s.k; e = np.array([.074 * k, .012 * k, -.004]); v, f = cyl(np.asarray(c) - e, np.asarray(c) + e, .0032, .0042, 8); out.append(Part(v, f, None, 'wood', 'solid', bone='head', name='pin')); v, f = sphere(8, 6); out.append(Part(v * .007 * k + np.asarray(c) + e, f, None, 'jade' if pin == 'jade' else 'wood', 'solid', bone='head', name='pin'))
         return out
-    def beard(s, length=.10, full=False, must=True, n=22):
+    def beard_base(s, full):
+        """貼膚的鬍根：唇上、頦下（或連鬢），由密到疏。"""
+        k = s.k; x = abs(s.hv[:, 0]) / k; y = (s.hv[:, 1] - s.mouth[1]) / k; z = s.hv[:, 2] - s.C[2]; sm = lambda a, b, t: np.clip((t - a) / (b - a), 0, 1); front = sm(.0, .03, z)
+        up = sm(.0045, .0085, y) * sm(.024, .015, y) * sm(.036, .020, x); low = (s.chin - s.mouth[1]) / k; ch = sm(-.011, -.019, y) * sm(low - .030, low - .012, y)
+        dn = ch * (sm(.062, .040, x) if full else sm(.026, .012, x)); side = sm(.022, .036, x) * sm(.075, .055, x) * sm(.018, -.002, y) * sm(low - .020, low, y) if full else 0
+        m = np.maximum(np.maximum(up, dn), side) * front; f = [q for q in s.hf if m[q].max() > .02]; v, f, w, u = G.compact(s.hv, f, s.hW); n = G.normals(v, f); d = v - s.C
+        return Part(v + n * .0012, f, w, 'hair', 'scalp', cell(np.stack([np.clip(.25 + d[:, 0] * 1.6, .03, .47), np.clip(.5 - d[:, 1] * 2.5, .25, .75)], 1), 'hair'), sway=1 - m[u] * .80, name='stubble')
+    def beard(s, length=.10, full=False, must=True, n=84):
         cx = s.mouth; T = s.tree
         for i in range(n if full else n // 2):
-            q = (i + .5) / (n if full else n // 2) * 2 - 1; span = .046 if full else .018; x = q * span * s.k; y = s.chin + (.012 + (.040 * abs(q) ** 1.8 if full else .004)) * s.k; h = T.ray_cast(Vector((x * 1.25, y, .5)), Vector((-x * .5, 0, -1)).normalized())
+            q = (i + .5) / (n if full else n // 2) * 2 - 1; span = .046 if full else .018; x = q * span * s.k; y = s.chin + (.010 + (.040 * abs(q) ** 1.8 if full else .004) + .014 * s.rng.random()) * s.k; # 根部高低錯開，不切成一條直線
+            h = T.ray_cast(Vector((x * 1.25, y, .5)), Vector((-x * .5, 0, -1)).normalized())
             if not h[0]: continue
-            p = np.array(h[0]) + np.array(h[1]) * .002; L = length * s.k * (1 - .55 * abs(q) ** 1.5) * s.rng.uniform(.8, 1.1); s.loose(p, [[q * .15, -.7, .45], [q * .02, -1, .08], [-q * .15, -1, -.05]], L, .016 * s.k, n=6, nrm=[q * .8, .1, 1], sway=.5, snap=.016)
+            p = np.array(h[0]) + np.array(h[1]) * .002; L = length * s.k * (1 - .55 * abs(q) ** 1.5) * s.rng.uniform(.62, 1.1); s.loose(p, [[q * .15, -.7, .45], [q * .02, -1, .08], [-q * .15, -1, -.05]], L, .0056 * s.k, n=6, nrm=[q * .8, .1, 1], sway=.5, snap=.016, taper=(.45, .10))
         if must:
             for q in (-1, 1):
-                for j in range(7): h = T.ray_cast(Vector((q * (.002 + j * .0036) * s.k, s.mouth[1] + (.0125 - j * .0007) * s.k, .5)), Vector((0, 0, -1))); p = np.array(h[0]) + [0, 0, .001]; s.loose(p, [[q * .95, -.35, .1], [q * .8, -.7, -.1], [q * .35, -1, -.1]], (.021 + .0035 * j) * s.k, .0085 * s.k, n=6, nrm=[q * .4, .2, 1], sway=.2, taper=(.6, .10), curl=.05, snap=.016)
+                for j in range(26): h = T.ray_cast(Vector((q * (.0025 + j * .00095) * s.k, s.mouth[1] + (.0140 - j * .00022 - .0042 * s.rng.random()) * s.k, .5)), Vector((0, 0, -1))); p = np.array(h[0]) + [0, 0, .001]; s.loose(p, [[q * .95, -.35, .1], [q * .8, -.7, -.1], [q * .35, -1, -.1]], (.014 + .00085 * j) * s.k * s.rng.uniform(.7, 1.15), .0027 * s.k, n=6, nrm=[q * .4, .2, 1], sway=.2, taper=(.55, .08), curl=.05, snap=.016)
     def style(s, kind, seed=3, band='belt', pin=True, flat=False):
         s.flat = flat
         s.rng = rnd(seed); s.S = []; out = [s.cap()]; k = s.k; up = np.array([0, .86, -.52]); crown = s.surf(up, .004)

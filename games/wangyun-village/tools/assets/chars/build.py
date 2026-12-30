@@ -7,9 +7,13 @@ from mathutils import Vector, bvhtree
 mac = mh.macro
 
 def E(**k): # 臉型微調的簡寫
-    m = {'jaw': 'chin/chin-width', 'eye': 'eyes/*-eye-scale', 'nose_w': 'nose/nose-scale-horiz', 'nose_l': 'nose/nose-scale-vert', 'lips': 'mouth/mouth-scale-vert', 'mouth': 'mouth/mouth-scale-horiz', 'chin': 'chin/chin-height', 'cheek': 'cheek/*-cheek-bones', 'hollow': 'cheek/*-cheek-volume', 'ear': 'ears/*-ear-scale', 'eye_h': 'eyes/*-eye-height2', 'bridge': 'nose/nose-hump'}
+    m = {'jaw': 'chin/chin-width', 'eye': 'eyes/*-eye-scale', 'nose_w': 'nose/nose-scale-horiz', 'nose_l': 'nose/nose-scale-vert', 'lips': 'mouth/mouth-scale-vert', 'mouth': 'mouth/mouth-scale-horiz', 'chin': 'chin/chin-height', 'cheek': 'cheek/*-cheek-bones', 'hollow': 'cheek/*-cheek-volume', 'ear': 'ears/*-ear-scale', 'eye_h': 'eyes/*-eye-height2', 'bridge': 'nose/nose-hump', 'tip': 'nose/nose-point-width', 'nvol': 'nose/nose-volume', 'flare': 'nose/nose-flaring', 'fore': 'forehead/forehead-scale-vert', 'bag': 'eyes/*-eye-bag', 'dbl': 'neck/neck-double', 'prom': 'chin/chin-prominent', 'upper': 'mouth/mouth-upperlip-volume', 'lower': 'mouth/mouth-lowerlip-volume', 'tall': 'head/head-scale-vert', 'fat': 'head/head-fat'}
+    ud = {'slant': 'eyes/*-eye-corner2', 'smile': 'mouth/mouth-angles', 'ntip': 'nose/nose-point', 'browy': 'eyebrows/eyebrows-trans', 'fold': 'eyes/*-eye-eyefold'}
     out = {}
-    for n, v in k.items(): out[f'{m[n]}-{"incr" if v > 0 else "decr"}'] = abs(v)
+    for n, v in k.items():
+        if n in ud: out[f'{ud[n]}-{"up" if v > 0 else "down"}'] = abs(v)
+        elif n in m: out[f'{m[n]}-{"incr" if v > 0 else "decr"}'] = abs(v)
+        else: out[f'head/head-{n}'] = v # 頭形：round、square、oval、diamond、rectangular、triangular、invertedtriangular
     return out
 
 def assemble(rig, parts, ao=True):
@@ -110,15 +114,27 @@ def B(sex='male', age='young', hs=1.06, blend=None, extra=None, **k):
     if blend: a2, w = blend; q = mac(sex, a2, **k); r = {n: v * (1 - w) if n.startswith('macro') else v for n, v in r.items()}; [r.__setitem__(n, r.get(n, 0) + v * w) for n, v in q.items()]
     return r, hs
 slim = {'head/head-fat-decr': .5, 'head/head-oval': .35}
-BODY = {
- 'hero': B(height=.05, extra=E(jaw=-.5, eye=.5, nose_w=-.4, cheek=.15, chin=-.15, lips=-.35, mouth=-.2) | slim | {'head/head-scale-horiz-decr': .25}),
- 'girl': B('female', hs=1.08, extra=E(eye=.65, nose_w=-.4, jaw=-.5, lips=.1, mouth=-.25) | {'head/head-fat-decr': .2, 'head/head-oval': .5}),
- 'innkeeper': B(blend=('old', .45), weight='max', height=-.1, extra=E(eye=.2, cheek=.3, nose_w=.1)), 'peddler': B(height=-.12, extra=E(jaw=-.3, cheek=.5, nose_l=.2, eye=.25) | slim), 'fubo': B(age='old', hs=1.07, extra=E(eye=.2, nose_l=.3, ear=.3)),
- 'doctor': B(blend=('old', .6), height=.1, extra=E(eye=.15, jaw=-.4, nose_l=.25) | slim), 'achui': B(muscle='max', height=.1, extra=E(eye=.4, jaw=.2, nose_w=.15)), 'smith': B(muscle='max', weight='max', blend=('old', .35), height=.15, extra=E(jaw=.4, nose_w=.3)),
- 'wang': B('female', 'old', hs=1.08, weight='max', height=-.05, extra=E(eye=.25, cheek=.3)), 'scholar': B(height=.12, weight='min', extra=E(eye=.45, jaw=-.6, nose_w=-.35, lips=-.3) | slim), 'water': B('female', hs=1.07, muscle='max', blend=('old', .3), extra=E(eye=.35, cheek=.3)),
- 'chess': B(age='old', hs=1.07, weight='min', height=-.05, extra=E(eye=.15, ear=.5, chin=.3) | slim), 'douzi': B('female', 'child', hs=1.10, extra=E(eye=.4, cheek=-.1)), 'farmer': B(age='old', hs=1.06, muscle='max', height=-.05, extra=E(cheek=.5, eye=.1)),
- 'gu': B(height=.25, blend=('old', .12), extra=E(eye=.35, jaw=-.3, nose_l=.2, nose_w=-.3, cheek=.4, lips=-.4) | slim), 'shiliu': B('female', hs=1.10, weight='min', height=-.35, extra=E(eye=.6, jaw=-.4, nose_w=-.3) | slim), 'shigan': B(muscle='max', weight='max', height=.30, extra=E(jaw=.6, nose_w=.4, cheek=.4)),
- 'lu': B('female', hs=1.06, height=.35, extra=E(eye=.5, jaw=-.6, nose_w=-.5, nose_l=.15, cheek=.3, lips=-.1) | slim), 'blade': B(muscle='max', height=.05, extra=E(jaw=.5, nose_w=.3, cheek=.4, eye=-.1)), 'archer': B(height=-.05, weight='min', extra=E(jaw=-.2, cheek=.6, nose_l=.3) | slim), 'wraith': B(height=.3, weight='min', extra=slim)}
+BODY = { # 每個有名字的人骨相都要不同：蓋住鬍子與髮型也分得出是誰
+ 'hero': B(height=.05, extra=E(jaw=-.45, eye=.70, eye_h=.35, slant=.30, nose_w=-.45, bridge=.15, cheek=.25, chin=-.10, lips=-.25, mouth=-.2, oval=.5, fat=-.45, prom=.15) | {'head/head-scale-horiz-decr': .2}),
+ 'girl': B('female', hs=1.08, extra=E(eye=.95, eye_h=.55, slant=.15, nose_w=-.5, nose_l=-.30, tip=-.3, jaw=-.55, chin=-.35, lips=.15, mouth=-.30, smile=.35, oval=.55, fat=.10)),
+ 'innkeeper': B(blend=('old', .35), weight='max', height=-.1, extra=E(eye=-.05, cheek=.2, nvol=.55, nose_w=.45, tip=.5, fat=.75, dbl=.7, bag=.45, smile=.45, lower=.3, chin=-.35, round=.85)),
+ 'peddler': B(height=-.12, extra=E(jaw=-.55, cheek=.75, hollow=-.6, nose_l=.45, bridge=.65, ntip=-.4, eye=.10, eye_h=-.30, slant=.45, smile=.35, prom=.45, tall=.35, fat=-.7, diamond=.55)),
+ 'fubo': B(age='old', hs=1.07, extra=E(eye=.15, slant=-.55, nose_l=.35, nvol=.45, tip=.4, ear=.8, bag=.6, smile=.25, hollow=-.3, rectangular=.45)),
+ 'doctor': B(blend=('old', .55), height=.1, extra=E(eye=.25, jaw=-.35, nose_l=.55, nose_w=-.35, bridge=.35, fore=.65, hollow=-.25, slant=-.2, tall=.30, oval=.7, fat=-.35)),
+ 'achui': B(muscle='max', height=.1, extra=E(eye=.50, eye_h=.25, jaw=.30, nose_w=.45, tip=.35, nose_l=-.2, lips=.45, smile=.30, ear=.35, square=.55)),
+ 'smith': B(muscle='max', weight='max', blend=('old', .35), height=.15, extra=E(jaw=.65, nose_w=.55, nvol=.5, bridge=.4, browy=-.55, eye=-.10, cheek=.35, lower=.35, prom=.35, square=.85)),
+ 'wang': B('female', 'old', hs=1.08, weight='max', height=-.05, extra=E(eye=.20, cheek=.35, fat=.6, nose_w=.3, nose_l=-.2, slant=-.4, smile=.5, dbl=.5, bag=.3, round=.8)),
+ 'scholar': B(height=.12, weight='min', extra=E(eye=.55, eye_h=.2, jaw=-.7, nose_w=-.5, nose_l=.30, lips=-.35, mouth=-.3, fore=.45, chin=.15, oval=.55, fat=-.6, tall=.2)),
+ 'water': B('female', hs=1.07, muscle='max', blend=('old', .3), extra=E(eye=.45, cheek=.55, lips=.35, mouth=.25, nose_w=.15, jaw=.15, smile=.30, slant=.25, round=.4, square=.25)),
+ 'chess': B(age='old', hs=1.07, weight='min', height=-.05, extra=E(eye=.05, ear=.9, chin=.35, prom=.4, bridge=.55, nose_l=.3, hollow=-.6, slant=-.35, fore=.5, invertedtriangular=.6, fat=-.5)),
+ 'douzi': B('female', 'child', hs=1.10, extra=E(eye=.55, eye_h=.25, cheek=-.1, smile=.4, round=.45)),
+ 'farmer': B(age='old', hs=1.06, muscle='max', height=-.05, extra=E(cheek=.65, eye=-.05, nose_w=.5, flare=.4, jaw=.35, lower=.4, mouth=.3, slant=-.2, bag=.3, triangular=.45)),
+ 'gu': B(height=.25, blend=('old', .18), extra=E(eye=.30, eye_h=-.15, slant=.35, browy=-.35, jaw=.05, nose_l=.40, nose_w=-.35, bridge=.50, cheek=.55, hollow=-.35, lips=-.45, smile=-.3, prom=.3, fat=-.5, rectangular=.5)),
+ 'shiliu': B('female', hs=1.10, weight='min', height=-.35, extra=E(eye=.75, eye_h=.35, jaw=-.45, nose_w=-.3, nose_l=-.25, slant=.3, smile=-.25, diamond=.35, fat=-.3)),
+ 'shigan': B(muscle='max', weight='max', height=.30, extra=E(jaw=.8, nose_w=.6, nvol=.5, flare=.5, cheek=.5, browy=-.6, eye=-.15, smile=-.4, prom=.5, square=.95)),
+ 'lu': B('female', hs=1.06, height=.35, extra=E(eye=.65, eye_h=.10, slant=.50, jaw=-.65, nose_w=-.55, nose_l=.30, bridge=.2, cheek=.40, lips=-.10, smile=-.2, oval=.55, fat=-.5, tall=.15)),
+ 'blade': B(muscle='max', height=.05, extra=E(jaw=.5, nose_w=.4, bridge=.6, cheek=.5, eye=-.2, browy=-.5, slant=.3, smile=-.4, square=.5)),
+ 'archer': B(height=-.05, weight='min', extra=E(jaw=-.2, cheek=.75, hollow=-.6, nose_l=.4, ntip=-.4, eye=-.1, slant=.4, diamond=.6, fat=-.6)), 'wraith': B(height=.3, weight='min', extra=slim)}
 BODY['hero_mianpao'] = BODY['hero_xuanyi'] = BODY['hero']
 def dress(n, r):
     r.sleeve = dict(achui=.52, smith=.50, water=.66, farmer=.70).get(n, 1.0); cl = [T.skin_part(r)]
@@ -156,7 +172,7 @@ def make(name):
     if hat == 'cap': ps += h.cap_hat()
     if hat == 'douli': ps += h.douli()
     if hat == 'hood': ps += hood(h, r)
-    if 'beard' in q: h.beard(*q['beard']); ps += h.flush('beard')
+    if 'beard' in q: h.beard(*q['beard']); ps += h.flush('beard') + ([h.beard_base(True)] if q['beard'][1] else [])
     if hat in ('cap', 'douli', 'scarf'): ps = [p for p in ps if p.name not in ('bun', 'pin')]
     return r, h, ps
 def show(name, meshes, x=0, atlas=None):

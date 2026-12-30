@@ -418,7 +418,7 @@ export class Battle {
     this.core.dispatch({ type: 'event', name: v.kind + '_yield' }); return true;
   }
   kill(v: Actor): void {
-    v.hp = 0; this.set(v, 'dead'); v.alert = false; this.events.push({ type: 'death', id: v.id, kind: v.kind });
+    v.hp = 0; this.set(v, 'dead'); v.alert = false; const near = 1.75 - Math.hypot(v.x - this.player.x, v.z - this.player.z); if (near > 0 && !v.def!.boss) this.push(v, this.player.x, this.player.z, near); /* 倒下時退開，不疊在腳上 */ this.events.push({ type: 'death', id: v.id, kind: v.kind });
     this.core.dispatch({ type: 'slay', zone: this.zone, spawn: v.id, kind: v.kind });
   }
   private push(v: Actor, ax: number, az: number, dist: number): void {

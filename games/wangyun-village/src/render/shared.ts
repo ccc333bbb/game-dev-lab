@@ -10,6 +10,7 @@ export const U = {
   uFog: { value: new THREE.Vector4(0.008, 0.05, 0, 3.5) },   // 遠霧密度、地霧密度、地霧底高、地霧衰減高
   uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.2 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
   uWin: { value: new THREE.Color(0, 0, 0) }, uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
+  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時擋在鏡頭與對手之間的道具要化開：xyz 對手胸口、w 強度
   uFoes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // 敵人腳邊的草要伏下去：xyz 位置、w 強度
 };
 export type Shared = typeof U;

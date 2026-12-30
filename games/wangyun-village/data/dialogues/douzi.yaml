@@ -15,7 +15,7 @@ nodes:
     lines: [ 我的燕子！線斷了，它飛到山上去了。, 上了柴門一直走，過了懸崖有棵死掉的松樹，它就掛在那兒。我看得見，我搆不著。 ]
     options:
       - { label: 我去替你拿, effects: [{ quest_stage: [kite, active] }], next: promise }
-      - { label: 重做一只，好不好？, effects: [{ quest_stage: [kite, active] }], next: remake }
+      - { label: 重做一隻，好不好？, effects: [{ quest_stage: [kite, active] }], next: remake }
       - { label: 改天 }
   promise: { lines: [ 拉勾！騙人的是雞！ ] }
   remake: { lines: [ 重做的就不是它了呀。, ……不過，要是肚子上能畫畫，也行。書生哥哥有好多好多紙。 ] }

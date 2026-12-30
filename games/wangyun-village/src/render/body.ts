@@ -14,7 +14,7 @@ export function dequant(m: THREE.SkinnedMesh): THREE.Vector4 { const e = new THR
 /** 角色材質：調色盤＋種類碼；布有織紋、皮膚有透紅、頭髮有流向高光。 */
 export function charMaterial(atlas: THREE.Texture, colors: string[]): CharMat {
   const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) }, leg = { value: new Float32Array(18) }, legR = { value: new Float32Array(5) }, fwd = { value: new THREE.Vector3(0, 0, 1) }, sit = { value: 0 };
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
     key: 'char', uniforms: { tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd, uSit: sit }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
 float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }
@@ -27,8 +27,8 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
     // 衣褶：以靜止姿勢的位置決定，袖子繞臂成圈、腰上收攏、裙身直垂、膝與腳踝堆褶
     fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? texture2D(tAtlas,vec2(vU2.x,vU2.y)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
   if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); hB=vn(vR.xy*620.)*.10; }
-  else if(kd==2.){ float s=aT.r; al=clamp((aT.a-.30)/max(fwidth(aT.a),.02)+.5,0.,1.); c=base*mix(.40+1.6*s,.80+.45*s,smoothstep(.12,.45,dot(base,vec3(.33)))); }
-  else if(kd==10.){ c=base*(.50+1.3*aT.r); }
+  else if(kd==2.){ float s=aT.r; float nr=smoothstep(3.6,1.4,length(vViewPosition)), ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); al=clamp((aT.a-mix(.30,.42,nr))/max(fwidth(aT.a),mix(.02,.60,nr))+.5+(ig-.5)*.22*nr,0.,1.); /* 近看髮梢由密到疏，遠看收緊 */ c=base*mix(.40+1.6*s,.80+.45*s,smoothstep(.12,.45,dot(base,vec3(.33)))); }
+  else if(kd==10.){ c=base*(.50+1.3*aT.r); if(vC.a>.02){ float th=1.-vC.a, az=atan(vR.x,vR.z+.02); /* 頭皮與鬍根的邊緣：一根根由密到疏 */ float n=vn(vec2(az*190.+vn(vR.xy*60.)*2.,vR.y*46.+az*9.))*.55+vn(vec2(az*420.,vR.y*90.))*.45; al=clamp((th*1.45-n)/.62+.05,0.,1.); al=min(al,smoothstep(0.,.10,th)); } }
   else if(kd==5.){ c=mix(base,aT.rgb,aT.a); }
   else if(kd==1.||kd==7.){ float w=weave(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); float F=folds(vR,pi_); hB=w*.8+fo*9.+fo2*3.+F*9.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.92+.16*fo)*mix(.80,1.07,smoothstep(.0,.55,F)); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
   else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
@@ -38,13 +38,14 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   else if(kd==9.){ float hx=atan(vR.x,vR.z+.03)*.20, al_=length(vR.xz)+1.6-vR.y; float tf=vn(vec2(hx*62.+vn(vec2(hx*20.,al_*7.))*1.4,al_*13.)); float s=vn(vec2(hx*210.+tf*2.,al_*18.))*.6+vn(vec2(hx*430.+tf*3.,al_*26.))*.4; hB=s*2.2+tf*5.; c=base*(.42+.62*s+.38*tf)*(.84+.32*vn(vR.xz*11.)); c=mix(c,vec3(dot(c,vec3(.33))),.25); }
   else c=base*(.86+.26*vn(rp*40.));
   if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ float nd=smoothstep(.65,1.65,length(vViewPosition)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
-  if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); diffuseColor=vec4(c,al); }`,
-    fRough: `roughnessFactor=kd<.5? .56 : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
+  if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); if(al<.03) discard; diffuseColor=vec4(c,al); /* 不用內建的 alphaTest：它會把覆蓋率壓回全有全無 */ }`,
+    fRough: `roughnessFactor=kd<.5? mix(.60,.44,smoothstep(.35,.9,cAo)) : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,
     /* 衣褶被推開後，看得見的面可能帶著背對鏡頭的法線：彎回可見側，免得出現黑條 */
     fNormal: /* glsl */`if(!gl_FrontFacing&&dot(normal,vViewPosition)<0.) normal=-normal;
  { vec3 v_=normalize(vViewPosition); float nv=dot(normal,v_); if(nv<.10) normal=normalize(normal+v_*(.10-nv)); }
  { vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 an=abs(vRn); float pid=kd*4.+(an.y>.75? 0. : an.x>an.z? 1. : 2.); float cut=fwidth(pid)>.01? 0. : 1.; float k=(kd==9.||kd==8.)? .0011 : (kd==1.||kd==7.)? .00075 : .0005; vec3 g=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2)*k*cut; vec3 n_=abs(dt)*normal-g*smoothstep(9.,2.,length(vViewPosition)); float l_=dot(n_,n_); if(l_>1e-24&&l_<1e24) normal=n_*inversesqrt(l_); }`,
-    fAO: /* glsl */`{ float a_=mix(1.,cAo,.85); reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; reflectedLight.directDiffuse*=mix(.62,1.,a_);
+    fAO: /* glsl */`{ if(kd==5.){ vec3 en=normalize(normal); float g1=smoothstep(.9925,.9965,dot(en,normalize(vec3(-.16,.12,.98)))), g2=smoothstep(.988,.999,dot(en,normalize(vec3(.15,-.12,.98))))*.10; totalEmissiveRadiance+=vec3((g1*.85+g2)*min(1.,.25+1.6*dot(reflectedLight.indirectDiffuse+reflectedLight.directDiffuse,vec3(1.)))); } /* 眼神光 */
+  float a_=mix(1.,cAo,.85); reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; reflectedLight.directDiffuse*=mix(.62,1.,a_);
   vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(normal,vd),0.,1.), rim=pow(1.-ndv,3.5); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float sky=clamp(dot(normal,up)*.5+.6,0.,1.);
   if(kd<.5){ vec3 sl=(viewMatrix*vec4(uSunDir,0.)).xyz; float nl=dot(normal,sl); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.06)*reflectedLight.indirectDiffuse*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.02)*(.5+.5*smoothstep(-.3,.3,nl))*(1.-smoothstep(.0,.5,nl))*uFogSun; }
   reflectedLight.indirectDiffuse+=uFogCol*rim*sky*a_*(kd<.5? .10 : .20)*(diffuseColor.rgb*1.6+.12); }`,
@@ -128,7 +129,7 @@ export class Body {
         const dx = x.x - prev.x, dy = x.y - prev.y, dz = x.z - prev.z, d = Math.hypot(dx, dy, dz) || 1, s = L / d; x.set(prev.x + dx * s, prev.y + dy * s, prev.z + dz * s); const gy = this.root.position.y + 0.03; if (x.y < gy) x.y = gy;
         if (!tail) { // 裙襬揚起的角度有上限；底下的大腿抬多高，衣料才跟著抬多高
           const ex = x.x - prev.x, ey = x.y - prev.y, ez = x.z - prev.z, eh = Math.hypot(ex, ez); let lim = 0.86 + i * 0.10; for (const q of [0, 1]) { const [a, b] = this.caps[q]!, hx = b.x - a.x, hz = b.z - a.z, hh = Math.hypot(hx, hz); if (hh > 0.05 && eh > 1e-4 && (hx * ex + hz * ez) / (hh * eh) > 0.35) lim = Math.max(lim, Math.atan2(hh, a.y - b.y) + 0.12); } const an = Math.atan2(eh, -ey); if (an > lim && eh > 1e-4) { const q = L * Math.sin(lim) / eh; x.set(prev.x + ex * q, prev.y - L * Math.cos(lim), prev.z + ez * q); if (x.y < gy) x.y = gy; } }
-        else { const ex = x.x - prev.x, ey = x.y - prev.y, ez = x.z - prev.z, eh = Math.hypot(ex, ez), lim = 1.18 + i * 0.12; if (Math.atan2(eh, -ey) > lim) { const q = eh > 1e-4 ? L * Math.sin(lim) / eh : 0; x.set(prev.x + ex * q, prev.y - L * Math.cos(lim), prev.z + ez * q); } } // 馬尾甩不過水平線
+        else { const ex = x.x - prev.x, ey = x.y - prev.y, ez = x.z - prev.z, eh = Math.hypot(ex, ez), lim = 0.62 + i * 0.13; if (Math.atan2(eh, -ey) > lim) { const q = eh > 1e-4 ? L * Math.sin(lim) / eh : 0; x.set(prev.x + ex * q, prev.y - L * Math.cos(lim), prev.z + ez * q); } } // 髮束根部先往上拱再落下，角度放大一點就會整條豎到頭頂
         // 下一節的靜止方向跟著這一節轉
         const cur = tv.copy(x).sub(prev).normalize(); tq3.setFromUnitVectors(rd, cur); wq = Qn().copy(tq3).multiply(wq); if (c.lq[i + 1]) wq.multiply(c.lq[i + 1]!); prev = x;
       }

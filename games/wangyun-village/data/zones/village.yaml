@@ -142,7 +142,7 @@ layout:
     - { id: grocery, x: 21, z: -8.5, w: 7, d: 6, rot: -0.04, floors: 1, sign: 福記, style: shop, wall: '#d8c8a4', door: d_grocery }
     - { id: smithy, x: 12.5, z: 9, w: 8, d: 6, rot: 3.1416, floors: 1, sign: 鐵, style: smithy, wall: '#c9bda0', door: d_smithy }
     - { id: wang, x: -10, z: 9.2, w: 7.5, d: 5.6, rot: 3.1416, floors: 1, style: home, wall: '#dfd2b6', door: d_wang }
-    - { id: house_w, x: -22, z: 8.5, w: 6.5, d: 5, rot: 3.09, floors: 1, style: home, wall: '#c8bfa8', door: d_w2 }
+    - { id: house_w, x: -22, z: 8.5, w: 6.5, d: 5, rot: 3.09, floors: 1, style: home, wall: '#c8bfa8', door: d_w2, vacant: true }
     - { id: house_e, x: 23.6, z: 9.8, w: 6, d: 5, rot: 3.19, floors: 1, style: home, wall: '#d4c6a6', door: d_e2 }
     - { id: farmer, x: 17, z: 29, w: 6.5, d: 5, rot: -1.5708, floors: 1, style: thatch, wall: '#c9b48c', door: d_farmer }
     - { id: shrine, x: 0, z: -26, w: 11, d: 8, rot: 0, floors: 1, sign: 望雲祠, style: shrine, wall: '#cfc7b4', door: d_shrine }
@@ -171,6 +171,7 @@ layout:
     - { k: stone_lantern, x: -3.4, z: -19.6 }
     - { k: stone_lantern, x: 3.4, z: -19.6 }
     - { k: bench, x: 8.6, z: -5.1, rot: 0 }
+    - { k: stone_bench, x: 5.4, z: 15.1, rot: 0.35 }
     - { k: rack, x: 14.8, z: -5.0, rot: 0 }
     - { k: rack, x: 6.3, z: -7.4, rot: 1.45 }
     - { k: jars, x: 15.7, z: -7.4, rot: 1.5 }

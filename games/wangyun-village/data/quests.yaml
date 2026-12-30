@@ -4,7 +4,7 @@ main:
   giver: —
   summary: 師父臨終說：望雲村若再起劍聲，替我去看一眼。
   stages:
-    arrive: { text: 進村，找間客棧落腳, at: [d_inn1], hint: 沿大路往西，掛「望雲客棧」幌子的就是 }
+    arrive: { text: 進村，找間客棧落腳, at: [d_inn1], hint: 沿大路往西，門上懸著「望雲客棧」匾額的就是 }
     ask: { text: 向村裡人打聽山上的霧（三個人）, at: [[scholar, npc.scholar_fog], [water, npc.water_fog], [chess, npc.chess_fog], [wang, npc.wang_fog], [farmer, npc.farmer_fog]], hint: 書生、挑水嫂、棋翁、王大娘、老農都是久住的人 }
     night: { text: 入夜後，到橋頭看看, at: [bm], hint: 客棧二樓的床可以歇到天黑 }
     climb: { text: 上望雲山道，找到斷劍碑, at: [stele], hint: 村子西北，柴門後面那條路 }
@@ -41,9 +41,9 @@ trial:
 kite:
   name: 斷線的燕子
   giver: 小豆子
-  summary: 紙鳶掛在山道的枯松上。取回來，或者重做一只。
+  summary: 紙鳶掛在山道的枯松上。取回來，或者重做一隻。
   stages:
-    active: { text: 替小豆子找回紙鳶，或做一只新的, at: [pine], hint: 枯松在山道岔口往東；竹篾得去竹林削，書生會糊紙 }
+    active: { text: 替小豆子找回紙鳶，或做一隻新的, at: [pine], hint: 枯松在山道岔口往東；竹篾得去竹林削，書生會糊紙 }
     strips: { text: 帶竹篾去找書生, at: [scholar] }
     returned: { text: 舊燕子回來了, end: complete }
     remade: { text: 新燕子肚皮上有半句詩, end: complete }

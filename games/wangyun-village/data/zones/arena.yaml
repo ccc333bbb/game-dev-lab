@@ -32,6 +32,7 @@ layout:
     - { k: brazier, x: 5.8, z: -12.8, s: 1.5, fire: true }
     - { k: brazier, x: -14.4, z: 6.8, s: 1.4, fire: true }
     - { k: brazier, x: 14.4, z: 7.2, s: 1.4, fire: true }
+    - { k: stone_bench, x: -2.7, z: -12.3, rot: 1.0 }
     - { k: stone_lantern, x: -3.8, z: 15.2 }
     - { k: stone_lantern, x: 3.8, z: 15.2 }
 shots:

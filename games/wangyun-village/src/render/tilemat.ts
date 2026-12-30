@@ -13,11 +13,11 @@ export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt:
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: opt.side ?? THREE.FrontSide, emissive: 0xffffff });
   return patch(mat, {
     key: 'tile' + (opt.interior ? 'i' : ''),
-    uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uLamp: U.uLamp, uWin: U.uWin, uWet: opt.interior ? { value: 0 } : U.uWet, uMoss: opt.interior ? { value: 0 } : U.uMoss },
+    uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uLamp: U.uLamp, uWin: U.uWin, uWet: opt.interior ? { value: 0 } : U.uWet, uMoss: opt.interior ? { value: 0 } : U.uMoss, ...(opt.interior ? {} : { uSee: U.uSee, uHero: U.uHero }) },
     vPars: `attribute vec4 aT; attribute vec4 aC; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw;\n#ifdef USE_INSTANCING_COLOR\n#endif`,
     vMain: `vT=aT; vC=aC; vM=uv; { vec3 n_=objectNormal;\n#ifdef USE_INSTANCING\n n_=mat3(instanceMatrix)*n_;\n#endif\n vNw=mat3(modelMatrix)*n_; }`,
-    fPars: `${TILE_PARS}\nuniform float uLamp,uWet,uMoss; uniform vec3 uWin; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw; vec3 tTn; float tMoss,tWet; vec2 tNxy; vec4 tCol; bool tTri; float tLay; float tBand;`,
-    fMap: /* glsl */`{
+    fPars: `${TILE_PARS}\n${opt.interior ? '' : 'uniform vec4 uSee; uniform vec3 uHero;'} uniform float uLamp,uWet,uMoss; uniform vec3 uWin; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw; vec3 tTn; float tMoss,tWet; vec2 tNxy; vec4 tCol; bool tTri; float tLay; float tBand;`,
+    fMap: /* glsl */`{ ${opt.interior ? '' : `if(uSee.w>.01){ vec3 e_=cameraPosition; float fd=0.; for(int k=0;k<2;k++){ vec3 s_=(k==0? uHero+vec3(0.,1.05,0.) : uSee.xyz)-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); fd=max(fd,(1.-smoothstep(.40,.95,length(vW-e_-s_*t_)))*smoothstep(.95,.86,t_)); } if(fd*uSee.w>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02) discard; }`}
   float code=floor(vT.x+.5); tTri=code>=64.; code=mod(code,64.); bool band=code>=32.; tLay=mod(code,32.); vec3 nw=normalize(vNw); float hgt=vT.z/40.;
   if(tTri){ vec3 b=pow(abs(nw),vec3(6.)); b/=b.x+b.y+b.z; vec3 q=vW*.42; tCol=texture(tA,vec3(q.zy,tLay))*b.x+texture(tA,vec3(q.xz,tLay))*b.y+texture(tA,vec3(q.xy,tLay))*b.z; vec2 n1=texture(tN,vec3(q.zy,tLay)).ra*2.-1.,n2=texture(tN,vec3(q.xz,tLay)).ra*2.-1.,n3=texture(tN,vec3(q.xy,tLay)).ra*2.-1.; tTn=vec3(0.,n1.y,n1.x)*b.x+vec3(n2.x,0.,n2.y)*b.y+vec3(n3.x,n3.y,0.)*b.z; tNxy=vec2(0.); }
   else { tCol=texture(tA,vec3(vM,tLay)); tNxy=texture(tN,vec3(vM,tLay)).ra*2.-1.;
@@ -31,7 +31,7 @@ export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt:
   if(isWall&&wear>.1){ c=mix(c,c*vec3(.52,.50,.42),min(1.,grime*.75*min(wear,1.))); float streak=smoothstep(.62,.95,vn(vec2((vW.x+vW.z)*3.1,vW.y*.16)))*smoothstep(.0,1.8,hgt); c*=1.-.22*streak*min(wear,1.); }
   if(wear>1.5) c=mix(c,c*1.35+.012,.55*smoothstep(.35,.8,vn(vW.xz*5.+vW.y*7.))); // 稜邊磨亮
   tMoss=0.; bool stone=tLay==${L.block}.||tLay==${L.flag}.||tLay==${L.crazy}.||tLay==${L.brick}.||tLay==${L.clay}.||tLay==${L.rock}.||tLay==${L.cliff}.||tLay==${L.thatch}.;
-  if(stone&&uMoss>0.){ float m=fbm3(vec2(vW.x+vW.y*(1.-abs(up))*.6,vW.z+vW.y*(1.-abs(up))*.6)*.9); tMoss=smoothstep(1.02-uMoss*.62,1.12-uMoss*.45,m+.34*max(up,0.)+.28*exp(-hgt*1.5)); c=mix(c,vec3(.075,.105,.035)*(.6+.9*mid),tMoss*.72); }
+  if(stone&&uMoss>0.){ float m=fbm3(vec2(vW.x+vW.y*(1.-abs(up))*.6,vW.z+vW.y*(1.-abs(up))*.6)*.9); tMoss=smoothstep(1.02-uMoss*.62,1.12-uMoss*.45,m+.17*max(up,0.)+.26*exp(-hgt*1.5)+(.30-dot(tCol.rgb,vec3(.33)))*1.1); c=mix(c,vec3(.085,.110,.040)*(.35+.6*mid+2.6*dot(tCol.rgb,vec3(.33))),tMoss*.66); /* 苔先長在石縫裡，石面的紋路要透出來 */ }
   tWet=uWet*(.35+.65*clamp(up+.35,0.,1.)); c*=1.-.42*tWet; diffuseColor.rgb=c;
 }`,
     fRough: `roughnessFactor=clamp(mix(tCol.a,.92,tMoss),.16,1.); roughnessFactor=mix(roughnessFactor,roughnessFactor*.32+.05,tWet); if(tLay==${L.iron}.){ metalnessFactor=.75; roughnessFactor=clamp(roughnessFactor*.8,.2,1.); } if(tLay==${L.furn}.||tLay==${L.floor}.) roughnessFactor*=.72;`,

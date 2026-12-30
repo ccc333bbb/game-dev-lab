@@ -131,7 +131,7 @@ def bamboo(seed, H):
             b = i * 2.4 + z * 2 * math.pi / k + q.r.uniform(-.45, .45); L = (1.05 - .62 * t) * q.r.uniform(.7, 1.15); S = q.path(P[i], [math.cos(b), .85, math.sin(b)], L, 3, .10, -.22); q._limb(q.T, S[[0, -1]], .009, .004, 3, 0, 0, t ** 2 * .9, t ** 2 * .9 + .15); c = P[i] + (S[-1] - P[i]) * .5 - np.array([0, .55, 0])
             for e, o in enumerate((S[1], S[2], S[3])):
                 if e == 0 and t > .8: continue
-                w = b + q.r.uniform(-.9, .9); d = nz(np.array([math.cos(w) * .55, -1, math.sin(w) * .55])); q.card(('bamboo_a', 'bamboo_b')[(e + z) % 2], o, d, [math.cos(w) + q.r.uniform(-.6, .6), .2, math.sin(w) + q.r.uniform(-.6, .6)], q.r.uniform(.70, 1.0) * (1.08 - .3 * t), .42 + .58 * t * q.r.uniform(.8, 1), c, .85, lo=e == 2, seg=1)
+                w = b + q.r.uniform(-.9, .9); h_ = q.r.uniform(.25, 1.05); d = nz(np.array([math.cos(w) * h_, -1, math.sin(w) * h_])); q.card(('bamboo_a', 'bamboo_b')[(e + z) % 2], o, d, [math.cos(w) + q.r.uniform(-.6, .6), .2, math.sin(w) + q.r.uniform(-.6, .6)], q.r.uniform(.70, 1.0) * (1.08 - .3 * t), .42 + .58 * t * q.r.uniform(.8, 1), c, .85, lo=e == 2, seg=1)
     return q
 def tuft(seed, cells, k, size, spread, flat=.25, sway=.8, lo=2):
     q = Plant(seed); ctr = np.array([0, -size * .6, 0.])

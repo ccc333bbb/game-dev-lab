@@ -53,10 +53,10 @@ def cell(name):
             for q in range(46): a = rng.uniform(0, 2 * math.pi); e = rng.uniform(.25, 1.25); x = nz(np.cross(d, [0, 0, 1.])); y = np.cross(d, x); dd = nz(d * math.cos(e) + (x * math.cos(a) + y * math.sin(a)) * math.sin(e) + np.array([0, .25, .15])); m.leaf(p - d * rng.uniform(0, .10), dd, nz(rv() + [0, 0, 1.5]), rng.uniform(.20, .30), .012, hue((.17, .25, .13) if rng.random() < .65 else (.29, .36, .17), .15), fold=.1, curl=.12, peak=.3, seg=2)
         for a in ((-66, -34, -4, 28, 62) if name == 'pine_a' else (-78, -46, -14, 18, 50, 80)): twig(m, [0, -.9, 0], [math.sin(math.radians(a)), math.cos(math.radians(a)), rng.uniform(-.2, .2)], rng.uniform(1.15, 1.45), 1, tuft, (.25, .17, .12), .016, .12, -.03)
     elif name.startswith('bamboo'): # 水墨竹的「个」字葉：一截細枝垂下三四簇，每簇幾片長葉，縮小後仍看得出是竹
-        for a in ((-58, -8, 40) if name == 'bamboo_a' else (-44, 6, 62)):
-            P = curve([0, .95, 0], [math.sin(math.radians(a)), -math.cos(math.radians(a)) * .8, rng.uniform(-.1, .3)], rng.uniform(.30, .52), 5, .08, .06); m.stem(P, .014, .007, (.42, .42, .20))
-            for k, o in enumerate((P[-1], P[2])):
-                for w in ((-34, -6, 22, 46) if k == 0 else (-26, 30)): b = math.radians(w + a * .35 + rng.uniform(-7, 7)); m.leaf(o, [math.sin(b), -math.cos(b), rng.uniform(-.15, .30)], nz(np.array([rng.uniform(-.35, .35), .15, 1.])), rng.uniform(.80, 1.12) * (1 if k == 0 else .8), rng.uniform(.115, .150), hue((.33, .42, .17) if rng.random() < .7 else (.50, .53, .24), .14), curl=rng.uniform(.10, .30), peak=.26, seg=7)
+        for a in ((-70, -34, -2, 30, 64) if name == 'bamboo_a' else (-56, -18, 16, 50, 78)): # 葉要瘦長、彼此分開；胖了、黏了，縮小就成了楓葉
+            P = curve([0, .95, 0], [math.sin(math.radians(a)), -math.cos(math.radians(a)) * .8, rng.uniform(-.1, .3)], rng.uniform(.55, .95), 6, .10, .09); m.stem(P, .012, .005, (.42, .42, .20))
+            for k, o in enumerate((P[-1], P[4], P[2])):
+                for w in ((-30, -4, 24) if k == 0 else (-42, 38) if k == 1 else (-52, 20)): b = math.radians(w + a * .30 + rng.uniform(-9, 9)); m.leaf(o, [math.sin(b), -math.cos(b), rng.uniform(-.15, .30)], nz(np.array([rng.uniform(-.45, .45), .15, 1.])), rng.uniform(.62, .92) * (1 if k == 0 else .85), rng.uniform(.060, .078), hue((.31, .41, .16) if rng.random() < .7 else (.50, .53, .24), .18), curl=rng.uniform(.10, .40), peak=.24, seg=7)
     elif name == 'willow': # 一整條垂絲（貼圖上端是枝頭）
         for x in (-.55, -.2, .15, .5):
             P = curve([x, .98, 0], [rng.uniform(-.05, .05), -1, 0], 1.94, 22, .035); m.stem(P, .008, .003, (.36, .33, .16))

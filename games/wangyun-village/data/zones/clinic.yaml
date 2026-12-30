@@ -28,8 +28,8 @@ layout:
   style: clinic
   props:
     - { k: counter, x: -1.6, z: -1.9, rot: 0 }
-    - { k: herb_cabinet, x: -2.4, z: -3.6, rot: 0 }
-    - { k: herb_cabinet, x: 0.2, z: -3.6, rot: 0 }
+    - { k: herb_cabinet, x: -2.0, z: -3.6, rot: 0 }
+    - { k: herb_cabinet, x: 0.6, z: -3.6, rot: 0 }
     - { k: table_s, x: 3.4, z: -1.6, rot: 0.2 }
     - { k: bed, x: 4.0, z: 1.4, rot: 0 }
     - { k: rack, x: -4.4, z: 0.2, rot: 1.5708 }
@@ -37,7 +37,7 @@ layout:
     - { k: stool, x: -2.4, z: -0.8 }
     - { k: jars, x: -4.2, z: 2.6, rot: 0.4 }
     # 陳設（不擋路，或腳印另見 sim/layout.ts）
-    - { k: scroll, t: jing, x: 2.14, y: 2.05, z: -4.24, rot: 0, w: 0.72, h: 1.6 }
+    - { k: scroll, t: jing, x: 2.72, y: 2.05, z: -4.24, rot: 0, w: 0.72, h: 1.6 }
     - { k: scroll, t: 杏林春暖, x: -5.28, y: 2.1, z: -2.9, rot: 1.5708, w: 0.42, h: 1.5 }
     - { k: hang_food, x: -3.21, y: 3.24, z: -1.9, v: 3 }
     - { k: hang_food, x: -3.21, y: 3.24, z: -1.35, v: 3, h: 0.6 }
@@ -53,7 +53,7 @@ layout:
     - { k: orchid, x: 1.75, z: 3.75 }
     - { k: basket, x: -4.75, z: 1.7, r: 0.27, h: 0.24, c: '#6a7a48' }
     - { k: basket, x: -4.2, z: 1.75, r: 0.22, h: 0.2, c: '#a8904a' }
-    - { k: jar, x: 2.35, z: -3.7, s: 0.62 }
+    - { k: jar, x: 2.6, z: -3.7, s: 0.62 }
     - { k: mat, x: 0.2, z: 1.2, w: 2.6, d: 1.7, c: '#5a6a50' }
     - { k: quilts, x: 4.0, y: 0.6, z: 2.15, n: 1, s: 0.8 }
     - { k: scroll, t: zhu, x: 5.28, y: 2.05, z: 3.0, rot: -1.5708, w: 0.6, h: 1.4 }
