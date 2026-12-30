@@ -1,0 +1,599 @@
+{
+  "$schema": "../../tools/game-loop-forge/src/design.schema.json",
+  "actions": [
+    {
+      "cards": [
+        "many-routes"
+      ],
+      "choice": "Pay 15 now, or haggle once at 50%: win and every future pack costs 10, lose and pay 2 wen for nothing.",
+      "costs": {
+        "silver": 15
+      },
+      "does": "Buy one pack of cloud tea from the peddler for 15 wen (10 after winning the one-time 50% haggle; losing the haggle costs 2 wen once). In this model the loop only buys while the tea quest is open; in code the peddler sells unlimited packs at any time (see sell-cloud-tea arbitrage note).",
+      "feedback": "Message: 買到雲霧茶，花了 15 文.",
+      "gains": {
+        "cloud-tea": 1
+      },
+      "id": "buy-cloud-tea",
+      "name": "向貨郎買雲霧茶",
+      "needs": {
+        "tea-open": 1
+      }
+    },
+    {
+      "cards": [
+        "first-win"
+      ],
+      "choice": "Deliver it for 30, drink it yourself (heal 20, qi +30), or sell it to Fubo for 12.",
+      "costs": {
+        "cloud-tea": 1,
+        "tea-open": 1
+      },
+      "does": "Hand the cloud tea to the innkeeper; the one-time tea quest pays 30 wen.",
+      "feedback": "Message: 任務完成，掌櫃給了 30 文.",
+      "gains": {
+        "quest-done": 1,
+        "silver": 30
+      },
+      "id": "deliver-tea",
+      "name": "把雲霧茶交給掌櫃"
+    },
+    {
+      "choice": "Sell for 12, deliver for 30 (once), or drink it.",
+      "costs": {
+        "cloud-tea": 1
+      },
+      "does": "Sell one pack of cloud tea to Fubo for 12 wen. Repeatable without limit in code; the peddler also sells without limit, so after a won haggle (buy 10, sell 12) this is an infinite +2 arbitrage.",
+      "feedback": "Message: 賣出雲霧茶，得 12 文.",
+      "gains": {
+        "silver": 12
+      },
+      "id": "sell-cloud-tea",
+      "name": "賣雲霧茶給福伯"
+    },
+    {
+      "cards": [
+        "many-routes"
+      ],
+      "choice": "Take the free fresh herbs, or spend 2 hemostatic herbs (16 wen to buy, 8 wen of sell value, or free from the starting 3) as the substitute solution.",
+      "does": "The herb girl hands over 3 fresh herbs free while the gather sub-quest is active. No gathering minigame or cost in code.",
+      "feedback": "Message: 藥堂姑娘給了三株鮮藥草.",
+      "gains": {
+        "fresh-herb": 3
+      },
+      "id": "gather-fresh-herb",
+      "name": "向藥堂姑娘拿鮮藥草",
+      "needs": {
+        "herb-open": 1
+      }
+    },
+    {
+      "cards": [
+        "many-routes"
+      ],
+      "choice": "Free gather path (+25 net) versus substitute path (below).",
+      "costs": {
+        "fresh-herb": 3,
+        "herb-open": 1
+      },
+      "does": "Give 3 fresh herbs to Dr Shen, carry the medicine to Granny Wang; the one-time herb quest pays 25 wen and the buy-substitute solution becomes obsolete.",
+      "feedback": "Message: 任務完成，王大娘給了 25 文謝禮.",
+      "gains": {
+        "quest-done": 1,
+        "silver": 25
+      },
+      "id": "deliver-herb",
+      "name": "送藥給王大娘（採藥解法）"
+    },
+    {
+      "cards": [
+        "many-routes"
+      ],
+      "choice": "Spend 2 herbs you may already own to skip the trip to the herb girl.",
+      "costs": {
+        "herb": 2,
+        "herb-open": 1
+      },
+      "does": "Give Dr Shen 2 hemostatic herbs instead of 3 fresh ones; same 25 wen, gather solution becomes obsolete. Not in the main loop (the simulated player takes the free path); tested via avoids in reverse.",
+      "feedback": "Message: 沈大夫配好藥包 (買藥替代解法 complete, 採藥解法 obsolete).",
+      "gains": {
+        "quest-done": 1,
+        "silver": 25
+      },
+      "id": "deliver-herb-substitute",
+      "name": "送藥給王大娘（止血草替代解法）"
+    },
+    {
+      "choice": "Cheap 劍光青 (x1.0, 2 qi) versus 驚蟄雷 (x1.4, 10 qi): qi buys speed, never access.",
+      "does": "One sword swing with the default 劍光青 skill: multiplier 1.0, costs 2 qi if available. At 0 qi the swing still works at multiplier 1, so the qi loss is soft. Other skills are free to switch in the panel: 聽溪水 x1.1/5qi, 燎原火 x1.25/7qi, 驚蟄雷 x1.4/10qi. Modelled only as the trial combo; free swinging elsewhere has the same qi cost.",
+      "feedback": "Slash flipbook, damage number, combo counter.",
+      "id": "swing",
+      "name": "揮劍一式（劍光青）",
+      "risk": {
+        "chance": 1,
+        "lose": {
+          "qi": 2
+        }
+      },
+      "needs": {
+        "trial-open": 1
+      }
+    },
+    {
+      "cards": [
+        "first-win"
+      ],
+      "choice": "None in code: no cost, no risk, no alternative.",
+      "costs": {
+        "trial-open": 1
+      },
+      "does": "Land a 3-hit combo on the 600 HP training dummy and report to Ah Chui; the one-time sword trial pays 40 wen, the largest quest reward, for about 6 qi of swings.",
+      "feedback": "Message: 任務完成，阿錘給了 40 文，還替你磨了劍.",
+      "gains": {
+        "quest-done": 1,
+        "silver": 40
+      },
+      "id": "claim-trial",
+      "name": "向阿錘回報試劍"
+    },
+    {
+      "choice": "Farm herbs here for free, or buy them from Fubo for 8.",
+      "does": "Kill a 180 HP boar (about 4 swings at ~53 avg damage with 青鋒劍, 8 qi soft cost, roughly one 5 HP hit taken after defence). Drops 1 hemostatic herb and +6 qi. Two boars exist; each respawns 25s after death.",
+      "feedback": "Message: 擊退野豬，得 止血草 ×1, 真氣 +6.",
+      "gains": {
+        "herb": 1,
+        "qi": 6
+      },
+      "id": "fight-boar",
+      "name": "打野豬",
+      "risk": {
+        "chance": 1,
+        "lose": {
+          "hp": 5,
+          "qi": 8
+        }
+      }
+    },
+    {
+      "choice": "The repeatable silver faucet: one bandit equals the whole herb quest reward.",
+      "does": "Kill the 260 HP bandit (about 5 swings, 10 qi, roughly one 7 HP hit taken). Drops 25 wen and +6 qi. Respawns 25s after death, forever.",
+      "feedback": "Message: 擊退山賊，得 25 文, 真氣 +6.",
+      "gains": {
+        "qi": 6,
+        "silver": 25
+      },
+      "id": "fight-bandit",
+      "name": "打山賊",
+      "risk": {
+        "chance": 1,
+        "lose": {
+          "hp": 7,
+          "qi": 10
+        }
+      }
+    },
+    {
+      "choice": "Highest pay per sweep, highest HP cost; death only costs at most 10 wen and fully heals, which caps the downside.",
+      "does": "Kill the 420 HP bandit chief (about 8 swings, 16 qi, roughly two 10 HP hits taken). Drops 60 wen, 1 herb and +6 qi. Respawns 25s after death, forever.",
+      "feedback": "Message: 擊退山賊頭目，得 止血草 ×1、60 文, 真氣 +6.",
+      "gains": {
+        "herb": 1,
+        "qi": 6,
+        "silver": 60
+      },
+      "id": "fight-chief",
+      "name": "打山賊頭目",
+      "risk": {
+        "chance": 1,
+        "lose": {
+          "hp": 20,
+          "qi": 16
+        }
+      }
+    },
+    {
+      "choice": "Pay 8, or kill a boar for a free one.",
+      "costs": {
+        "silver": 8
+      },
+      "does": "Buy one hemostatic herb from Fubo for 8 wen (heal 50).",
+      "feedback": "Message: 買到止血草，花了 8 文.",
+      "gains": {
+        "herb": 1
+      },
+      "id": "buy-herb",
+      "name": "向福伯買止血草"
+    },
+    {
+      "choice": "Sell the boar drop for 4, or keep it as a 50 HP heal worth 8 to replace.",
+      "costs": {
+        "herb": 1
+      },
+      "does": "Sell one hemostatic herb to Fubo for 4 wen, half the buy price.",
+      "feedback": "Message: 賣出止血草，得 4 文.",
+      "gains": {
+        "silver": 4
+      },
+      "id": "sell-herb",
+      "name": "賣止血草給福伯"
+    },
+    {
+      "choice": "5 wen for 10 qi, or earn qi back by killing things (+6 each).",
+      "costs": {
+        "silver": 5
+      },
+      "does": "Buy one coarse tea from Fubo for 5 wen (heal 10, qi +10). The only repeatable qi sink for silver.",
+      "feedback": "Message: 買到粗茶，花了 5 文.",
+      "gains": {
+        "coarse-tea": 1
+      },
+      "id": "buy-coarse-tea",
+      "name": "向福伯買粗茶"
+    },
+    {
+      "choice": "Drink now or save it for after the mountain path.",
+      "costs": {
+        "coarse-tea": 1
+      },
+      "does": "Drink coarse tea: heal 10, qi +10.",
+      "feedback": "Message: 使用粗茶，體力 +10、真氣 +10.",
+      "gains": {
+        "hp": 10,
+        "qi": 10
+      },
+      "id": "drink-coarse-tea",
+      "name": "喝粗茶"
+    },
+    {
+      "choice": "Heal 50 now, sell for 4, or save 2 for the doctor quest substitute.",
+      "costs": {
+        "herb": 1
+      },
+      "does": "Use a hemostatic herb: heal 50. Starting inventory already holds 3 (150 HP of healing).",
+      "feedback": "Message: 使用止血草，體力 +50.",
+      "gains": {
+        "hp": 50
+      },
+      "id": "use-herb",
+      "name": "用止血草"
+    },
+    {
+      "choice": "Drink it, deliver it for 30 (once), or sell it for 12.",
+      "costs": {
+        "cloud-tea": 1
+      },
+      "does": "Drink cloud tea: heal 20, qi +30. The strongest qi restore, at 15 wen (10 haggled).",
+      "feedback": "Message: 使用雲霧茶，體力 +20、真氣 +30.",
+      "gains": {
+        "hp": 20,
+        "qi": 30
+      },
+      "id": "drink-cloud-tea",
+      "name": "喝雲霧茶"
+    },
+    {
+      "choice": "Pay at most 10 for a full heal by dying, or 8 per 50 HP of herbs.",
+      "costs": {
+        "silver": 10
+      },
+      "does": "At 0 HP the player is carried back to the village entrance, fully healed, and charged min(10, silver) wen. Modelled at the full 10. This makes death the cheapest full heal in the game, and free at 0 silver. Not in the main loop; the simulated player heals with herbs instead.",
+      "feedback": "Toast: 你被抬回村口，郎中收了診金.",
+      "gains": {
+        "hp": 200
+      },
+      "id": "death-rescue",
+      "name": "被抬回村口（死亡）"
+    }
+  ],
+  "drives": {
+    "meaning": 3,
+    "accomplishment": 5,
+    "ownership": 4
+  },
+  "format": 1,
+  "journey": {
+    "discovery": {
+      "cards": [
+        "story-hook"
+      ],
+      "goal": "Arrive at the inn; the quest HUD points at the innkeeper."
+    },
+    "endgame": {
+      "goal": "None exists in v16: after three quests only respawning enemies and the shop remain. This empty endgame is a finding, not a design choice recorded anywhere."
+    },
+    "onboarding": {
+      "cards": [
+        "first-win"
+      ],
+      "goal": "Finish the tea errand and learn buying, haggling and delivering in one loop."
+    },
+    "scaffolding": {
+      "cards": [
+        "many-routes"
+      ],
+      "goal": "Choose a herb-quest solution and test a 3-hit combo; discover the mountain path."
+    }
+  },
+  "kind": "game",
+  "lasts": 10,
+  "loops": [
+    {
+      "id": "combo",
+      "name": "三式連段",
+      "repeat": 3,
+      "scale": "moment",
+      "steps": [
+        "swing"
+      ]
+    },
+    {
+      "id": "quest-round",
+      "name": "村中任務一輪",
+      "scale": "session",
+      "steps": [
+        "buy-cloud-tea?",
+        "deliver-tea?",
+        "gather-fresh-herb?",
+        "deliver-herb?",
+        "combo?",
+        "claim-trial?",
+        "buy-coarse-tea?",
+        "drink-coarse-tea?",
+        "use-herb?"
+      ]
+    },
+    {
+      "id": "farm-sweep",
+      "name": "東山道掃蕩一輪",
+      "scale": "session",
+      "steps": [
+        "fight-boar",
+        "fight-boar",
+        "fight-bandit",
+        "fight-chief",
+        "sell-herb?"
+      ]
+    },
+    {
+      "id": "village-life",
+      "name": "望雲村日常",
+      "scale": "long",
+      "steps": [
+        "quest-round",
+        "farm-sweep"
+      ]
+    }
+  ],
+  "pitch": "A traveller arrives in a misty mountain village, runs three one-time errands for the innkeeper, the doctor and the smith's apprentice, and can fight boars and bandits on the east mountain path. Numbers transcribed from experiments/shushan-village/village-v16.html on 2026-12-30; this file models what the code does today, not what it should do. There is no win condition or endgame in the code, so none is invented here.",
+  "players": {
+    "max": 1,
+    "min": 1,
+    "who": "Single player exploring a village RPG prototype"
+  },
+  "resources": [
+    {
+      "id": "silver",
+      "kind": "spend",
+      "name": "銀錢 (wen)",
+      "notes": "initialState gold:20 (v16 L3213). No cap in code.",
+      "start": 20
+    },
+    {
+      "cap": 200,
+      "id": "hp",
+      "kind": "limit",
+      "name": "體力 HP",
+      "notes": "hp:164,maxHp:200 (L3214). No regen and no rest effect in code; only items and death-rescue restore it.",
+      "start": 164
+    },
+    {
+      "cap": 120,
+      "id": "qi",
+      "kind": "limit",
+      "name": "真氣 Qi",
+      "notes": "mp:80,maxMp:120 (L3214). No regen; kills +6, teas restore. Swinging at 0 qi is allowed, skill multiplier just falls to 1 (L3780-3786), so qi is modelled as a soft loss (risk), not a hard cost.",
+      "start": 80
+    },
+    {
+      "id": "herb",
+      "kind": "spend",
+      "name": "止血草",
+      "notes": "inventory:{herb:3} (L3213). Heal 50. Buy 8 / sell 4 at Fubo.",
+      "start": 3
+    },
+    {
+      "id": "cloud-tea",
+      "kind": "spend",
+      "name": "雲霧茶",
+      "notes": "Heal 20, qi +30. Buy 15 from peddler (10 after a won haggle), sell 12 to Fubo."
+    },
+    {
+      "id": "coarse-tea",
+      "kind": "spend",
+      "name": "粗茶",
+      "notes": "Heal 10, qi +10. Buy 5 from Fubo. Cannot be sold."
+    },
+    {
+      "id": "fresh-herb",
+      "kind": "spend",
+      "name": "鮮藥草",
+      "notes": "Quest item only, no use effect, cannot be sold. Girl gives 3 free while herb_gather is active."
+    },
+    {
+      "cap": 3,
+      "id": "quest-done",
+      "kind": "progress",
+      "name": "任務完成數",
+      "notes": "Three one-time quests exist: tea, herb_quest, sword_trial. No fourth quest and no win rule in code."
+    },
+    {
+      "id": "tea-open",
+      "kind": "spend",
+      "name": "茶任務未完成 (gate)",
+      "notes": "Modelling gate for a one-time quest: spent on delivery so the quest cannot repeat in simulation, matching quest stage 'done' in code.",
+      "start": 1
+    },
+    {
+      "id": "herb-open",
+      "kind": "spend",
+      "name": "藥任務未完成 (gate)",
+      "notes": "One-time gate, as tea-open.",
+      "start": 1
+    },
+    {
+      "id": "trial-open",
+      "kind": "spend",
+      "name": "試劍未完成 (gate)",
+      "notes": "One-time gate, as tea-open.",
+      "start": 1
+    }
+  ],
+  "rules": [
+    {
+      "id": "setup",
+      "text": "Start with 20 {silver}, 3 {herb}, {hp} 164/200 and {qi} 80/120. Equipment （青鋒劍 atk12, defence total 29) and all four skills are already owned; the panel also lets the player freely equip 鐵線劍 (atk20) and 棉袍 (def9) and switch skills at no cost and with no ownership check.",
+      "type": "setup"
+    },
+    {
+      "id": "quests-once",
+      "text": "Each of the three quests can be completed once. After {quest-done} reaches 3, no new quest, goal or ending appears in the code.",
+      "type": "limit"
+    },
+    {
+      "id": "respawn",
+      "text": "Mountain-path enemies respawn 25 seconds after death with full HP, so {fight-bandit} and {fight-chief} pay 85 {silver} per sweep forever.",
+      "type": "turn"
+    },
+    {
+      "id": "no-regen",
+      "text": "Neither {hp} nor {qi} regenerates over time and resting has no effect in code. Items, kills (+6 {qi}) and death-rescue are the only restores.",
+      "type": "limit"
+    },
+    {
+      "id": "death-care",
+      "text": "Death is gentle: full heal, teleport to the village entrance, fee capped at 10 {silver} and free if the player has none.",
+      "type": "care"
+    }
+  ],
+  "session": "One village round: any unfinished errands, one sweep of the four mountain-path enemies (they respawn 25s after death in code), and one shop consumable. lasts=10 rounds shows what happens after the three one-time quests are gone.",
+  "tests": [
+    {
+      "expect": [
+        {
+          "amount": [
+            3,
+            3
+          ],
+          "of": "quest-done"
+        },
+        {
+          "first": [
+            1,
+            1
+          ],
+          "of": "deliver-tea"
+        }
+      ],
+      "id": "quest-then-farm",
+      "name": "做完三任務再掃山道的人"
+    },
+    {
+      "expect": [
+        {
+          "amount": [
+            0,
+            0
+          ],
+          "of": "quest-done"
+        },
+        {
+          "of": "fight-chief",
+          "perSession": [
+            0.9,
+            1.1
+          ]
+        }
+      ],
+      "id": "only-fights",
+      "name": "只打怪不做任務的人",
+      "player": {
+        "avoids": [
+          "buy-cloud-tea",
+          "deliver-tea",
+          "gather-fresh-herb",
+          "deliver-herb",
+          "claim-trial"
+        ]
+      }
+    },
+    {
+      "expect": [
+        {
+          "amount": [
+            3,
+            3
+          ],
+          "of": "quest-done"
+        }
+      ],
+      "id": "only-quests",
+      "name": "只做任務不打怪的人",
+      "player": {
+        "avoids": [
+          "fight-boar",
+          "fight-bandit",
+          "fight-chief",
+          "sell-herb"
+        ]
+      }
+    }
+  ],
+  "title": "望雲村 Wangyun Village (v16 economy, as built)",
+  "accept": [
+    {
+      "check": "loose-action",
+      "on": "sell-cloud-tea",
+      "because": "Alternative/conditional path (arbitrage after a won haggle), documented in the action text; putting it in the main loop would make the simulated player sell the quest tea instead of delivering it."
+    },
+    {
+      "check": "loose-action",
+      "on": "deliver-herb-substitute",
+      "because": "The second herb-quest solution. The simulated player takes the free gather path; both solutions cannot run in one loop."
+    },
+    {
+      "check": "loose-action",
+      "on": "buy-herb",
+      "because": "Shop alternative to boar drops; the main loop farms herbs instead. Price 8 vs sell 4 is recorded for the economy check."
+    },
+    {
+      "check": "loose-action",
+      "on": "drink-cloud-tea",
+      "because": "Alternative use of the quest item; main loop delivers it."
+    },
+    {
+      "check": "loose-action",
+      "on": "death-rescue",
+      "because": "Conditional on dying; the simulated player heals with herbs. Recorded because at max 10 wen it is the cheapest full heal."
+    },
+    {
+      "check": "finite-supply",
+      "on": "tea-open",
+      "because": "One-time quest gate; running out is the point. Matches quest stage done in code."
+    },
+    {
+      "check": "finite-supply",
+      "on": "herb-open",
+      "because": "One-time quest gate; running out is the point."
+    },
+    {
+      "check": "finite-supply",
+      "on": "trial-open",
+      "because": "One-time quest gate; running out is the point."
+    },
+    {
+      "check": "open-loop",
+      "on": "combo",
+      "because": "The 3-hit combo feeds claim-trial outside the loop (40 wen, quest progress); the loop itself is a 3-swing skill check, not a resource loop."
+    }
+  ]
+}

@@ -1,0 +1,904 @@
+{
+  "$schema": "../../tools/game-loop-forge/src/design.schema.json",
+  "format": 1,
+  "kind": "game",
+  "title": "望雲村放置版 Wangyun Village Idle (numbers v1)",
+  "pitch": "One character lives in Wangyun Village and works one job at a time: chop, mine, fish, gather herbs, craft, cook, brew and patrol, settling at most 24 hours offline per day. Four skill chains feed each other and the village: planks and ingots rebuild five village stages over a 30-day season, meals and pills fuel patrol and the world boss, and silver from surplus sales and patrol pays upkeep, gear and construction. Numbers are a first idle-MMO foundation (2026-12-30), replacing the v16/v17 economy where equipment was free, enemies respawned every 25 seconds for 85 wen a sweep, and a haggled tea price allowed infinite arbitrage (arbitrage sealed in v17; this file does not model v16).",
+  "players": {
+    "who": "Idle-MMO players who check in once a day, assign work, and watch their character among other players in a shared village",
+    "min": 1,
+    "max": 1000
+  },
+  "session": "One day: up to 24 hours of assigned work settled (12 two-hour blocks), then a welcome-back report, sales, purchases and re-assignment. lasts=30 sessions = a 30-day season.",
+  "lasts": 30,
+  "drives": {
+    "accomplishment": 8,
+    "ownership": 7,
+    "social": 5
+  },
+  "resources": [
+    {
+      "id": "hours",
+      "name": "工時 (hours/day)",
+      "kind": "limit",
+      "start": 24,
+      "cap": 24,
+      "resets": true,
+      "notes": "One session = one day. Offline settlement cap 24h: a day away settles at most 24 hours of work, modelled as 12 two-hour blocks. Yields below are the offline-settled (80% efficiency) amounts; online play at 100% is not modelled separately."
+    },
+    {
+      "id": "silver",
+      "name": "銀錢 (wen)",
+      "kind": "spend",
+      "start": 20,
+      "notes": "Start matches v16/v17 initialState gold:20. No buy-back of materials anywhere, so no sell/buy arbitrage loop exists by construction."
+    },
+    {
+      "id": "log",
+      "name": "原木",
+      "kind": "spend"
+    },
+    {
+      "id": "plank",
+      "name": "木板",
+      "kind": "spend"
+    },
+    {
+      "id": "ore",
+      "name": "鐵礦",
+      "kind": "spend"
+    },
+    {
+      "id": "ingot",
+      "name": "鐵錠",
+      "kind": "spend"
+    },
+    {
+      "id": "fish",
+      "name": "鮮魚",
+      "kind": "spend"
+    },
+    {
+      "id": "meal",
+      "name": "魚飯",
+      "kind": "spend"
+    },
+    {
+      "id": "herb",
+      "name": "鮮藥草",
+      "kind": "spend"
+    },
+    {
+      "id": "pill",
+      "name": "回氣丹",
+      "kind": "spend"
+    },
+    {
+      "id": "hp",
+      "name": "體力 HP",
+      "kind": "limit",
+      "start": 200,
+      "cap": 200,
+      "notes": "Only patrol/boss risk drains it; meals restore it. No death-rescue heal in idle version: patrol auto-retreats (see rules)."
+    },
+    {
+      "id": "qi",
+      "name": "真氣 Qi",
+      "kind": "limit",
+      "start": 80,
+      "cap": 120,
+      "notes": "Combat fuel. Patrol costs 25/day; one meal restores 25. Boss attempt costs 60, fed by pills. Qi is a hard cost here, unlike v16 where swinging at 0 qi still worked."
+    },
+    {
+      "id": "wood-xp",
+      "name": "伐木/木工經驗",
+      "kind": "progress",
+      "notes": "Level curve in notes of buy-iron-axe: cumulative XP thresholds 100/300/700/1500... (x~2.2 per tier, approx +12% per level at 10 levels/tier). Forge models only the tier-2 tool gate at 300."
+    },
+    {
+      "id": "mine-xp",
+      "name": "挖礦/鍛造經驗",
+      "kind": "progress"
+    },
+    {
+      "id": "fish-xp",
+      "name": "釣魚/烹飪經驗",
+      "kind": "progress"
+    },
+    {
+      "id": "herb-xp",
+      "name": "採藥/煉藥經驗",
+      "kind": "progress"
+    },
+    {
+      "id": "axe-tier",
+      "name": "斧頭階級",
+      "kind": "progress",
+      "start": 1,
+      "cap": 2,
+      "notes": "1=石斧 (starting), 2=鐵斧. Chop yield = 6 log per tier."
+    },
+    {
+      "id": "pick-tier",
+      "name": "鎬階級",
+      "kind": "progress",
+      "start": 1,
+      "cap": 2,
+      "notes": "Mine yield = 6 ore per tier."
+    },
+    {
+      "id": "rod-tier",
+      "name": "釣竿階級",
+      "kind": "progress",
+      "start": 1,
+      "cap": 2,
+      "notes": "Fish yield = 6 fish per tier."
+    },
+    {
+      "id": "sickle-tier",
+      "name": "藥鐮階級",
+      "kind": "progress",
+      "start": 1,
+      "cap": 2,
+      "notes": "Herb yield = 6 herb per tier."
+    },
+    {
+      "id": "sword-tier",
+      "name": "劍階級",
+      "kind": "progress",
+      "start": 1,
+      "cap": 2,
+      "notes": "1=青鋒劍 (starting, atk12 in v16), 2=鐵線劍 (atk20, was free in panel; now forged). Patrol silver = 14 per tier."
+    },
+    {
+      "id": "robe-tier",
+      "name": "袍階級",
+      "kind": "progress",
+      "start": 1,
+      "cap": 2,
+      "notes": "1=青綠長袍 (starting), 2=棉袍 (def9, was free in panel; now sewn/bought). Required for boss attempt."
+    },
+    {
+      "id": "renown",
+      "name": "聲望",
+      "kind": "progress",
+      "notes": "+1 per patrol. Boss gate at 20 (about day 20 of daily patrols)."
+    },
+    {
+      "id": "village",
+      "name": "村莊建設階段",
+      "kind": "progress",
+      "cap": 5,
+      "notes": "Season endgame: 5 stages (修橋/藥堂/鐵匠鋪/客棧/星燈祭壇). Forge build action uses the average stage cost; real design escalates (see wangyun-idle-numbers-v1.md) with the same totals."
+    },
+    {
+      "id": "boss-clear",
+      "name": "世界首領討伐",
+      "kind": "progress",
+      "cap": 1,
+      "notes": "Stretch milestone, not the win rule. In MMO version this is the shared world boss; modelled solo as a threshold check."
+    },
+    {
+      "id": "boss-open",
+      "name": "首領討伐未完成 (gate)",
+      "kind": "spend",
+      "start": 1,
+      "cap": 1,
+      "notes": "One-time gate so the modelled boss reward pays once per season; in the MMO version the world boss respawns on a server schedule and rewards are contribution-based."
+    }
+  ],
+  "actions": [
+    {
+      "id": "chop",
+      "name": "伐木",
+      "does": "Work a 2-hour block in the pine forest: 6 logs per axe tier, +10 wood XP.",
+      "costs": {
+        "hours": 2
+      },
+      "gains": {
+        "log": {
+          "amount": 6,
+          "per": "axe-tier"
+        },
+        "wood-xp": 10
+      },
+      "choice": "Every 2 hours chopping is 2 hours not mining, fishing or patrolling: one character, one job at a time.",
+      "feedback": "Welcome-back report lists logs gathered and wood XP gained; in the village your character is seen at the forest edge.",
+      "cards": [
+        "visible-progress"
+      ]
+    },
+    {
+      "id": "carpentry",
+      "name": "木工",
+      "does": "Work a 2-hour block at the bench: 8 logs become 4 planks, +8 wood XP.",
+      "costs": {
+        "hours": 2,
+        "log": 8
+      },
+      "gains": {
+        "plank": 4,
+        "wood-xp": 8
+      },
+      "choice": "Planks feed village building and sell for 12 wen each; logs also burn as smelting charcoal.",
+      "feedback": "Plank stack grows beside the bench."
+    },
+    {
+      "id": "mine",
+      "name": "挖礦",
+      "does": "Work a 2-hour block at the ore face: 6 ore per pick tier, +10 mine XP.",
+      "costs": {
+        "hours": 2
+      },
+      "gains": {
+        "ore": {
+          "amount": 6,
+          "per": "pick-tier"
+        },
+        "mine-xp": 10
+      },
+      "choice": "Mining hours compete with every other chain for the same 24-hour day.",
+      "feedback": "Ore count and mine XP in the welcome-back report."
+    },
+    {
+      "id": "smelt",
+      "name": "冶煉",
+      "does": "Work a 2-hour block at the forge: 6 ore and 2 logs (charcoal) become 3 ingots, +8 mine XP.",
+      "costs": {
+        "hours": 2,
+        "ore": 6,
+        "log": 2
+      },
+      "gains": {
+        "ingot": 3,
+        "mine-xp": 8
+      },
+      "choice": "Ingots are the village/gear bottleneck and sell for 11 wen; smelting also eats the wood chain's surplus logs.",
+      "feedback": "Ingots cool on the anvil rack."
+    },
+    {
+      "id": "go-fishing",
+      "name": "釣魚",
+      "does": "Work a 2-hour block on the river bank: 6 fish per rod tier, +10 fish XP.",
+      "costs": {
+        "hours": 2
+      },
+      "gains": {
+        "fish-xp": 10,
+        "fish": {
+          "amount": 6,
+          "per": "rod-tier"
+        }
+      },
+      "choice": "Fishing looks like the soft chain, but its meals are the qi supply for all combat.",
+      "feedback": "Fish basket fills; other players see you on the bank."
+    },
+    {
+      "id": "cook",
+      "name": "烹飪",
+      "does": "Work a 2-hour block in the kitchen: 6 fish become 4 fish meals, +8 fish XP.",
+      "costs": {
+        "hours": 2,
+        "fish": 6
+      },
+      "gains": {
+        "meal": 4,
+        "fish-xp": 8
+      },
+      "choice": "Eat one meal a day to fuel patrol, sell the other three at 9 wen, or stockpile for boss days.",
+      "feedback": "Steam over the stove; meal count in the report."
+    },
+    {
+      "id": "gather-herb",
+      "name": "採藥",
+      "does": "Work a 2-hour block in the bamboo grove: 6 fresh herbs per sickle tier, +10 herb XP. (In v16 the herb girl gave these free; now they cost time.)",
+      "costs": {
+        "hours": 2
+      },
+      "gains": {
+        "herb": {
+          "amount": 6,
+          "per": "sickle-tier"
+        },
+        "herb-xp": 10
+      },
+      "choice": "Herb hours are the price of pills; skipping them means buying qi back at market prices later.",
+      "feedback": "Herb bundle count in the report."
+    },
+    {
+      "id": "alchemy",
+      "name": "煉藥",
+      "does": "Work a 2-hour block in the herb hall: 6 fresh herbs become 3 qi pills, +8 herb XP.",
+      "costs": {
+        "hours": 2,
+        "herb": 6
+      },
+      "gains": {
+        "pill": 3,
+        "herb-xp": 8
+      },
+      "choice": "Pills sell for 10 wen or fuel a 60-qi boss attempt; the same herbs cannot do both.",
+      "feedback": "Pill bottles line the shelf."
+    },
+    {
+      "id": "eat-meal",
+      "name": "吃魚飯",
+      "does": "Eat one fish meal before patrol: +30 HP, +25 qi. Instant, no work block.",
+      "costs": {
+        "meal": 1
+      },
+      "gains": {
+        "hp": 30,
+        "qi": 25
+      },
+      "choice": "The food chain feeding combat: no fishing/cooking yesterday means no qi for patrol today.",
+      "feedback": "HP and qi bars refill."
+    },
+    {
+      "id": "patrol",
+      "name": "東山道巡邏",
+      "does": "Work a 2-hour block patrolling the east mountain path (boars, bandits): costs 25 qi, pays 14 silver per sword tier, +1 renown, and you may take a hit. Offline patrol auto-retreats before death, so HP loss is capped by retreat, never a death-rescue bill.",
+      "costs": {
+        "hours": 2,
+        "qi": 25
+      },
+      "gains": {
+        "silver": {
+          "amount": 14,
+          "per": "sword-tier"
+        },
+        "renown": 1
+      },
+      "risk": {
+        "chance": 0.5,
+        "lose": {
+          "hp": 16
+        }
+      },
+      "choice": "Best silver per block once the iron sword is forged (28), but it produces no materials and burns the food chain's qi.",
+      "feedback": "Patrol report: silver, renown, any injury.",
+      "cards": [
+        "rising-challenge"
+      ]
+    },
+    {
+      "id": "sell-log",
+      "name": "賣原木",
+      "does": "Sell 6 surplus logs to the village market for 9 wen (1.5 each). Instant; the market never sells logs back.",
+      "costs": {
+        "log": 6
+      },
+      "gains": {
+        "silver": 9
+      },
+      "choice": "Sell surplus now, or hold logs for carpentry and charcoal.",
+      "feedback": "Silver +9."
+    },
+    {
+      "id": "sell-ore",
+      "name": "賣鐵礦",
+      "does": "Sell 4 surplus ore for 8 wen (2 each). Instant; no buy-back.",
+      "costs": {
+        "ore": 4
+      },
+      "gains": {
+        "silver": 8
+      },
+      "choice": "Raw ore sells cheap; smelted ingots are worth more per block but cost forge time.",
+      "feedback": "Silver +8."
+    },
+    {
+      "id": "sell-plank",
+      "name": "賣木板",
+      "does": "Sell 1 plank for 12 wen. Instant; no buy-back.",
+      "costs": {
+        "plank": 1
+      },
+      "gains": {
+        "silver": 12
+      },
+      "choice": "Every plank sold is a plank the village stages do not get: silver now versus the season goal.",
+      "feedback": "Silver +12."
+    },
+    {
+      "id": "sell-ingot",
+      "name": "賣鐵錠",
+      "does": "Sell 1 ingot for 11 wen. Instant; no buy-back.",
+      "costs": {
+        "ingot": 1
+      },
+      "gains": {
+        "silver": 11
+      },
+      "choice": "Ingots are the tightest material; selling one delays gear or building by half a day.",
+      "feedback": "Silver +11."
+    },
+    {
+      "id": "sell-meal",
+      "name": "賣魚飯",
+      "does": "Sell 3 fish meals for 27 wen (9 each) to travellers at the inn. Instant; no buy-back.",
+      "costs": {
+        "meal": 3
+      },
+      "gains": {
+        "silver": 27
+      },
+      "choice": "Meals are qi in storage; selling all of them starves tomorrow's patrol.",
+      "feedback": "Silver +27."
+    },
+    {
+      "id": "sell-pill",
+      "name": "賣回氣丹",
+      "does": "Sell 2 qi pills for 20 wen (10 each). Instant; no buy-back.",
+      "costs": {
+        "pill": 2
+      },
+      "gains": {
+        "silver": 20
+      },
+      "choice": "Pills are boss fuel; selling them trades the stretch goal for steady silver.",
+      "feedback": "Silver +20."
+    },
+    {
+      "id": "sell-fish",
+      "name": "賣鮮魚",
+      "does": "Sell 6 surplus fish for 12 wen (2 each) once the fine rod out-fishes the kitchen. Instant; no buy-back.",
+      "costs": {
+        "fish": 6
+      },
+      "gains": {
+        "silver": 12
+      },
+      "choice": "Raw fish sells cheap; cooked meals are worth more but cost kitchen time.",
+      "feedback": "Silver +12."
+    },
+    {
+      "id": "sell-herb",
+      "name": "賣鮮藥草",
+      "does": "Sell 6 surplus fresh herbs for 12 wen (2 each) once the fine sickle out-gathers the herb hall. Instant; no buy-back.",
+      "costs": {
+        "herb": 6
+      },
+      "gains": {
+        "silver": 12
+      },
+      "choice": "Raw herbs sell cheap; pills are worth more but cost alchemy time.",
+      "feedback": "Silver +12."
+    },
+    {
+      "id": "pay-upkeep",
+      "name": "住店伙食",
+      "does": "Pay 25 wen a day for lodging, food and tool wear at the inn. The standing silver sink that scales with days played, not with income.",
+      "costs": {
+        "silver": 25
+      },
+      "choice": "Unavoidable daily cost of living in the village; it is why silver cannot simply pile up forever.",
+      "feedback": "Innkeeper's ledger entry: 25 wen for bed, food and tool wear.",
+      "cards": [
+        "upkeep"
+      ]
+    },
+    {
+      "id": "forge-iron-sword",
+      "name": "鍛造鐵線劍",
+      "does": "Commission the iron sword (atk20, free in the v16 panel): 6 ingots, 4 planks and 220 silver, once. Patrol pay doubles from 14 to 28 silver per block.",
+      "costs": {
+        "ingot": 6,
+        "plank": 4,
+        "silver": 220
+      },
+      "gains": {
+        "sword-tier": 1
+      },
+      "choice": "About three days of ingot surplus plus 220 silver, repaid by +14 silver per patrol block thereafter.",
+      "feedback": "Iron sword equipped; patrol report pay doubles.",
+      "cards": [
+        "collection-set"
+      ]
+    },
+    {
+      "id": "sew-cotton-robe",
+      "name": "置辦棉袍",
+      "does": "Buy and fit the cotton robe (def9, free in the v16 panel): 8 planks and 160 silver, once. Required, with the iron sword, to attempt the world boss.",
+      "costs": {
+        "plank": 8,
+        "silver": 160
+      },
+      "gains": {
+        "robe-tier": 1
+      },
+      "choice": "No daily income from the robe; it is a gate purchase for the boss and a silver sink.",
+      "feedback": "Cotton robe equipped."
+    },
+    {
+      "id": "buy-iron-axe",
+      "name": "換鐵斧",
+      "does": "At 300 wood XP (about day 8 of the modelled rotation) buy an iron axe for 120 silver and 2 ingots: chop yield doubles to 12 logs per block.",
+      "needs": {
+        "wood-xp": 300
+      },
+      "costs": {
+        "silver": 120,
+        "ingot": 2
+      },
+      "gains": {
+        "axe-tier": 1
+      },
+      "choice": "Tool upgrades are where XP thresholds turn into production; each chain's tool costs the same but unlocks on its own schedule.",
+      "feedback": "Chop yield doubles in the report."
+    },
+    {
+      "id": "buy-iron-pick",
+      "name": "換鐵鎬",
+      "does": "At 300 mine XP (about day 11) buy an iron pick for 120 silver and 2 ingots: mine yield doubles to 12 ore per block.",
+      "needs": {
+        "mine-xp": 300
+      },
+      "costs": {
+        "silver": 120,
+        "ingot": 2
+      },
+      "gains": {
+        "pick-tier": 1
+      },
+      "choice": "Same price as every tool; the decision is which chain to accelerate first with limited silver.",
+      "feedback": "Mine yield doubles."
+    },
+    {
+      "id": "buy-fine-rod",
+      "name": "換精釣竿",
+      "does": "At 300 fish XP (about day 17) buy a fine rod for 120 silver and 2 planks: fish yield doubles to 12 per block.",
+      "needs": {
+        "fish-xp": 300
+      },
+      "costs": {
+        "silver": 120,
+        "plank": 2
+      },
+      "gains": {
+        "rod-tier": 1
+      },
+      "choice": "Doubling fish mostly doubles meal sales; qi needs stay one meal a day.",
+      "feedback": "Fish yield doubles."
+    },
+    {
+      "id": "buy-fine-sickle",
+      "name": "換精藥鐮",
+      "does": "At 300 herb XP (about day 17) buy a fine sickle for 120 silver and 2 planks: herb yield doubles to 12 per block.",
+      "needs": {
+        "herb-xp": 300
+      },
+      "costs": {
+        "silver": 120,
+        "plank": 2
+      },
+      "gains": {
+        "sickle-tier": 1
+      },
+      "choice": "Doubling herbs mostly doubles pill sales; boss fuel needs stay small.",
+      "feedback": "Herb yield doubles."
+    },
+    {
+      "id": "build-village",
+      "name": "村莊建設一階段",
+      "does": "Fund one village construction stage (bridge, herb hall, forge, inn, star-lantern altar): 12 planks, 9 ingots and 650 silver. Five stages finish the season goal. Forge uses the average stage cost; the real table escalates with identical totals.",
+      "costs": {
+        "plank": 12,
+        "ingot": 9,
+        "silver": 650
+      },
+      "gains": {
+        "village": 1
+      },
+      "choice": "The big sink that gives every chain a reason: wood and mine supply materials, fish/herb/combat supply silver.",
+      "feedback": "A new building rises in the shared village; all players see it.",
+      "cards": [
+        "shared-total",
+        "home-base"
+      ]
+    },
+    {
+      "id": "boss-attempt",
+      "name": "討伐世界首領",
+      "does": "Attempt the world boss (shared HP bar in the MMO version; modelled as a solo threshold): needs iron sword, cotton robe and 20 renown, costs 40 qi (a meal plus a pill, roughly) and risks a heavy hit. Pays 300 silver once.",
+      "needs": {
+        "sword-tier": 2,
+        "robe-tier": 2,
+        "renown": 20
+      },
+      "costs": {
+        "qi": 40,
+        "boss-open": 1
+      },
+      "gains": {
+        "silver": 300,
+        "boss-clear": 1
+      },
+      "risk": {
+        "chance": 0.6,
+        "lose": {
+          "hp": 40
+        }
+      },
+      "choice": "Stretch goal after gear and renown; failing costs the qi, not your life or gear.",
+      "feedback": "Boss contribution report and reward.",
+      "cards": [
+        "big-test"
+      ]
+    }
+  ],
+  "loops": [
+    {
+      "id": "patrol-round",
+      "name": "吃飯巡邏一輪",
+      "scale": "moment",
+      "steps": [
+        "eat-meal?",
+        "patrol?"
+      ]
+    },
+    {
+      "id": "workday",
+      "name": "一日派工（24 小時上限）",
+      "scale": "session",
+      "steps": [
+        "chop?",
+        "chop?",
+        "carpentry?",
+        "mine?",
+        "mine?",
+        "smelt?",
+        "go-fishing?",
+        "cook?",
+        "gather-herb?",
+        "alchemy?",
+        "patrol-round?",
+        "chop?",
+        "sell-log?",
+        "sell-log?",
+        "sell-log?",
+        "sell-log?",
+        "sell-ore?",
+        "sell-ore?",
+        "sell-ore?",
+        "sell-ore?",
+        "sell-fish?",
+        "sell-fish?",
+        "sell-herb?",
+        "sell-herb?",
+        "sell-plank?",
+        "sell-ingot?",
+        "sell-meal?",
+        "sell-pill?",
+        "sell-pill?",
+        "pay-upkeep?"
+      ]
+    },
+    {
+      "id": "season",
+      "name": "一季建設與置裝",
+      "scale": "long",
+      "steps": [
+        "forge-iron-sword?",
+        "sew-cotton-robe?",
+        "buy-iron-axe?",
+        "buy-iron-pick?",
+        "build-village?",
+        "buy-fine-rod?",
+        "buy-fine-sickle?",
+        "boss-attempt?"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "setup",
+      "type": "setup",
+      "text": "Start with 20 {silver}, {hp} 200/200, {qi} 80/120, stone tools, the 青鋒劍 and 青綠長袍. The 鐵線劍 and 棉袍 are no longer free panel swaps: they are forged/bought once (see {forge-iron-sword} and {sew-cotton-robe})."
+    },
+    {
+      "id": "one-job",
+      "type": "limit",
+      "text": "One character, one job at a time: every work action costs 2 {hours} and a day holds at most 24 {hours}, so choosing a chain is choosing against the other three and against {patrol}."
+    },
+    {
+      "id": "offline-cap",
+      "type": "turn",
+      "text": "Offline settlement caps at 24 hours per day at 80% efficiency (yields in this file are the settled amounts). Logging in more often does not create more hours; it only lets you re-assign sooner."
+    },
+    {
+      "id": "no-buyback",
+      "type": "limit",
+      "text": "The market buys surplus ({sell-log}, {sell-ore}, {sell-fish}, {sell-herb}, {sell-plank}, {sell-ingot}, {sell-meal}, {sell-pill}) but never sells materials back, so no buy/sell arbitrage loop exists. Silver leaves through {pay-upkeep}, gear, tools and {build-village}."
+    },
+    {
+      "id": "qi-food",
+      "type": "turn",
+      "text": "{patrol} costs 25 {qi} and a boss attempt 40 {qi}; {eat-meal} restores 25 {qi}. Combat is fed by the fishing/cooking and herb/alchemy chains, not by a tea shop."
+    },
+    {
+      "id": "safe-retreat",
+      "type": "care",
+      "text": "Offline patrol auto-retreats before death: HP loss is a cost, never a death-rescue bill and never lost gear. Coming back to a dead character is designed out."
+    },
+    {
+      "id": "season-goal",
+      "type": "win",
+      "text": "Finish all 5 {village} construction stages within the 30-day season. The world boss ({boss-attempt}) is a stretch milestone on the way, not the season goal.",
+      "when": {
+        "village": 5
+      }
+    }
+  ],
+  "journey": {
+    "discovery": {
+      "goal": "Arrive in the village, see other players' characters working, pick a first job.",
+      "cards": [
+        "story-hook"
+      ]
+    },
+    "onboarding": {
+      "goal": "First day settles: logs become planks, fish become a meal, one patrol pays silver.",
+      "cards": [
+        "first-win"
+      ]
+    },
+    "scaffolding": {
+      "goal": "Chains interlock: charcoal from wood, qi from food, tools unlock per chain, first village stage rises about day 6.",
+      "cards": [
+        "visible-progress",
+        "shared-total"
+      ]
+    },
+    "endgame": {
+      "goal": "Five village stages by about day 30, iron gear and a world-boss attempt along the way; next season raises stage costs.",
+      "cards": [
+        "big-test",
+        "leave-a-mark"
+      ]
+    }
+  },
+  "tests": [
+    {
+      "id": "balanced-season",
+      "name": "均衡派工的人（主循環）",
+      "expect": [
+        {
+          "of": "season-goal",
+          "share": [
+            0.9,
+            1
+          ],
+          "first": [
+            24,
+            30
+          ]
+        },
+        {
+          "of": "silver",
+          "amount": [
+            0,
+            500
+          ]
+        },
+        {
+          "of": "boss-attempt",
+          "first": [
+            18,
+            24
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wood-only",
+      "name": "只砍樹做木工的人",
+      "player": {
+        "avoids": [
+          "mine",
+          "smelt",
+          "go-fishing",
+          "cook",
+          "gather-herb",
+          "alchemy",
+          "patrol"
+        ]
+      },
+      "expect": [
+        {
+          "of": "village",
+          "amount": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mine-only",
+      "name": "只挖礦的人（無木炭冶煉不了）",
+      "player": {
+        "avoids": [
+          "chop",
+          "carpentry",
+          "go-fishing",
+          "cook",
+          "gather-herb",
+          "alchemy",
+          "patrol"
+        ]
+      },
+      "expect": [
+        {
+          "of": "village",
+          "amount": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no-combat",
+      "name": "不巡邏、只做生產鏈的人",
+      "player": {
+        "avoids": [
+          "patrol",
+          "boss-attempt"
+        ]
+      },
+      "expect": [
+        {
+          "of": "renown",
+          "amount": [
+            0,
+            0
+          ]
+        },
+        {
+          "of": "village",
+          "amount": [
+            3,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "casual-skipper",
+      "name": "常忘記調整派工的人（跳過三成可選步驟）",
+      "player": {
+        "skips": 0.3
+      },
+      "expect": [
+        {
+          "of": "village",
+          "amount": [
+            0,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "accept": [
+    {
+      "check": "idle-resource",
+      "on": "boss-clear",
+      "because": "Season milestone record: it marks the stretch goal done and carries into next-season titles; it deliberately grants no further numeric power in v1."
+    },
+    {
+      "check": "finite-supply",
+      "on": "boss-open",
+      "because": "One-time modelling gate so the boss reward pays once per season; the MMO version respawns the world boss on a server schedule."
+    },
+    {
+      "check": "aim-missed",
+      "because": "Social 5 is the full idle-MMO aim (shared village, visible workers, world boss, player market). This file models one player's numbers; the social layer is architecture, not amounts, so the forge cannot see it yet."
+    },
+    {
+      "check": "reward-heavy",
+      "because": "Idle genre: the repeated step is assigned work. Creativity lives in chain allocation across the 24-hour day, which the fixed modelled rotation cannot express; playtesting must judge whether allocation feels like a real choice."
+    }
+  ]
+}
