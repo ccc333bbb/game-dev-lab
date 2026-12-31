@@ -17,6 +17,9 @@ const elev = (r: Rig) => { const d = r.cam.getWorldDirection(new THREE.Vector3()
 const lab = (c: ConstructorParameters<typeof Space>[0]) => new Space(c, flat, () => true);
 
 describe('跟隨', () => {
+  it('背貼著實牆、鏡頭又往牆那側轉：停在牆外，不退進別人家裡', () => {
+    for (const gap of [0.42, 0.7, 1, 1.6]) for (let off = -1.3; off <= 1.3; off += 0.26) { const r = rig(), h = new THREE.Vector3(0, 0, gap), v = view({ space: lab([{ box: [0, -3, 12, 6], h: 5, wall: true }]) }); r.yaw = Math.PI + off; run(r, h, v, 60); expect(r.cam.position.z, `離牆 ${gap} 米、偏 ${off.toFixed(2)}`).toBeGreaterThan(0.05); }
+  });
   it('流光一瞬衝出六公尺，不管往哪個方向，主角都留在畫面裡（直式也是）', () => {
     for (const aspect of [16 / 9, 9 / 16, 9 / 19.5]) for (let dir = 0; dir < 6.28; dir += 0.52) {
       const r = rig(aspect), h = new THREE.Vector3(), v = view({ fight: true }); run(r, h, v, 60);

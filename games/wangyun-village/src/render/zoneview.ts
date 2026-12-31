@@ -7,7 +7,7 @@ import type { Space } from '../sim/space.ts';
 import { trailNearest } from '../sim/terrain.ts';
 import { building, newOut, type Lamp, type Out } from './arch.ts';
 import type { Assets } from './assets.ts';
-import { doorView, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, rainMesh, signMesh, smokeMesh, flameMesh, fogWall, shaftMesh } from './ambient.ts';
+import { doorView, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, signMesh, smokeMesh, flameMesh, fogWall, shaftMesh } from './ambient.ts';
 import { Flora, floatGeo, leafMaterials, speciesOf, trunkMaterial } from './flora.ts';
 import type { Gfx } from './gfx.ts';
 import { buildGround, buildRiver, waterLamps } from './ground.ts';
@@ -21,6 +21,7 @@ import { kite } from './pickups.ts';
 import { DECOR, dress } from './decor.ts';
 import { interior } from './rooms.ts';
 import { arenaWorks, patches, trailWorks, villageWorks } from './structures.ts';
+import { RAIN, Rain } from './rain.ts';
 import { tileMaterial } from './tilemat.ts';
 
 export interface Lib { tiles: { a: THREE.Texture; n: THREE.Texture }; rocks: Record<string, THREE.BufferGeometry>; species: ReturnType<typeof speciesOf>; leaf: ReturnType<typeof leafMaterials>; trunk: THREE.MeshStandardMaterial; tile: THREE.MeshStandardMaterial; tileIn: THREE.MeshStandardMaterial; shadowOnly: THREE.MeshBasicMaterial }
@@ -34,7 +35,7 @@ export const LOOKS: Record<string, ZoneLook> = {
 };
 export const PLANT_PROP: Record<string, [string, number]> = { old_tree: ['old_tree', 1], dead_pine: ['dead_pine', 1], pine: ['pine_a', 1.1] };
 export class ZoneView {
-  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rainM: THREE.Mesh; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; cloths: Out['cloths'] = []; private own: { dispose(): void }[] = []; lib: Lib;
+  group = new THREE.Group(); layout: ZoneLayout; space: Space; flora: Flora; lamps: Lamp[]; rain: Rain | null = null; petals: THREE.Mesh | null = null; flies: THREE.Mesh | null = null; look: ZoneLook; indoor: boolean; dummies: THREE.Mesh[] = []; cloths: Out['cloths'] = []; private own: { dispose(): void }[] = []; lib: Lib;
   constructor(public id: string, public zone: Zone, lib: Lib, gfx: Gfx) {
     this.lib = lib; this.layout = layoutOf(id, zone); this.space = spaceOf(id, zone, this.layout); this.indoor = zone.kind === 'interior'; this.look = LOOKS[zone.kind]!; let river: THREE.Mesh | null = null; const out: Out = newOut(), ks = new Kits(this.indoor ? 200 : 30), G = this.layout.terrain.ground, ctx: Ctx = { out, rocks: lib.rocks, ground: G, indoor: this.indoor };
     /** 擺在簷廊上的東西落在台基面，不埋進台基裡。 */
@@ -67,7 +68,7 @@ export class ZoneView {
     for (const p of zone.portals) if (p.veil) { const m = fogWall(p.veil[0], G(p.veil[0], p.veil[1]), p.veil[1], p.veil[2]); this.fogs.push({ p, k: (m.material as THREE.ShaderMaterial).uniforms.uK!, m }); this.group.add(m); this.own.push(m.geometry, m.material as THREE.Material); }
     this.breakSword(false); for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
     for (const c of out.cloths) if (c.w > 0.3) this.see.push({ x: c.x, z: c.z, c: Math.cos(c.rot), s: Math.sin(c.rot), hx: c.w / 2 + 0.12, hz: 0.30, y0: c.y - c.h - 0.1, y1: c.y + 0.1, w: 0, near: 0.7, by: 3.4 }); /* 旗布自己也要讓開視線；布面大，貼近鏡頭就先淡 */
-    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts, zone.bounds); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); this.rainM = rainMesh(gfx.tier === 'low' ? 600 : 2400); if (!this.indoor) this.group.add(this.rainM); this.lamps = out.lamps; if (river) waterLamps(river, this.lamps);
+    const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } const fm = flameMesh(out.flames); if (fm) { this.group.add(fm); this.own.push(fm.geometry, fm.material as THREE.Material); } const sf = shaftMesh(out.shafts, zone.bounds); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } const sk = smokeMesh(out.smokes); if (sk) this.group.add(sk); if (!this.indoor) { this.rain = new Rain([...ks.map.values()].flatMap(k => k.covers), RAIN[gfx.tier], (x, z) => this.space.height(x, z), gfx); this.group.add(this.rain.group); this.own.push(this.rain); } this.lamps = out.lamps; if (river) waterLamps(river, this.lamps);
   }
   /** 擋著路的霧牆：能過了就慢慢散開。 */
   private fogs: { p: Zone['portals'][number]; k: THREE.IUniform; m: THREE.Mesh }[] = [];
@@ -88,7 +89,7 @@ export class ZoneView {
     for (const k in this.blades) this.blades[k]!.visible = k === id;
     for (const l of this.lamps ?? []) if (l.c === '#7fd8d0') l.i = broken ? 0 : 9;
   }
-  update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, force = false) { this.flora.update(cam, hero, force); this.rainM.visible = rain > 0.02; if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
+  update(cam: THREE.PerspectiveCamera, hero: THREE.Vector3, rain: number, dt = 0, force = false) { this.flora.update(cam, hero, force); this.rain?.update(dt, rain, hero); if (this.flies) this.flies.visible = U.uLamp.value > 0.5 && rain < 0.1; }
   dispose() { this.flora.dispose(); for (const o of this.own) o.dispose(); this.group.removeFromParent(); }
 }
 /** 燈光池：依距離與亮度把最重要的燈指派給有限的點光源，切換時淡入淡出。 */

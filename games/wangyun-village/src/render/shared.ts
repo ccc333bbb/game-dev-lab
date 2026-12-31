@@ -5,6 +5,7 @@ import * as THREE from 'three';
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '1.25 / ( pow( lightDistance, decayExponent ) + 0.8 )');
 export const U = {
   uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, // 風向 xz、強度、陣風相位
+  uBlow: { value: 0 },   // 風走過的路（強度對時間累加）：飄落物與雨照它位移。直接拿「強度×總時間」算，風一變整片就橫掃過去
   uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uFogCol: { value: new THREE.Color(0.7, 0.75, 0.78) }, uFogSun: { value: new THREE.Color(1, 0.85, 0.7) },
   uFog: { value: new THREE.Vector4(0.008, 0.05, 0, 3.5) },   // 遠霧密度、地霧密度、地霧底高、地霧衰減高

@@ -132,16 +132,15 @@ export class Space {
     }
     return { x, z };
   }
-  /** 鏡頭的視線：從 a 往 b 拉開，碰到實牆或大石前能退多遠（0..1）。越過頂面就不算擋。 */
+  /** 鏡頭的視線：從 a 往 b 拉開，碰到實牆或大石前能退多遠（0..1）。越過頂面就不算擋。起點已經貼進緩衝範圍時改以實體的面為準：往外走不擋，往裡走照樣擋下。 */
   sight(ax: number, ay: number, az: number, bx: number, by: number, bz: number, pad: number): number {
     let best = 1; const dx = bx - ax, dy = by - ay, dz = bz - az;
-    const hit = (t0: number, t1: number, top: number) => { if (t0 > t1 || t0 <= 0 || t0 >= best) return; if (ay + dy * t0 < top + pad) best = t0; else if (ay + dy * t1 < top + pad) best = Math.min(best, (top + pad - ay) / dy); };
+    const hit = (t0: number, t1: number, top: number, p: number) => { if (t0 > t1 || t1 <= 0) return true; if (t0 <= 0) return false; if (t0 >= best) return true; if (ay + dy * t0 < top + p) best = p < pad ? Math.max(0, t0 - 0.05 / Math.max(0.05, Math.hypot(dx, dz))) : t0; else if (ay + dy * t1 < top + p) best = Math.min(best, (top + p - ay) / dy); return true; }, pads = pad > 0 ? [pad, 0] : [0];
     for (const b of this.boxes) {
-      if (!b.wall) continue; const ox = (ax - b.x) * b.c - (az - b.z) * b.s, oz = (ax - b.x) * b.s + (az - b.z) * b.c, vx = dx * b.c - dz * b.s, vz = dx * b.s + dz * b.c; let t0 = -1e9, t1 = 1e9;
-      for (const [o, v, h] of [[ox, vx, b.hw + pad], [oz, vz, b.hd + pad]] as const) { if (Math.abs(v) < 1e-9) { if (Math.abs(o) > h) t1 = -1e9; continue; } const p = (-h - o) / v, q = (h - o) / v; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
-      hit(t0, t1, b.top);
+      if (!b.wall) continue; const ox = (ax - b.x) * b.c - (az - b.z) * b.s, oz = (ax - b.x) * b.s + (az - b.z) * b.c, vx = dx * b.c - dz * b.s, vz = dx * b.s + dz * b.c;
+      for (const r of pads) { let t0 = -1e9, t1 = 1e9; for (const [o, v, h] of [[ox, vx, b.hw + r], [oz, vz, b.hd + r]] as const) { if (Math.abs(v) < 1e-9) { if (Math.abs(o) > h) t1 = -1e9; continue; } const p = (-h - o) / v, q = (h - o) / v; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (hit(t0, t1, b.top, r)) break; }
     }
-    for (const c of this.circles) { if (!c.wall) continue; const fx = ax - c.x, fz = az - c.z, a = dx * dx + dz * dz, h = fx * dx + fz * dz, disc = h * h - a * (fx * fx + fz * fz - (c.r + pad) ** 2); if (disc < 0 || a < 1e-9) continue; const q = Math.sqrt(disc); hit((-h - q) / a, (-h + q) / a, c.top); }
+    for (const c of this.circles) { if (!c.wall) continue; const fx = ax - c.x, fz = az - c.z, a = dx * dx + dz * dz, h = fx * dx + fz * dz; if (a < 1e-9) continue; for (const r of pads) { const disc = h * h - a * (fx * fx + fz * fz - (c.r + r) ** 2); if (disc < 0) break; const q = Math.sqrt(disc); if (hit((-h - q) / a, (-h + q) / a, c.top, r)) break; } }
     return best;
   }
   /** 視線：給弓手瞄準、鎖定與對話取景用。回傳 0..1 的可達比例。minH 以下的矮物不擋。 */

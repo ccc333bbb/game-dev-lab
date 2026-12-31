@@ -10,6 +10,7 @@ const srgb = new Map<string, [number, number, number]>();
 const rgb = (h = '#ffffff') => { let v = srgb.get(h); if (!v) { const n = parseInt(h.slice(1), 16); v = [n >> 16, (n >> 8) & 255, n & 255]; srgb.set(h, v); } return v; };
 export const S = (l: LayerName, c?: string, x: Partial<Surf> = {}): Surf => ({ l, c, ...x });
 
+export interface Cover { x: number; y: number; z: number; c: number; s: number; w: number; d: number; up: number; hip: boolean }
 export class Kit {
   pos = new Float32Array(3 * 4096); nrm = new Int8Array(4 * 4096); uv = new Float32Array(2 * 4096); at = new Uint8Array(4 * 4096); col = new Uint8Array(4 * 4096); idx: number[] = []; n = 0;
   m = new THREE.Matrix4(); private stack: THREE.Matrix4[] = []; base = 0; seed = 1; private nm = new THREE.Matrix3(); private flip = false; private v = new THREE.Vector3();
@@ -22,6 +23,9 @@ export class Kit {
   }
   pop(): this { this.m = this.stack.pop()!; this.sync(); return this; }
   in(x: number, y: number, z: number, ry: number, f: () => void, rx = 0, rz = 0, s: number | V3 = 1): this { this.at_(x, y, z, ry, rx, rz, s); f(); return this.pop(); }
+  /** 記下一片遮雨的屋面（半寬、半深、簷口高、翹角高）；雨絲不會穿過去，簷口會滴水。 */
+  covers: Cover[] = [];
+  cover(w: number, d: number, y: number, up = 0, hip = true) { const e = this.m.elements, p = this.world(0, y, 0), k = Math.hypot(e[8]!, e[10]!); this.covers.push({ x: p.x, y: p.y, z: p.z, c: e[10]! / k, s: e[8]! / k, w: w * k, d: d * k, up: up * k, hip }); }
   /** 大件裡可以單獨淡出的零件（亭柱、橋燈）；top 是淡到多高為止。 */
   parts: { from: number; to: number; x: number; y: number; z: number; rot: number; top: number }[] = [];
   part(f: () => void, top = 1e9) { const e = this.m.elements, from = this.n; f(); this.parts.push({ from, to: this.n, x: e[12]!, y: e[13]!, z: e[14]!, rot: Math.atan2(e[8]!, e[10]!), top: e[13]! + top }); }

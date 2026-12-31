@@ -80,7 +80,7 @@ export class Rig {
     // 主角略偏左，看得到前方；背後沒有空間時再往旁邊讓一些、鏡頭略抬。直式畫面窄，偏得少
     const tight = cl((1 - this.room / 2.5) / 0.55, 0, 1), rx = Math.cos(this.sy), rz = -Math.sin(this.sy), a = this.at; let side = ((indoor ? 0.22 : 0.36) + 0.46 * tight) * (1 - 0.6 * K) * cl(this.cam.aspect / 1.2, 0.35, 1); side = Math.min(side, 0.45 * this.room * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect); /* 鏡頭貼得近時別把主角推到畫面邊上 */
     if (!indoor) { if (o.space) side = Math.max(0, Math.min(side, (side + 0.3) * o.space.sight(a.x, a.y, a.z, a.x + rx * (side + 0.3), a.y, a.z + rz * (side + 0.3), 0) - 0.3)); while (side > 0 && o.ground(a.x + rx * (side + 0.2), a.z + rz * (side + 0.2)) > a.y - 0.2) side = Math.max(0, side - 0.08); } /* 旁邊就是牆或山壁：注視點不能跑進去 */ side = this.beside = this.snap ? side : damp(this.beside, side, side < this.beside ? 14 : 4, dt);
-    const p = new THREE.Vector3(a.x + rx * side, a.y + 0.16 * tight, a.z + rz * side), D = this.sd; let k = 1, sunk = 0;
+    const p = new THREE.Vector3(a.x + rx * side, a.y + 0.16 * tight, a.z + rz * side), D = this.sd; let k = 1, sunk = 0, wall = 1;
     if (indoor) {
       /* 正對著牆退出去看不出破綻；斜著退，畫面旁邊會露出屋外的黑。越斜就越往屋裡平移，視線方向不變，只是主角偏向靠牆那一側 */
       const d = aim(this.sy, this.sp), flat = Math.hypot(d.x, d.z), [x0, z0, x1, z1] = o.zone.bounds, w = Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect, s = w / Math.hypot(1, w); this.lift = 0;
@@ -89,10 +89,10 @@ export class Rig {
     else {
       // 背後是上坡：先抬高越過坡面；怎麼抬都過不去就挑看得最遠的角度，再拉近
       let up = 0, bs = -1; for (const q of LIFTS) { if (q && this.sp + q > STEEP) break; const r = this.reach(p, this.sy, this.sp + q, D, o), clear = r >= 0.98 || r >= this.wallAt - 0.02, v = r - q * 0.3; if (clear) { up = q; break; } if (v > bs) { bs = v; up = q; } }
-      this.lift = this.snap ? up : damp(this.lift, up, up > this.lift ? 6 : 1.6, dt); const pt = this.sp + this.lift; k = this.reach(p, this.sy, pt, D, o); sunk = this.sunk;
+      this.lift = this.snap ? up : damp(this.lift, up, up > this.lift ? 6 : 1.6, dt); const pt = this.sp + this.lift; k = this.reach(p, this.sy, pt, D, o); sunk = this.sunk; wall = this.wallAt;
       /* 兩側各探兩條：快轉到牆邊時提早開始靠近，不會忽然跳進去 */ for (const q of [0.11, 0.22]) for (const s of [-1, 1]) k = Math.min(k, this.reach(p, this.sy + q * s, pt, D, o) + q * 3.2);
     }
-    this.near = this.snap ? k : k < this.near ? this.near + (k - this.near) * ex(20) : damp(this.near, k, 2.4, dt); const len = Math.max(DIST.near, D * this.near), eye = p.clone().addScaledVector(aim(this.sy, this.sp + this.lift), len);
+    this.near = this.snap ? k : k < this.near ? this.near + (k - this.near) * ex(20) : damp(this.near, k, 2.4, dt); const len = Math.min(Math.max(DIST.near, D * this.near), Math.max(0.1, D * wall)), /* 實牆是硬的：人背貼著牆時寧可退到肩旁，也不退進別人家裡 */ eye = p.clone().addScaledVector(aim(this.sy, this.sp + this.lift), len);
     eye.y = Math.max(eye.y, indoor ? 0.4 : sunk > 0.05 ? hero.y + 0.6 : o.ground(eye.x, eye.z) + 0.35); this.room = this.snap ? len : damp(this.room, len, 5, dt); return [eye, p];
   }
   /** 從注視點朝 (水平角, 俯仰) 退 D 公尺，碰到實牆、大石或地面前能退多遠（0..1）。陡壁可以再退進去一段。 */
