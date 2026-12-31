@@ -1,0 +1,183 @@
+{
+  "defaults": {
+    "look": 1,
+    "padding": 12,
+    "pitch": 32,
+    "ppm": 44,
+    "scale": "fixed",
+    "size": 768,
+    "style": "jiangnan"
+  },
+  "jobs": [
+    {
+      "name": "inn",
+      "param": {
+        "balcony": true,
+        "depth": 6,
+        "floors": 2,
+        "ornament": true,
+        "porch": true,
+        "width": 9,
+        "windows": 3
+      },
+      "seed": 1101,
+      "type": "inn",
+      "part": {
+        "sign": {
+          "tint": "#a63d2f"
+        },
+        "cloth": {
+          "tint": "#b3543f"
+        }
+      }
+    },
+    {
+      "name": "general-store",
+      "param": {
+        "depth": 5,
+        "floors": 1,
+        "ornament": true,
+        "porch": true,
+        "width": 7.5,
+        "windows": 3
+      },
+      "seed": 2202,
+      "type": "general_store",
+      "part": {
+        "sign": {
+          "tint": "#7a5a34"
+        },
+        "cloth": {
+          "tint": "#5d7a5a"
+        }
+      }
+    },
+    {
+      "name": "granary",
+      "param": {
+        "width": 7.5,
+        "depth": 5.5,
+        "floors": 2,
+        "windows": 2,
+        "porch": true,
+        "balcony": false,
+        "ornament": true
+      },
+      "seed": 3303,
+      "type": "mill",
+      "part": {
+        "sign": {
+          "tint": "#8a6d3b"
+        },
+        "wood": {
+          "tint": "#9a7b52"
+        }
+      }
+    },
+    {
+      "name": "apothecary",
+      "param": {
+        "balcony": false,
+        "depth": 5,
+        "floors": 2,
+        "ornament": true,
+        "porch": true,
+        "width": 6.5,
+        "windows": 3
+      },
+      "seed": 4404,
+      "type": "apothecary",
+      "part": {
+        "sign": {
+          "tint": "#2f6f6a"
+        },
+        "cloth": {
+          "tint": "#3e7d74"
+        },
+        "accent": {
+          "tint": "#7fae9b"
+        }
+      }
+    },
+    {
+      "name": "forge",
+      "param": {
+        "depth": 5,
+        "floors": 1,
+        "ornament": true,
+        "pitch": 38,
+        "porch": true,
+        "width": 6.5,
+        "windows": 2
+      },
+      "seed": 5505,
+      "type": "forge",
+      "part": {
+        "sign": {
+          "tint": "#4a4038"
+        },
+        "accent": {
+          "tint": "#c46a2d"
+        },
+        "metal": {
+          "tint": "#5a5a60"
+        }
+      }
+    },
+    {
+      "name": "house",
+      "param": {
+        "balcony": true,
+        "depth": 5,
+        "floors": 2,
+        "ornament": false,
+        "porch": true,
+        "width": 6,
+        "windows": 2
+      },
+      "seed": 6606,
+      "type": "house",
+      "part": {
+        "cloth": {
+          "tint": "#6b7f8e"
+        }
+      }
+    },
+    {
+      "name": "farmhouse",
+      "param": {
+        "depth": 4.5,
+        "floors": 1,
+        "ornament": false,
+        "porch": true,
+        "width": 5.5,
+        "windows": 2
+      },
+      "seed": 7707,
+      "type": "farmhouse",
+      "part": {
+        "cloth": {
+          "tint": "#8a8f5a"
+        }
+      }
+    },
+    {
+      "name": "market-stall",
+      "param": {
+        "depth": 3,
+        "width": 4
+      },
+      "seed": 8808,
+      "type": "market_stall",
+      "part": {
+        "cloth": {
+          "tint": "#b3543f"
+        },
+        "accent": {
+          "tint": "#d9a441"
+        }
+      }
+    }
+  ],
+  "out": "../../game-dev-lab/experiments/pixel-building/buildings"
+}

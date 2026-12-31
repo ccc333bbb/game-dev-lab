@@ -1,4 +1,4 @@
-# 交接文件 — 望雲村 / game-dev-lab（2026-12-30）
+# 交接文件 — 望雲村 / game-dev-lab（2026-12-29）
 
 給接手的 LLM Agent：先讀這份，再動手。大目標與驗收標準
 見 [`goal-charter.md`](goal-charter.md)（用戶拍板，不可自行
@@ -10,25 +10,6 @@
 室內可進且標準同室外；主角能開人物/物品/裝備/技能欄
 並使用技能；拼裝成一個遊戲的形狀。驗收四組（世界/主角/
 系統/協作）全過才算結束，細項在 goal-charter.md。
-
-## 正式版（2026-12-29 起）
-`games/wangyun-village/` 是把 v13 重寫成的正式版：Vite + TypeScript +
-three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。接手先讀
-該目錄的 `PROGRESS.md`。`experiments/` 保留原樣，只當參考。
-
-- 開發紀錄：fallrising/game-dev-lab 的 [PR #1](https://github.com/fallrising/game-dev-lab/pull/1)（地基）與 [PR #2](https://github.com/fallrising/game-dev-lab/pull/2)（其餘五階段），都已合併。
-- 給玩家看的說明在該目錄的 `README.md` 與 `docs/MANUAL.md`；改了按鍵、數值或存檔規則，手冊要一起改。
-- 看得到的東西改完一定要截圖看：`npm run build && npm run shoot`；戰鬥與走動用 `npm run clip` 逐格錄。容器只有軟體算圖，幀率不算數。
-- 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
-- 狼與村狗沿骨架放樣、野豬用隱式曲面融成一張皮（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
-- 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
-- 改人物：`tools/assets/chars/`（臉在 `head.py`、衣袍在 `parts.py`、配方在 `build.py`），重建後用 `pack.mjs chars` 壓縮；改完拍對話特寫看臉。
-- 近處人物的衣襬在 `src/render/robe.ts` 求解（遠處用著色器近似）；改體型或動作後，用鏡頭擺拍 `act: '@片段:比例'` 看大跨步、低身、坐三種姿勢。
-- 擋鏡頭的東西由 `src/render/see.ts` 淡掉；新加的旗幟、屋簷要登記範圍，否則會擋住戰況。
-- 貼身戰的人物間距分兩層：判定位置在 `battle.ts`，畫面上的模型由 `director.ts` 的 `yieldBody` 再往外讓，改招式距離時兩邊都要看。
-- 夜裡看得清對手靠三件事：場景的燈（`out.lamps`）、`uRim` 輪廓光、水面燈影（`ground.ts` 的 `waterLamps`）。加燈時優先加真的燈籠，不要只調亮度。
-- 結局一頁要什麼臨時道具、誰站哪裡，都寫在 `data/endings.yaml`；機位在 `src/game.ts`。改完用 `npm run shoot -- ending_` 逐頁看。
-- 品質標準逐條的證據與未達標項目在 `ACCEPTANCE.md`；踩過的坑在 `PROGRESS.md`「試過但不行的做法」。
 
 ## 架構地圖
 ### 村莊版本演進（experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）
@@ -44,7 +25,15 @@ three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。
 - v11 商店與第二條任務鏈
 - v12 整合（性能資產+UI 視覺+野外敵人+收尾修）
 - v13 戰鬥數值接線+fetch-assets 新克隆修復
-- v14 後處理 Bloom/GTAO/SMAA（目前最新版）
+- v14 後處理 Bloom/GTAO/SMAA
+- v15 手機直式面板裁切修復（人物置頂、六槽兩欄、HUD 分區）
+- v16 Furedo 台灣腔 NPC 配音（39 句/14 人，對話顯示即播）
+- v17 封雲霧茶套利（福伯收購 12→9 文，配音同步；目前最新版）
+同批（9c1c453）：單機放置原型 experiments/idle/（離線
+80%、一角色一工、無轉生，數值 designs/wangyun-idle.json
+模擬驗證）；參數化像素建築工坊 cases/pixel-building-
+workshop.md（試產江南民居，圖集商用授權黃燈）；
+game-loop-forge 設計檢查（cases/wangyun-loop-check-*）。
 試稿台（先試後合併）：water-shader/ground-splat/vegetation/
 building-detail/bamboo-sky/animals-audio/interior/
 p1-compare(2)/chinese-clothing（paper-doll-3d/）。
@@ -121,9 +110,9 @@ onChainEnd；模組 register() 自演表現（slashfx flipbook
 ## 未完成清單（對照驗收標準）
 - [ ] UI 四面板視覺達標（人物紋理/裝備圖示/技能圖示）
 - [ ] 實機手感驗收（用戶親自：移動/相機/戰鬥/對話）
-- [ ] 敵人受擊硬直/預警/避讓（AI 已有，硬直未做）
+- [ ] 敵人受擊硬直/預警合併進村莊（試稿台 combat/enemy.html 已完成，未合併、未驗手感）
 - [ ] 性能手機驗證（約 620k 三角，LOD 已有，未實測）
-- [ ] v14 全驗收+截圖對照基準圖逐項勾驗收表；手機直式面板裁切
-- [ ] 本批文件對齊 v14 推 GitHub（等用戶批准）
+- [ ] v17 全驗收+截圖對照基準圖逐項勾驗收表；v15 直式/v16 配音/放置節奏等用戶開頁回饋
+- [ ] 本批文件對齊 v17 推 GitHub（等用戶批准）
 - [ ] BH 試玩回饋處理（v8 已發 BH 的 Muse）
 - [ ] 生成工廠拍板（擱置：先不花錢）
