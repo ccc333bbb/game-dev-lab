@@ -27,7 +27,7 @@ enemies:
   - { id: bl2, kind: blade, pos: [-9.5, -23.6], face: 0.4, group: camp, when: *hostile }
   - { id: ar1, kind: archer, pos: [-14.2, -30.4], face: 1.1, group: camp, when: *hostile }
   - { id: shigan1, kind: shigan, pos: [-9.4, -31.4], face: 1.2, when: { var: global.shigan_fight, value: true } }
-  - { id: wr1, kind: wraith, pos: [-15.4, -42.5], face: 0.3, group: mist, respawn: 7 }
+  - { id: wr1, kind: wraith, pos: [-15.4, -45], face: 0.3, group: mist, respawn: 7 }
   - { id: wr2, kind: wraith, pos: [-10, -57], face: 0.6, group: stele, respawn: 7 }
   - { id: wr3, kind: wraith, pos: [-5, -60], face: 0.2, group: stele, respawn: 7 }
   - { id: w4, kind: wolf, pos: [-3, -64], face: 0.1, group: stele, respawn: 7 }

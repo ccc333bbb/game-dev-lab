@@ -76,7 +76,7 @@ export class Battle {
   lock: string | null = null;
   /** 難度：1 = 江湖，0.7 = 遊山（受傷減少、前搖變長）。 */
   assist = 1;
-  private buffer: { act: 'light' | 'heavy' | 'dodge' | 'skill' | 'drink' | 'guard'; at: number } | null = null;
+  private buffer: { act: 'light' | 'heavy' | 'dodge' | 'skill' | 'drink'; at: number } | null = null;
   private guardAt = -999; private lastParryTry = -999; private riposteUntil = -1; private critUntil = -1;
   private nextId = 1;
   /** 主角腳下的速度，跨幀保留；離開移動狀態就歸零。 */
@@ -163,8 +163,12 @@ export class Battle {
     if (input.lock !== undefined) this.lock = input.lock;
     if (this.lock) { const t = this.find(this.lock); if (!t || t.state === 'dead' || t.state === 'yield') this.lock = null; }
     for (const act of ['light', 'heavy', 'dodge', 'skill', 'drink'] as const) if (input[act]) this.buffer = { act, at: this.frame };
-    if (this.buffer && p.state === 'hurt' && (this.buffer.act === 'dodge' || this.buffer.act === 'skill')) this.buffer.at = this.frame; // 挨打時按下的閃避與劍意留到能動的那一刻，不會白按
-    if (this.buffer && this.frame - this.buffer.at > BUFFER_FRAMES) this.buffer = null;
+    const q = this.buffer; if (q) {
+      if (p.state === 'hurt' && (q.act === 'dodge' || q.act === 'skill')) q.at = this.frame; // 挨打時按下的閃避與劍意留到能動的那一刻，不會白按
+      else if (p.freeze > 0) q.at++; // 頓幀不算時間
+      const landed = p.state === 'attack' && p.hitSet.size > 0 && q.act !== 'drink' && p.move?.cancel[q.act] !== undefined; // 照著命中的節奏按的下一招，不管早晚都等收招一到就接上；揮空才算過期
+      if (!landed && this.frame - q.at > BUFFER_FRAMES) this.buffer = null;
+    }
     if (p.freeze > 0) { p.freeze--; p.vx = p.vz = 0; return; }
     if (p.state === 'dead') { p.t++; return; }
     this.regen(p);

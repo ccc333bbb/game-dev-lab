@@ -114,7 +114,10 @@
   .teach, .t-on .teach { left: calc(1.6rem + var(--sl)); top: calc(17rem + var(--st)); bottom: auto; transform: none; max-width: 64vw; }
   .boss, .t-on .boss { left: 50%; top: calc(11.8rem + var(--st)); width: 84vw; }
   /* 交手時牽掛收起，教學紙片往上靠，不擋住對手 */
-  .teach.high, .t-on .teach.high { top: calc(8.4rem + var(--st)); max-width: 78vw; }
+  .teach.high, .t-on .teach.high { top: calc(8.4rem + var(--st)); }
+  /* 攤成矮而寬的一條，露出對手的上半身 */
+  .teach.fight, .t-on .teach.fight { right: calc(1.6rem + var(--sr)); max-width: none; font-size: 1.45rem; border-width: round(1.5rem, 1px); }
+  .teach.fight p { margin: .35rem 0; }
   .t-on .toasts { bottom: 45vh; }
   /* 對話選項佔著中段，拾物字改到上緣 */
   .busy .toasts, .t-on .busy .toasts { bottom: auto; top: calc(2.4rem + var(--st)); }

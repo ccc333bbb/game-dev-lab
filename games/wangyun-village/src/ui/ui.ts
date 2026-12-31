@@ -32,7 +32,7 @@ export class Ui {
     if (this.panels.open) this.panels.tick(dt, g); if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.bannerEl.classList.add('hide'); if (g.mode !== 'play' && g.mode !== 'dead') return;
     // 牽掛橫幅排隊出：交手時不出，前一則收了隔一下再出
     const fight = !!g.battle?.inCombat; if (this.qbanT > 0 && (this.qbanT -= dt) <= 0) { this.qban.classList.add('hide'); this.qgap = 0.6; } if (fight && this.qbanT > 0) { this.qbanT = 0; this.qban.classList.add('hide'); } if (fight && this.zoneOn && this.bannerT > 0) { this.bannerT = 0; this.bannerEl.classList.add('hide'); }
-    this.teachEl.classList.toggle('wait', (fight && !/^(lock|parry)$/.test(this.teachK)) || this.qbanT > 0 || this.bannerT > 0); this.teachEl.classList.toggle('high', fight && this.boss.classList.contains('hide')); if (!fight && this.qq.length && this.qbanT <= 0 && this.bannerT <= 0 && (this.qgap -= dt) <= 0) this.qq.shift()!();
+    this.teachEl.classList.toggle('wait', (fight && !/^(lock|parry)$/.test(this.teachK)) || this.qbanT > 0 || this.bannerT > 0); this.teachEl.classList.toggle('high', fight && this.boss.classList.contains('hide')); this.teachEl.classList.toggle('fight', fight); if (!fight && this.qq.length && this.qbanT <= 0 && this.bannerT <= 0 && (this.qgap -= dt) <= 0) this.qq.shift()!();
     this.hd.update(dt, g, this.qbanT > 0); this.drawWorld(dt, g); this.drawBark(dt, g, fight);
     if (this.teachDone && g.mode === 'play') { if (!this.teachEl.classList.contains('wait')) this.teachT += dt; if (this.teachT > 1.2 && (this.teachDone(g) || this.teachT > 26)) { this.teachDone = null; setTimeout(() => this.teachEl.classList.add('hide'), 900); } }
   }

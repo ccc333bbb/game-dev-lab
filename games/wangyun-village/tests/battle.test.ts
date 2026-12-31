@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUFFER_FRAMES, NO_INPUT, PARRY_FRAMES, type Battle, type BattleEvent } from '../src/sim/battle.ts';
+import { POST } from '../src/sim/brains.ts';
 import { expectedDamage } from '../src/sim/stats.ts';
 import { Space } from '../src/sim/space.ts';
 import { DATA, duel, flat, newGame, press, run } from './helpers.ts';
@@ -122,6 +123,22 @@ describe('敵人', () => {
       if (i > 60) for (let x = 0; x < b.foes.length; x++) for (let y = x + 1; y < b.foes.length; y++) { const p = b.foes[x]!, q = b.foes[y]!; if (Math.hypot(p.x - q.x, p.z - q.z) < (p.radius + q.radius) * 0.7) overlap++; }
     }
     expect(most).toBe(1); expect(overlap).toBeLessThan(20);
+  });
+  it('弓手被逼著退，也不會離開崗位太遠；真的追就追得到', () => {
+    for (let s = 1; s <= 6; s++) {
+      const { b, core } = duel([['archer', 0, 8]], s), f = b.foes[0]!, p = b.player; f.alert = true; let far = 0, got = 0;
+      const chase = (stop: number) => { const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz) || 1; core.state.hp = core.stats.hp; b.step(d > stop ? press({ lock: f.id, run: true, mx: dx / d, mz: dz / d }) : press({ lock: f.id })); b.drain(); far = Math.max(far, Math.hypot(f.x - f.home[0], f.z - f.home[1])); return d; };
+      for (let i = 0; i < 1800; i++) chase(3.2); expect(far, `第 ${s} 次離崗位幾公尺`).toBeLessThan(POST + 1.5);
+      while (chase(0) > 2 && ++got < 900); expect(got / 60, `第 ${s} 次追了幾秒`).toBeLessThan(8);
+    }
+  });
+  it('正在跟一群打，遠處沒被驚動的不會加入；走近了才會', () => {
+    const { b } = duel([['blade', 0, 3], ['wraith', 0, 9]]), [k, w] = b.foes as [Battle['foes'][number], Battle['foes'][number]]; k.alert = true; k.brain.mode = 'engage'; k.brain.rest = 1e9; w.face = Math.PI; run(b, 90); expect(w.alert).toBe(false);
+    k.state = 'dead'; run(b, 30); expect(w.alert).toBe(true);
+    const { b: c } = duel([['blade', 0, 3], ['wraith', 0, 5.5]]); c.foes[0]!.alert = true; c.foes[0]!.brain.rest = 1e9; c.foes[1]!.face = Math.PI; run(c, 30); expect(c.foes[1]!.alert).toBe(true);
+  });
+  it('弓手退到底，也不會把人帶到下一群眼前', () => {
+    for (const [id, z] of Object.entries(DATA.zones)) for (const a of z.enemies.filter(e => e.kind === 'archer')) for (const o of z.enemies) if (o.group !== a.group && !o.when) expect(Math.hypot(a.pos[0] - o.pos[0], a.pos[1] - o.pos[1]) - POST - 2, `${id}：${a.id} 與 ${o.id}`).toBeGreaterThan(DATA.enemies[o.kind]!.aggro / 2);
   });
   it('四種敵人行為可分辨：弓手拉距、狼撲咬、野豬衝撞、霧傀瞬移', () => {
     const watch = (kind: string) => { const { b, core } = duel([[kind, 0, 6]]); const moves = new Set<string>(), types = new Set<string>(); let sum = 0; for (let i = 0; i < 2400; i++) { core.state.hp = core.stats.hp; b.step(NO_INPUT); for (const e of b.drain()) { types.add(e.type); if (e.type === 'start') moves.add(e.move); } sum += Math.hypot(b.foes[0]!.x - b.player.x, b.foes[0]!.z - b.player.z); } return { moves, types, avg: sum / 2400 }; };

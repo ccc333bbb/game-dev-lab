@@ -1,6 +1,7 @@
 // 導演：把核心狀態與戰鬥模擬映成畫面。只讀狀態；位置在兩個模擬幀之間內插。
 import * as THREE from 'three';
 import type { Figure, GameData } from '../data/schema.ts';
+import { type Beat, BEATS, gradeOf } from '../feel.ts';
 import type { Actor, Battle, BattleEvent } from '../sim/battle.ts';
 import { rainAmount, timeOfDay } from '../sim/clock.ts';
 import type { GameCore } from '../sim/core.ts';
@@ -48,7 +49,7 @@ export class Director {
     this.view = v; this.rig.veils = v.cloths; v.group.visible = true; this.vfx.ground = v.space.height; this.reset(); this.cr?.dispose(); this.cr = v.indoor ? null : new Critters(this.chars, v, this.want.bind(this)); if (this.cr) v.group.add(this.cr.group);
   }
   private heroY = 0;
-  private reset() { for (const f of this.foes.values()) f.h?.dispose(); this.foes.clear(); this.vfx.clear(); this.rush.on = this.rush.done = false; this.prev.clear(); for (const o of this.pick.values()) o.removeFromParent(); this.pick.clear(); this.pickKey = ''; for (const n of this.npcs.values()) { n.seen = false; n.h.body.root.visible = false; } this.rig.cut(); this.hero?.body.teleport(); this.heroVel.set(0, 0, 0); }
+  private reset() { this.hushT = this.gfx.hush = 0; for (const f of this.foes.values()) f.h?.dispose(); this.foes.clear(); this.vfx.clear(); this.rush.on = this.rush.done = false; this.prev.clear(); for (const o of this.pick.values()) o.removeFromParent(); this.pick.clear(); this.pickKey = ''; for (const n of this.npcs.values()) { n.seen = false; n.h.body.root.visible = false; } this.rig.cut(); this.hero?.body.teleport(); this.heroVel.set(0, 0, 0); }
   // ---------- 主角外觀 ----------
   async dress(core: GameCore) {
     const e = core.state.equipment, skin = e.body === 'mianpao' ? 'hero_mianpao' : e.body === 'xuanyi' ? 'hero_xuanyi' : 'hero', key = JSON.stringify(e); if (key === this.gearKey) return; this.gearKey = key; const need = [skin, ...(e.back === 'suoyi' ? ['gear_suoyi'] : []), ...(e.head === 'douli' ? ['gear_douli'] : [])]; await this.ensure(need); if (key !== this.gearKey) return;
@@ -59,7 +60,11 @@ export class Director {
   private lerp(a: Actor, k: number): [number, number, number] { const p = this.prev.get(a.id); if (!p || Math.hypot(p[0] - a.x, p[1] - a.z) > 2.2) return [a.x, a.z, a.face]; return [p[0] + (a.x - p[0]) * k, p[1] + (a.z - p[1]) * k, p[2] + angDiff(p[2], a.face) * k]; }
   /** 命中時的短暫慢放倍率，由主迴圈套在模擬時間上。 */
   get timeScale() { return this.slow; }
-  slowmo(k: number, s: number) { this.slow = k; this.slowT = s; }
+  /** 正在放慢的時候，較輕的那一次不會把較重的截短。 */
+  slowmo(k: number, s: number) { if (this.slowT > s && this.slow <= k) return; this.slow = k; this.slowT = s; }
+  /** 一擊的份量：震動、收緊、慢放、收暗。(nx, nz) 是力道的方向。 */
+  private weigh(q: Beat, nx = 0, nz = 0) { if (q.shake) this.rig.shake(q.shake, nx, nz); if (q.zoom) this.rig.punch(q.zoom, q.near, q.hold); if (q.slow) this.slowmo(...q.slow); if (q.hush && (this.hushT <= 0 || q.hush >= this.hushK)) { this.hushK = q.hush; this.hushT = Math.max(0.12, q.hold ?? 0); } }
+  private hushK = 0; private hushT = 0;
   frame(core: GameCore, o: FrameInput) {
     const v = this.view!, s = core.state, dt = o.dt, zone = this.data.zones[v.id]!, G = v.space.height, hour = this.hourOverride ?? timeOfDay(o.clock) / 60; this.rain = this.hourOverride === null ? rainAmount(o.clock) : 0; if (this.slowT > 0 && (this.slowT -= dt) <= 0) this.slow = 1;
     Body.robes = 0; Body.robeMax = { high: 6, mid: 3, low: 0 }[this.gfx.tier]; U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uBlow.value += dt * Math.max(0.05, wk); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, this.clear ? { ...v.look, mist: (v.look.mist ?? 1) * 0.12, far: (v.look.far ?? 1) * 0.55, hills: this.peaks || (v.look.hills ?? 1) } : v.look);
@@ -79,7 +84,7 @@ export class Director {
     U.uSeeK.value = follow ? 1 : 0; if (follow) seeUpdate(v.see, c.position, this.heroPos, cut ? 1 : dt); v.flora.veil(c.position, this.heroPos, cut ? 1 : dt, follow); if (v.indoor) { const [x0, z0, x1, z1] = zone.bounds, g = (q: number) => (follow ? Math.max(0, Math.min(1, (q - 0.2) / 0.15)) : 0) /* 牆面在界線外 0.35 米：鏡頭穿出去的那一刻才讓開 */, e = c.position; U.uRoom.value.set(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05); U.uCut.value.set(g(x0 - e.x), g(z0 - e.z), g(e.x - x1), g(e.z - z1)); }
     { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) this.gfx.focus = c.position.distanceTo(T); this.gfx.dof += ((T ? 1 : 0) - this.gfx.dof) * Math.min(1, dt * 5); }
     const foc = this.rig.mode === 'follow' || this.rig.mode === 'talk' ? this.heroPos : c.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(11).add(c.position); if (foc !== this.heroPos) foc.y = G(foc.x, foc.z); // 過場鏡頭離主角很遠：草木跟著鏡頭長，不跟主角
-    v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.75 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.75 * this.rig.talkSide; this.key.y = f.y + 0.42; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5);
+    v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.75 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.75 * this.rig.talkSide; this.key.y = f.y + 0.42; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5); /* 交手時四周略暗，決勝的那一刻再收緊；收得快、放得慢 */ { const G_ = this.gfx, k = (this.hushT -= dt) > 0 ? this.hushK : fight ? 0.16 : 0; G_.hush += (k - G_.hush) * (1 - Math.exp(-dt * (k > G_.hush ? 14 : 3.5))); }
   }
   private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz); if (!on || sp < 0.5) { this.stepPh = 0.35; return; } this.stepPh += dt * (sp > 2.6 ? sp / 1.55 : sp / 0.72); if (this.stepPh >= 1) { this.stepPh -= 1; const run = sp > 2.6; this.onStep?.(surface, run); if (run && U.uWet.value < 0.4 && !this.view!.indoor) this.vfx.dust(d.x - d.vx * 0.05, d.z - d.vz * 0.05, 2, 0.4, 0.26); else if (U.uWet.value >= 0.4) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.vfx.parts.emit(4, d.x, this.view!.space.height(d.x, d.z) + 0.04, d.z, Math.cos(a) * 0.9, 1.3, Math.sin(a) * 0.9, 0.3, 0.05, [0.7, 0.8, 0.85], 0.7, 9); } } }
   /** 流光的殘影與風痕：每走一段路留一個影子，人停下時劍光才追上來。 */
@@ -154,25 +159,25 @@ export class Director {
   get heroAt() { return this.heroPos; }
   // ---------- 戰鬥事件 → 打擊感 ----------
   events(list: BattleEvent[], b: Battle) {
-    const X = this.vfx, G = this.view!.space.height; for (const e of list) switch (e.type) {
+    const X = this.vfx, G = this.view!.space.height; for (const e of list) { const g = gradeOf(e, b), q: Beat = g ? BEATS[g] : {}; if (e.type !== 'hit' && e.type !== 'swing') this.weigh(q); switch (e.type) {
       case 'start': { const a = b.find(e.id); if (a?.team === 'player' && a.move?.vfx === 'wind') X.gather(a.x, a.z, a.face, a.move.lunge); if (!a || a.team !== 'foe' || !a.move || a.move.telegraph === 'none') break; const m = a.move; X.telegraph(e.id, a.x, a.z, a.face, m.shape.type === 'projectile' ? { type: 'line', reach: 9, width: 0.5 } : m.lunge > 1.5 && m.shape.type !== 'circle' ? { type: 'line', reach: m.lunge + (m.shape.type === 'arc' ? m.shape.reach : 'reach' in m.shape ? m.shape.reach : 1), width: 1.3 } : m.shape, e.startup, m.telegraph === 'red' || !m.guardable); break; }
-      case 'swing': { const a = b.find(e.id), m = this.data.moves[e.move]!; if (!a) break; const fx = Math.sin(a.face), fz = Math.cos(a.face), y = G(a.x, a.z); X.stopTele(e.id); if (m.vfx === 'wind') this.rig.punch(1); else if (m.vfx === 'fire') { X.sparks(a.x + fx, y + 1, a.z + fz, 14, SPARK, 5); this.rig.shake(0.35); } else if (m.vfx === 'water') { X.ring(a.x, a.z, 3.2, COLD_C, 0.9, 0.8); X.veil(a.x, a.z, m.active / 60 + 0.3); for (let i = 0; i < 14; i++) { const q = Math.random() * 6.283; X.parts.emit(2, a.x + Math.cos(q) * 1.2, y + 0.15, a.z + Math.sin(q) * 1.2, Math.cos(q) * 0.7, 0.3, Math.sin(q) * 0.7, 0.8, 0.5, COLD_C, 0.4, 0, 1.4, 1.2); } } else if (m.vfx === 'thunder' && m.shape.type === 'circle') { const r = b.reachOf(a, m.shape.offset), x = a.x + fx * r, z = a.z + fz * r; X.bolt(x, z); this.gfx.flash = 0.42; this.rig.shake(0.9); } else if (/slash_big|dust|slash_boss/.test(m.vfx ?? '')) { X.dust(a.x + fx * 1.4, a.z + fz * 1.4, 9, 2, 0.6); if (a.team === 'player') this.rig.shake(0.22, fx, fz); } else if (m.vfx === 'mist') X.mist(a.x + fx, y + 1, a.z + fz, 10, 2, COLD_C); break; }
+      case 'swing': { const a = b.find(e.id), m = this.data.moves[e.move]!; if (!a) break; const fx = Math.sin(a.face), fz = Math.cos(a.face), y = G(a.x, a.z); X.stopTele(e.id); this.weigh(q, g === 'sweep' ? fx : 0, g === 'sweep' ? fz : 0); if (m.vfx === 'fire') X.sparks(a.x + fx, y + 1, a.z + fz, 14, SPARK, 5); else if (m.vfx === 'water') { X.ring(a.x, a.z, 3.2, COLD_C, 0.9, 0.8); X.veil(a.x, a.z, m.active / 60 + 0.3); for (let i = 0; i < 14; i++) { const q = Math.random() * 6.283; X.parts.emit(2, a.x + Math.cos(q) * 1.2, y + 0.15, a.z + Math.sin(q) * 1.2, Math.cos(q) * 0.7, 0.3, Math.sin(q) * 0.7, 0.8, 0.5, COLD_C, 0.4, 0, 1.4, 1.2); } } else if (m.vfx === 'thunder' && m.shape.type === 'circle') { const r = b.reachOf(a, m.shape.offset), x = a.x + fx * r, z = a.z + fz * r; X.bolt(x, z); this.gfx.flash = 0.42; } else if (/slash_big|dust|slash_boss/.test(m.vfx ?? '')) X.dust(a.x + fx * 1.4, a.z + fz * 1.4, 9, 2, 0.6); else if (m.vfx === 'mist') X.mist(a.x + fx, y + 1, a.z + fz, 10, 2, COLD_C); break; }
       case 'hit': { const v = b.find(e.id), a = b.find(e.by), y = G(e.x, e.z), dx = e.x - (a?.x ?? e.x), dz = e.z - (a?.z ?? e.z), l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l, cy = y + (v?.def?.brain === 'wolf' || v?.def?.brain === 'boar' ? 0.55 : 1.12); const sk = a?.team === 'player' && this.data.moves[e.move]?.scale === 'ling' ? SKILL_C[this.data.moves[e.move]!.vfx ?? ''] : undefined; if (sk) X.slash(e.x, cy, e.z, nx, nz, sk, v?.def?.boss ? 1.25 : 1);
-        if (v?.kind === 'dummy') { X.leaves(e.x, cy, e.z, nx, nz, 9, [0.72, 0.6, 0.32]); for (const m of this.view!.dummies) this.dummyT.set(m, 0); this.rig.shake(0.16, nx, nz); break; }
+        this.weigh(q, nx, nz); if (v?.kind === 'dummy') { X.leaves(e.x, cy, e.z, nx, nz, 9, [0.72, 0.6, 0.32]); for (const m of this.view!.dummies) this.dummyT.set(m, 0); break; }
         const heavy = e.heavy || e.crit; X.ink(e.x - nx * 0.2, cy, e.z - nz * 0.2, nx, nz, heavy ? 20 : 11, v?.kind === 'wraith' ? [0.28, 0.36, 0.40] : INK, heavy ? 4.2 : 3); X.sparks(e.x - nx * 0.25, cy, e.z - nz * 0.25, heavy ? 12 : 6, e.id === 'player' ? RED : SPARK, heavy ? 6 : 4); if (e.crit) X.ink(e.x, cy, e.z, nx, nz, 8, RED, 4.5); const h = e.id === 'player' ? this.hero : this.foes.get(e.id)?.h; if (h) { h.body.push(nx, nz, heavy ? 5.5 : 3.2); const u = h instanceof Human ? h.body.cm.hit : h.hit; u.value.set(1.0, 0.72, 0.55, e.id === 'player' ? 0.25 : 0.42); }
-        this.rig.shake(e.id === 'player' ? (heavy ? 0.6 : 0.4) : heavy ? 0.42 : 0.2, nx, nz); if (heavy && e.id !== 'player') this.rig.punch(0.6); if (e.id === 'player') this.gfx.hurt = Math.min(1, this.gfx.hurt + 0.55); break; }
-      case 'block': X.sparks(e.x, G(e.x, e.z) + 1.15, e.z, 9, SPARK, 4); this.rig.shake(0.24); break;
-      case 'parry': X.sparks(e.x, G(e.x, e.z) + 1.2, e.z, 26, [1, 0.92, 0.7], 8); X.ring(e.x, e.z, 2.0, GOLD, 0.5, 0.9); X.light(e.x, G(e.x, e.z) + 1.3, e.z, '#ffe0a8', 30); this.gfx.flash = 0.12; this.rig.shake(0.34); this.rig.punch(1.1); this.slowmo(0.28, 0.20); break;
-      case 'absorb': { const a = b.player; X.ring(a.x, a.z, 3.4, COLD_C, 0.7, 1); this.rig.punch(0.8); this.slowmo(0.4, 0.14); break; }
-      case 'break': { const a = b.find(e.id); if (a) { X.sparks(a.x, G(a.x, a.z) + 1.2, a.z, 18, RED, 6); X.ring(a.x, a.z, 1.8, RED, 0.6, 0.9); this.rig.shake(0.4); if (e.id !== 'player') this.slowmo(0.4, 0.16); } break; }
-      case 'death': { const a = b.find(e.id); X.stopTele(e.id); if (a) { X.ink(a.x, G(a.x, a.z) + 0.9, a.z, 0, 0, 18, INK, 1); if (a.def?.boss) { this.slowmo(0.18, 1.1); this.gfx.flash = 0.3; } else this.slowmo(0.45, 0.14); } break; }
+        if (e.id === 'player') this.gfx.hurt = Math.min(1, this.gfx.hurt + 0.55); break; }
+      case 'block': X.sparks(e.x, G(e.x, e.z) + 1.15, e.z, 9, SPARK, 4); break;
+      case 'parry': X.sparks(e.x, G(e.x, e.z) + 1.2, e.z, 26, [1, 0.92, 0.7], 8); X.ring(e.x, e.z, 2.0, GOLD, 0.5, 0.9); X.light(e.x, G(e.x, e.z) + 1.3, e.z, '#ffe0a8', 30); this.gfx.flash = 0.12; break;
+      case 'absorb': { const a = b.player; X.ring(a.x, a.z, 3.4, COLD_C, 0.7, 1); break; }
+      case 'break': { const a = b.find(e.id); if (a) { X.sparks(a.x, G(a.x, a.z) + 1.2, a.z, 18, RED, 6); X.ring(a.x, a.z, 1.8, RED, 0.6, 0.9); } break; }
+      case 'death': { const a = b.find(e.id); X.stopTele(e.id); if (a) { X.ink(a.x, G(a.x, a.z) + 0.9, a.z, 0, 0, 18, INK, 1); if (a.def?.boss) this.gfx.flash = 0.3; } break; }
       case 'dodge': { const a = b.find(e.id); if (a) X.dust(a.x, a.z, 5, 1, 0.35); break; }
       case 'evade': { const a = b.player; X.ring(a.x, a.z, 1.3, [0.75, 0.82, 0.8], 0.35, 0.5); break; }
       case 'vanish': case 'appear': { const a = b.find(e.id); if (a) X.mist(a.x, G(a.x, a.z) + 0.9, a.z, 16, 1.6, a.kind === 'lu' ? COLD_C : [0.32, 0.39, 0.43]); break; }
-      case 'crash': { const a = b.find(e.id); if (a) { X.dust(a.x, a.z, 16, 3, 0.8); this.rig.shake(0.7); } break; }
-      case 'phase': { const a = b.find(e.id); if (a) { X.ring(a.x, a.z, 6, COLD_C, 1.4, 1); X.mist(a.x, G(a.x, a.z) + 1, a.z, 24, 5, COLD_C); this.gfx.flash = 0.35; this.rig.shake(0.8); this.slowmo(0.35, 0.5); } break; }
-      case 'yield': case 'duel_lost': X.stopTele(e.id); this.slowmo(0.35, 0.4); break; case 'player_down': this.slowmo(0.3, 1.2); break; default: break;
-    }
+      case 'crash': { const a = b.find(e.id); if (a) { X.dust(a.x, a.z, 16, 3, 0.8); } break; }
+      case 'phase': { const a = b.find(e.id); if (a) { X.ring(a.x, a.z, 6, COLD_C, 1.4, 1); X.mist(a.x, G(a.x, a.z) + 1, a.z, 24, 5, COLD_C); this.gfx.flash = 0.35; } break; }
+      case 'yield': case 'duel_lost': X.stopTele(e.id); break; default: break;
+    } }
   }
   /** 圖鑑、換裝用的立繪角色由 doll.ts 另建。 */
   condition(c: Parameters<typeof evalCondition>[0], core: GameCore) { return evalCondition(c, core.state); }

@@ -15,7 +15,7 @@ const DEPTH = /* glsl */`uniform sampler2D tDepth; uniform mat4 uInvP,uInvV; uni
 export class Gfx {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.15, 420); tier: Tier = 'high'; spec: TierSpec = TIERS.high; sky!: Sky; lampPos = Array.from({ length: 8 }, () => new THREE.Vector4()); lampCol = Array.from({ length: 8 }, () => new THREE.Vector4());
   private rt!: THREE.WebGLRenderTarget; private half!: THREE.WebGLRenderTarget; private half2!: THREE.WebGLRenderTarget; private bl: THREE.WebGLRenderTarget[] = []; private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private qs = new THREE.Scene(); private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private mats: Record<string, THREE.ShaderMaterial> = {};
-  private tick = 0; flash = 0; hurt = 0; ink = 0; /** 對話景深：對焦距離與強度 0..1 */ focus = 0; dof = 0; private rtD: THREE.WebGLRenderTarget | null = null; w = 0; h = 0; stats = { calls: 0, tris: 0 }; onRender: (() => void)[] = [];
+  private tick = 0; flash = 0; hurt = 0; ink = 0; /** 四周收暗、褪色 0..1：決定勝負的那一刻 */ hush = 0; /** 對話景深：對焦距離與強度 0..1 */ focus = 0; dof = 0; private rtD: THREE.WebGLRenderTarget | null = null; w = 0; h = 0; stats = { calls: 0, tris: 0 }; onRender: (() => void)[] = [];
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false }); const r = this.renderer; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
@@ -69,14 +69,14 @@ float coc(float z){ float d=z-uF; return d<0.? clamp((-d-.35)/z*1.3,0.,1.) : cla
 void main(){ float z=lz(texture2D(tDepth,v).x), c0=coc(z)*uK; vec3 s=g(v)*.6; float w=.6; for(int i=0;i<30;i++){ float r=sqrt((float(i)+.5)/30.),a=float(i)*2.39996; vec2 q=v+vec2(cos(a)*uAsp,sin(a))*r*.0135; float zq=lz(texture2D(tDepth,q).x), cq=coc(zq)*uK; if(zq>z-.12) cq=min(cq,c0+.02); float k=smoothstep(r-.16,r+.10,cq); if(k>.001){ s+=g(q)*k; w+=k; } } gl_FragColor=vec4(s/w,1.); }`, { ...D, tC: this.rt.texture, tA: this.half.texture, uF: this.focus, uK: this.dof, uAsp: this.rt.height / this.rt.width }, this.rtD);
     }
     const m = plain?.mood ?? this.sky.mood;
-    this.pass(soft ? 'finD' : 'fin', /* glsl */`uniform sampler2D tC,tA,tB; uniform vec3 uLift,uGain; uniform float uExp,uSat,uTime,uFlash,uHurt,uInk,uLow; uniform vec2 uP; ${NOISE}
+    this.pass(soft ? 'finD' : 'fin', /* glsl */`uniform sampler2D tC,tA,tB; uniform vec3 uLift,uGain; uniform float uExp,uSat,uTime,uFlash,uHurt,uInk,uHush; uniform vec2 uP; ${NOISE}
 vec3 toe(vec3 x){ // Uchimura：暗部有韌性、亮部柔和收斂
   const float P=1.,a=1.,m=.22,l=.40,c=1.28,b=0.; float l0=((P-m)*l)/a, S0=m+l0, S1=m+a*l0, C2=(a*P)/(P-S1), CP=-C2/P; vec3 w0=1.-smoothstep(0.,m,x), w2=step(m+l0,x), w1=1.-w0-w2; return (m*pow(x/m,vec3(c))+b)*w0+(m+a*(x-m))*w1+(P-(P-S1)*exp(CP*(x-S0)))*w2; }
 void main(){ vec2 q=v; vec3 c=texture2D(tC,q).rgb; { /* 遠處瓦壟與葉緣的單點亮斑、黑點：比上下左右四格都亮（暗）好幾倍就取鄰格平均 */ vec3 a=texture2D(tC,q+vec2(uP.x,0.)).rgb,b=texture2D(tC,q-vec2(uP.x,0.)).rgb,d=texture2D(tC,q+vec2(0.,uP.y)).rgb,e_=texture2D(tC,q-vec2(0.,uP.y)).rgb; const vec3 L=vec3(.3,.58,.12); float l=dot(c,L),la=dot(a,L),lb=dot(b,L),ld=dot(d,L),le=dot(e_,L); if(!(l<=max(max(la,lb),max(ld,le))*2.6+.10)||l<min(min(la,lb),min(ld,le))*.35) c=(a+b+d+e_)*.25; } ${soft ? '' : AO} c+=texture2D(tB,v).rgb*.22; c*=uExp; vec2 e=v-.5; float vg=dot(e,e);
   c=toe(max(c,0.)); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.58,.12)); c=mix(vec3(l),c,uSat*1.06); c=c*uGain+uLift*(1.-c)*1.6; c=mix(c,c*c*(3.-2.*c),.16);
-  c*=1.-vg*.42; float g=vn(gl_FragCoord.xy*.55+fract(uTime)*37.)-.5; c+=g*.018*(1.-l*.6);
+  c=mix(c,vec3(dot(c,vec3(.3,.58,.12))),uHush*.6*smoothstep(.05,.40,vg)); c*=1.-vg*(.42+uHush*.85); float g=vn(gl_FragCoord.xy*.55+fract(uTime)*37.)-.5; c+=g*.018*(1.-l*.6);
   c=mix(c,vec3(.96,.93,.86),uFlash); c=mix(c,vec3(.42,.06,.04),uHurt*smoothstep(.10,.55,vg)*.75);
   if(uInk>.001){ float n=fbm3(v*vec2(3.2,2.)*2.)*.7+vn(v*22.)*.3; float a=smoothstep(uInk*1.25-.22,uInk*1.25,n+ .12*vg); vec3 paper=vec3(.055,.058,.062); c=mix(paper,c,a); }
-  gl_FragColor=vec4(c,1.); }`, { tC: (soft ? this.rtD! : this.rt).texture, tA: this.half.texture, tB: this.bl[0]!.texture, uLift: new THREE.Vector3(...(m.lift as [number, number, number])), uGain: new THREE.Vector3(...(m.gain as [number, number, number])), uExp: m.exp, uSat: m.sat * (plain ? 1 : (this.sky.look.sat ?? 1)), uTime: U.uTime.value, uFlash: plain ? 0 : this.flash, uHurt: plain ? 0 : this.hurt, uInk: plain ? 0 : this.ink, uP: px }, null);
+  gl_FragColor=vec4(c,1.); }`, { tC: (soft ? this.rtD! : this.rt).texture, tA: this.half.texture, tB: this.bl[0]!.texture, uLift: new THREE.Vector3(...(m.lift as [number, number, number])), uGain: new THREE.Vector3(...(m.gain as [number, number, number])), uExp: m.exp, uSat: m.sat * (plain ? 1 : (this.sky.look.sat ?? 1)), uTime: U.uTime.value, uFlash: plain ? 0 : this.flash, uHurt: plain ? 0 : this.hurt, uInk: plain ? 0 : this.ink, uHush: plain ? 0 : this.hush, uP: px }, null);
   }
 }
