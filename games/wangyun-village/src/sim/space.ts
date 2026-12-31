@@ -111,6 +111,15 @@ export class Space {
   }
   /** 這裡站得下嗎。 */
   free(x: number, z: number, r: number): boolean { return this.walkable(x, z) && !this.solid(x, z, r); }
+  /** 從這裡走得出去嗎：照平常的腳步一步三十公分往八方探，走得到任一個入口，或走得滿三十六平方公尺，才算。 */
+  open(x: number, z: number, r: number, doors: readonly (readonly [number, number])[]): boolean {
+    const a = this.move(x, z, 0, 0, r), C = 0.3, seen = new Set<number>(), todo = [a]; if (!this.walkable(a.x, a.z)) return false;
+    for (let q = todo.shift(); q; q = todo.shift()) {
+      const { x: X, z: Z } = q; if (seen.size > 400 || doors.some(d => Math.hypot(d[0] - X, d[1] - Z) < 0.5)) return true;
+      for (const [u, v] of RING.filter((_, i) => i % 2 === 0)) { const m = this.move(X, Z, u * C, v * C, r), k = Math.round(m.x / C) * 4096 + Math.round(m.z / C); if (!seen.has(k)) { seen.add(k); todo.push(m); } }
+    }
+    return false;
+  }
   /** 這個圓是否壓在障礙上（容許貼著）。 */
   private solid(x: number, z: number, r: number): boolean {
     const g = this.near(x, z); if (!g) return false; const m = r - 0.02;

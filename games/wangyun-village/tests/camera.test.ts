@@ -83,3 +83,12 @@ describe('鎖定', () => {
     }
   });
 });
+describe('對話', () => {
+  it('說話的人頭頂不出畫面，也不落在右側的選項底下；坐著、站著、台階上下都一樣', () => {
+    for (const aspect of [16 / 9, 844 / 390, 390 / 844]) for (const by of [0.95, 1.2, 1.5, 1.75, 2.1]) for (let i = 0; i < 8; i++) for (const wall of [0, 1, -1]) {
+      const t = i / 8 * Math.PI * 2, a = new THREE.Vector3(0, 1.55, 0), b = new THREE.Vector3(Math.sin(t) * 1.5, by, Math.cos(t) * 1.5), nx = Math.cos(t), nz = -Math.sin(t), space = wall ? lab([{ box: [b.x / 2 + nx * 1.1 * wall, b.z / 2 + nz * 1.1 * wall, 0.3, 8], rot: t, h: 4 }]) : null; // 一側有牆時只能從另一側拍
+      const r = rig(aspect); r.yaw = t + 0.6; r.startTalk(a, b, space); run(r, a, view({ space }), 120); r.cam.updateMatrixWorld(); const P = (y: number) => b.clone().setY(b.y + y).project(r.cam), at = `${aspect.toFixed(2)} 頭高 ${by} 方向 ${i} 牆 ${wall}`;
+      expect(P(0.16).y, at).toBeLessThan(0.97); expect(P(0).y, at).toBeGreaterThan(-0.1); expect(P(0).x, at).toBeGreaterThan(-0.9); expect(P(0).x, at).toBeLessThan(aspect > 1 ? 0.24 : 0.6);
+    }
+  });
+});

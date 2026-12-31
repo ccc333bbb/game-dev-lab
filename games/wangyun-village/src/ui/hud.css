@@ -113,7 +113,11 @@
   .room .tb[aria-label=bag] { top: calc(6.6rem + var(--st)); }
   .teach, .t-on .teach { left: calc(1.6rem + var(--sl)); top: calc(17rem + var(--st)); bottom: auto; transform: none; max-width: 64vw; }
   .boss, .t-on .boss { left: 50%; top: calc(11.8rem + var(--st)); width: 84vw; }
+  /* 交手時牽掛收起，教學紙片往上靠，不擋住對手 */
+  .teach.high, .t-on .teach.high { top: calc(8.4rem + var(--st)); max-width: 78vw; }
   .t-on .toasts { bottom: 45vh; }
+  /* 對話選項佔著中段，拾物字改到上緣 */
+  .busy .toasts, .t-on .busy .toasts { bottom: auto; top: calc(2.4rem + var(--st)); }
   .qban { top: calc(12rem + var(--st)); min-width: 0; width: 80vw; padding: .9rem 2rem 1.2rem; }
   .banner b { font-size: min(5.6rem, 13vw); } .banner em { width: 84vw; }
   .talk .who, .talk .tx { left: 3.4rem; right: 3.4rem; } .talk .more { right: 4rem; }

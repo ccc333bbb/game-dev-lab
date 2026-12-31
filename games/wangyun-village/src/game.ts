@@ -9,7 +9,7 @@ import { Battle, HZ, type PlayerInput } from './sim/battle.ts';
 import { advance, dayOf, secondsBetween, shichen, TIME_STEP, timeOfDay } from './sim/clock.ts';
 import { type Command, GameCore } from './sim/core.ts';
 import { DialogueRunner } from './sim/dialogue.ts';
-import { through } from './sim/door.ts';
+import { nearest, through } from './sim/door.ts';
 import { evalCondition, type Signal } from './sim/dsl.ts';
 import { portalGap } from './sim/goals.ts';
 import type { Ui } from './ui/ui.ts';
@@ -44,7 +44,7 @@ export class Game {
   /** 畫面用的時刻：存檔裡的時鐘加上還沒入帳的秒數。 */
   get now() { return advance(this.core.state.clock, this.secs); }
   /** 依目前狀態建立場景與戰鬥。 */
-  private async build() { const z = this.core.state.zone, need = [...new Set([...this.zone.enemies.map(e => e.kind).filter(k => k !== 'dummy'), ...(CAST[z] ?? [])])]; await this.dir.ensure(need); this.dir.enter(z); this.battle = new Battle(this.core, { zone: z, space: this.dir.view!.space, seed: (this.core.state.rng.s ^ this.core.state.tick * 2654435761) >>> 0 }); this.battle.assist = this.opt.easy ? 0.7 : 1; this.lock = null; this.acc = 0; this.dir.rig.arrive(this.core.state.face); this.dir.hourOverride = null; this.dir.showHero = true; this.dir.gfx.sky.sun.shadow.needsUpdate = true; this.audio.scene(this.zone.music, this.zone.ambience, this.zone.kind); }
+  private async build() { const z = this.core.state.zone, need = [...new Set([...this.zone.enemies.map(e => e.kind).filter(k => k !== 'dummy'), ...(CAST[z] ?? [])])]; await this.dir.ensure(need); this.dir.enter(z); const space = this.dir.view!.space, [px, pz] = this.core.state.pos; if (!space.open(px, pz, 0.36, Object.values(this.zone.spawns).map(s => s.pos))) this.core.dispatch({ type: 'enter', zone: z, spawn: nearest(this.zone, px, pz) }); this.battle = new Battle(this.core, { zone: z, space, seed: (this.core.state.rng.s ^ this.core.state.tick * 2654435761) >>> 0 }); this.battle.assist = this.opt.easy ? 0.7 : 1; this.lock = null; this.acc = 0; this.dir.rig.arrive(this.core.state.face); this.dir.hourOverride = null; this.dir.showHero = true; this.dir.gfx.sky.sun.shadow.needsUpdate = true; this.audio.scene(this.zone.music, this.zone.ambience, this.zone.kind); }
   private resume() { this.mode = 'play'; this.input.active = true; this.input.take(); this.ui.hud(true); }
   /** 走進另一個區域。 */
   async go(zone: string, spawn: string, then?: () => void, dispatched = false) {

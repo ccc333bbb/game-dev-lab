@@ -1,6 +1,7 @@
 // 撞到東西時的腳步：沿面滑行、正面頂到柱子與牆角會繞過去、頂著整面牆不會自己亂跑；台基與石階踩得上去。
 // 畫面與碰撞對不對得上，另由 npm run walls 用實際網格比對。
 import { describe, expect, it } from 'vitest';
+import { nearest } from '../src/sim/door.ts';
 import { baseOf, frameOf, LEDGE } from '../src/sim/house.ts';
 import { layoutOf, spaceOf } from '../src/sim/layout.ts';
 import { Space } from '../src/sim/space.ts';
@@ -34,4 +35,14 @@ describe('台基與石階', () => {
   const z = DATA.zones.village!, lay = layoutOf('village', z), s = spaces.village!;
   it('每一家的簷廊都踩得上去，腳落在磚面上', () => { for (const b of lay.buildings) { const f = frameOf(b); if (b.open) continue; const c = Math.cos(b.rot), q = Math.sin(b.rot), at = (u: number, v: number) => [b.x + u * c + v * q, b.z - u * q + v * c] as const, [x0, z0] = at(0, b.d / 2 + LEDGE.front + 1.6), p = push(s, x0, z0, -q, -c, 60), [dx, dz] = at(0, b.d / 2 + 0.42); expect(Math.hypot(p.x - dx, p.z - dz), `${b.id} 走不到門口`).toBeLessThan(0.45); expect(s.height(p.x, p.z), `${b.id} 沒踩上台基`).toBeCloseTo(baseOf(b, lay.terrain.ground) + f.P, 1); } });
   it('從廣場一路往北走得到祠堂門前，高度沒有跳階', () => { let x = STEPS.x, zz = STEPS.z0 + 2, y = s.height(x, zz), big = 0; for (let i = 0; i < 400; i++) { const tx = zz < -18.2 && zz > -19.3 ? 0.95 : 0, m = s.glide(x, zz, (tx ? Math.sign(tx - x) * Math.min(V, Math.abs(tx - x)) : 0), -V, R); x = m.x; zz = m.z; const h = s.height(x, zz); big = Math.max(big, Math.abs(h - y)); y = h; } expect(zz).toBeLessThan(-20.6); expect(y).toBeGreaterThan(STEPS.h + 0.9); expect(big).toBeLessThan(0.3); });
+});
+describe('讀檔落地', () => {
+  const doors = (id: string) => Object.values(DATA.zones[id]!.spawns).map(s => s.pos);
+  it('每個入口都不是死角：從那裡探得出去，或走得到另一個入口', () => { for (const [id, z] of Object.entries(DATA.zones)) for (const [k, p] of Object.entries(z.spawns)) { const others = Object.entries(z.spawns).filter(([q]) => q !== k).map(([, s]) => s.pos), small = z.kind === 'interior'; expect(spaces[id]!.open(p.pos[0], p.pos[1], R, small ? doors(id) : others), `${id}.${k}`).toBe(true); } });
+  it('改版前存的站位若落進後來補上的碰撞或死角，認得出來，而且最近的入口就在附近', () => {
+    for (const [id, x, z, far] of [['arena', -9.2, -14, 40], ['inn2', 6, -1.2, 10], ['smithy', -4.4, 2, 8], ['village', -10.8, 12.4, 20]] as const) { // 原版站得住、現在走不出去的點
+      expect(spaces[id]!.open(x, z, R, doors(id)), id).toBe(false); const k = nearest(DATA.zones[id]!, x, z), p = DATA.zones[id]!.spawns[k]!.pos; expect(Math.hypot(p[0] - x, p[1] - z), id).toBeLessThan(far);
+    }
+  });
+  it('只是稍微擦到牆的站位不會被移走', () => { const s = lab([{ box: [0, 0, 20, 1] }]); expect(s.open(0, 0.7, R, [])).toBe(true); expect(s.open(0, 5, R, [])).toBe(true); });
 });
