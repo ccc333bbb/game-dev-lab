@@ -18,6 +18,10 @@ npm start
 詳細步驟見[說明](games/wangyun-village/README.md)，操作與攻略見
 [遊戲手冊](games/wangyun-village/docs/MANUAL.md)。
 
+## Video VFX Lab
+
+[獨立短片實驗室](experiments/video-vfx-lab/README.md)可從合成示例開始，完成去背、雙劍標記、光軌、鏡湖倒影與半速對照。另有[通用 Cloudflare 臨時站工具](scripts/cf-temporary/README.md)，預設只在本機檢查。
+
 ## 方法
 
 - 世界先於系統（玩家在世界內）／模擬先於世界（玩家俯瞰）

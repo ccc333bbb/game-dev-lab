@@ -38,6 +38,10 @@ game-loop-forge 設計檢查（cases/wangyun-loop-check-*）。
 building-detail/bamboo-sky/animals-audio/interior/
 p1-compare(2)/chinese-clothing（paper-doll-3d/）。
 
+### Video VFX Lab
+
+直接從 [獨立試稿台的 Agent 入口](../experiments/video-vfx-lab/AGENTS.md) 開始，不需下載村莊資產。先跑合成示例，另附[可供任意靜態站使用的發布 CLI](../scripts/cf-temporary/README.md)。本機預覽和公開授權分開。
+
 ### RPG core（experiments/rpg-core/）
 core.js：命令日誌唯一入口+checkup 哈希、雙 RNG 分離
 （sim 入存檔、fx 不入）、事件三段式 schema、condition/

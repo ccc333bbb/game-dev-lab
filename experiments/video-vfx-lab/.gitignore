@@ -1,0 +1,12 @@
+# Only source, instructions and dependency pins belong here.
+*
+!.gitignore
+!*.md
+!*.py
+!*.swift
+!*.html
+!*.mjs
+!requirements.txt
+!package.json
+!package-lock.json
+!requirements-person.txt
