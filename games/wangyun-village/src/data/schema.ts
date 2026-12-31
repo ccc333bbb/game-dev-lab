@@ -245,7 +245,7 @@ export const Collider = z.union([
 export type Collider = z.infer<typeof Collider>;
 export const Zone = z.strictObject({
   name: z.string(),
-  kind: z.enum(['village', 'trail', 'arena', 'interior']),
+  kind: z.enum(['village', 'trail', 'arena', 'mason', 'interior']),
   sub: z.string().optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]), // x0 z0 x1 z1
   size: z.tuple([z.number(), z.number()]).optional(),

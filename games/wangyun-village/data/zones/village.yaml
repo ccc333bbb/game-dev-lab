@@ -17,6 +17,7 @@ spawns:
   shrine: { pos: [0, -19.8], face: 0 }
   trail: { pos: [-20.4, -28.6], face: 0 }
   bridge: { pos: [2.28, 12.4], face: 0 }
+  mason: { pos: [-42.6, 0.9], face: 1.571 }
 places:
   e4: { pos: [33.5, -0.2] }
   gate: { pos: [27, 0.6], face: 1.571 }
@@ -135,6 +136,7 @@ portals:
   - { id: d_shrine, pos: [0, -21.2], r: 1.6, label: 祠堂, to: [shrine, door] }
   - { id: d_trail, pos: [-20.1, -31.6], r: 2.2, verb: 前往, label: 望雲山道, to: [trail, village] }
   - { id: d_trail_on, pos: [-21.4, -41], r: 4, label: 望雲山道, to: [trail, village], auto: true } # 順著路走到底就過去，不必按鍵
+  - { id: d_mason, pos: [-45.6, 1.1], r: 2.2, label: 石匠村, to: [mason, village], auto: true, when: { not: { quest: main, stage: arrive } }, locked: 霧還厚。先在村裡找個落腳的地方。, veil: [-46.4, 1.1, 9] }
   - { id: d_w2, pos: [-22, 5.0], r: 1.3, label: 空屋, to: [village, plaza], locked: 門上掛著鎖，灰積了一層。窗紙是新破的。 }
   - { id: d_e2, pos: [23.6, 6.6], r: 1.3, label: 貨郎的倉房, to: [village, plaza], locked: 門縫裡飄出乾茶葉的味道。鎖得很緊。 }
 layout:
@@ -164,6 +166,7 @@ layout:
     - { k: paifang_post, x: 30, z: 2.75 }
     - { k: paifang_post, x: 30, z: -2.45 }
     - { k: notice, x: 25.2, z: -2.7, rot: 0.2 }
+    - { k: signpost, x: -40.6, z: -2.0, rot: 0.9, t: 石匠村 }
     - { k: stone_lantern, x: -6.8, z: 4.0 }
     - { k: stone_lantern, x: 7.2, z: -3.4 }
     - { k: stone_lantern, x: -2.6, z: -11.4 }
@@ -233,6 +236,7 @@ layout:
     - { k: tea, x0: -16, x1: 10, z0: 26, z1: 37.5 }
     - { k: cabbage, x0: -14.6, x1: -7.6, z0: 12.9, z1: 13.3 }
 inspects:
+  - { id: sign_w, pos: [-40.6, -1.5], r: 1.8, label: 路口的木牌, dialogue: obj_sign_w }
   - { id: notice, pos: [25.2, -2.2], label: 告示, dialogue: obj_notice }
   - { id: willow, pos: [-8.6, 21.8], r: 1.8, label: 柳樹下, dialogue: obj_willow }
   - { id: scarecrow, pos: [-11.6, 32.2], r: 1.5, label: 稻草人, dialogue: obj_scarecrow }

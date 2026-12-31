@@ -1,0 +1,117 @@
+name: 石匠村
+sub: 山北，三十二戶
+kind: mason
+bounds: [-37, -44, 38, 26]
+music: mason
+ambience: village
+surface: stone
+spawns:
+  village: { pos: [30.6, -3.1], face: -1.45 }
+  plaza: { pos: [0.6, -0.4], face: 3.14 }
+  upper: { pos: [-2.2, -14.6], face: 3.14 }
+  quarry: { pos: [-19.6, 0.4], face: -1.571 }
+  hearth: { pos: [0.7, -7.6], face: 2.9 }
+places:
+  road: { pos: [27.4, -1.6], face: 1.571 }
+  e1: { pos: [18.6, 0.1] }
+  e2: { pos: [8.4, -0.4] }
+  c0: { pos: [0.4, -1.2], face: 0 }
+  c1: { pos: [1.1, -6.2] }
+  hearth_side: { pos: [1.55, -10.5], face: 3.14 }
+  hearth_rest: { pos: [3.6, -9.1], face: -0.5, seat: true }
+  rope_side: { pos: [4.15, 3.45], face: 0 }
+  n2_yard: { pos: [8.6, -2.7], face: 2.9 }
+  w1: { pos: [-9.6, 0.1] }
+  w2: { pos: [-18.8, 0.2], face: -1.571 }
+  shed_front: { pos: [-20.6, -6.4], face: 3.14 }
+  shed: { pos: [-21.6, -8.4], face: -1.571, seat: true }
+  son: { pos: [-25.1, -7.75], face: -2.61 }
+links:
+  - [road, e1]
+  - [e1, e2]
+  - [e2, c0]
+  - [c0, w1]
+  - [w1, w2]
+  - [w2, shed_front]
+  - [c0, c1]
+  - [c1, hearth_side]
+  - [hearth_side, hearth_rest]
+  - [c0, rope_side]
+  - [e2, n2_yard]
+portals:
+  - { id: d_ms_village, pos: [35.2, -6.86], r: 2.4, label: 望雲村, to: [village, mason], auto: true }
+enemies: # 霧怕火：坎子上點著了兩口灶，剩下的霧才急著找衣裳穿
+  - { id: ms_w1, kind: wraith, pos: [-5.2, -14.6], face: 3.1, group: terrace, when: &two { and: [{ quest: stove, stage: light }, { or: [{ and: [&a { var: npc.stove_a, value: true }, &b { var: npc.stove_b, value: true }] }, { and: [*a, &c { var: npc.stove_c, value: true }] }, { and: [*b, *c] }] }] } }
+  - { id: ms_w2, kind: wraith, pos: [3.0, -14.4], face: 3.2, group: terrace, when: *two }
+  - { id: ms_w3, kind: wraith, pos: [-32.4, 4.8], face: 1.4, group: pit, when: { quest: lion, stage: [chisel, return] } }
+  - { id: ms_w4, kind: wraith, pos: [-28.2, 9.0], face: 2.6, group: pit, when: { quest: lion, stage: [chisel, return] } }
+  - { id: ms_w5, kind: wraith, pos: [-24.4, -1.4], face: -1.2, group: pit, when: { quest: lion, stage: return } }
+pickups:
+  - { id: eye_chisel, pos: [-30.4, 4.2], label: 開眼鑿, look: chisel, effects: [{ add_item: eye_chisel }, { quest_stage: [lion, return] }], when: { quest: lion, stage: chisel } }
+  - { id: ore_m1, pos: [-33.2, -14.8], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore, count: 2 }] }
+  - { id: ore_m2, pos: [-23.4, 8.8], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore }] }
+  - { id: herb_m1, pos: [11.4, -13.8], label: 止血草, look: herb, effects: [{ add_item: herb }], respawnHours: 6 }
+inspects:
+  - { id: ms_gate, pos: [22.0, 3.5], r: 1.9, label: 村口的石獅, dialogue: obj_ms_gate }
+  - { id: ms_pot, pos: [15.45, 3.9], r: 1.4, label: 灶上的鍋, dialogue: obj_ms_pot }
+  - { id: ms_shoes, pos: [9.2, -4.3], r: 1.4, label: 門邊的鞋, dialogue: obj_ms_shoes }
+  - { id: ms_loom, pos: [4.7, 4.1], r: 1.3, label: 窗裡的織機, dialogue: obj_ms_loom }
+  - { id: stove_a, pos: [6.24, -18.4], r: 1.4, label: 冷掉的灶, verb: 點火, dialogue: obj_stove_a, when: { and: [{ quest: stove, stage: light }, { not: *a }] } }
+  - { id: stove_b, pos: [-0.02, -18.65], r: 1.4, label: 冷掉的灶, verb: 點火, dialogue: obj_stove_b, when: { and: [{ quest: stove, stage: light }, { not: *b }] } }
+  - { id: stove_c, pos: [-9.31, -18.3], r: 1.4, label: 冷掉的灶, verb: 點火, dialogue: obj_stove_c, when: { and: [{ quest: stove, stage: light }, { not: *c }] } }
+  - { id: note_a, pos: [6.24, -18.4], r: 1.3, label: 牆上的炭字, verb: 細看, dialogue: obj_note_a, when: { not: { and: [{ quest: stove, stage: light }, { not: *a }] } } }
+  - { id: note_b, pos: [-0.02, -18.65], r: 1.3, label: 牆上的炭字, verb: 細看, dialogue: obj_note_b, when: { not: { and: [{ quest: stove, stage: light }, { not: *b }] } } }
+  - { id: note_c, pos: [-9.31, -18.3], r: 1.3, label: 牆上的炭字, verb: 細看, dialogue: obj_note_c, when: { not: { and: [{ quest: stove, stage: light }, { not: *c }] } } }
+  - { id: ms_cats, pos: [-14.6, -15.4], r: 1.5, label: 一排小石獅, dialogue: obj_ms_cats }
+  - { id: ms_colossus, pos: [-28.9, -1.6], r: 2.4, label: 崖上的石獅, dialogue: obj_ms_colossus }
+layout:
+  buildings:
+    - { id: ms_n1, x: 17.7, z: -7.3, w: 6.4, d: 5, rot: 0.02, floors: 1, style: stone, wall: '#b0a897', hearth: 1, fire: true }
+    - { id: ms_s1, x: 17.2, z: 7.25, w: 6.2, d: 5, rot: 3.13, floors: 1, style: stone, wall: '#a8a293', hearth: 1, fire: true }
+    - { id: ms_n2, x: 8.0, z: -7.4, w: 6.2, d: 5, rot: -0.03, floors: 1, style: stone, wall: '#b6ad98', hearth: -1, fire: true }
+    - { id: ms_s2, x: 7.3, z: 7.3, w: 6.4, d: 5, rot: 3.17, floors: 1, style: stone, wall: '#aca595', hearth: -1, fire: true }
+    - { id: ms_n3, x: -11.1, z: -7.3, w: 6.6, d: 5, rot: 0.03, floors: 1, style: stone, wall: '#a39d90', hearth: 1, fire: true }
+    - { id: ms_s3, x: -11.0, z: 7.25, w: 6.4, d: 5, rot: 3.12, floors: 1, style: stone, wall: '#b4ab97', hearth: 1, fire: true }
+    - { id: ms_u1, x: 8.2, z: -21.8, w: 6.2, d: 5, rot: -0.04, floors: 1, style: stone, wall: '#aba493', hearth: -1, fire: *a }
+    - { id: ms_u2, x: -1.8, z: -22.0, w: 6.0, d: 4.8, rot: 0.02, floors: 1, style: stone, wall: '#b5ad9a', hearth: 1, fire: *b }
+    - { id: ms_u3, x: -11.3, z: -21.7, w: 6.2, d: 5, rot: 0.05, floors: 1, style: stone, wall: '#a7a091', hearth: 1, fire: *c }
+  props:
+    - { k: paifang_stone, x: 23.4, z: -0.15, rot: 1.5 }
+    - { k: lion, x: 22.0, z: 3.5, rot: 1.75 }
+    - { k: lion, x: 22.2, z: -3.7, rot: 1.35, c: '#aaa494' }
+    - { k: lion, x: -4.55, z: -6.6, rot: 0.12, c: '#b8b1a0' }
+    - { k: lion, x: 0.2, z: -6.6, rot: -0.12, c: '#aea796' }
+    - { k: great_hearth, x: 2.55, z: -11.35 }
+    - { k: stone_well, x: 2.7, z: -4.4, rot: 0.3 }
+    - { k: stone_table, x: -3.0, z: 5.6 }
+    - { k: stone_stool, x: -4.2, z: 5.5 }
+    - { k: stone_stool, x: -1.9, z: 5.9 }
+    - { k: stone_bench, x: 1.2, z: 9.2, rot: 3.1416 }
+    - { k: maple, x: -4.4, z: 8.6, s: 0.8, rot: 1 }
+    - { k: mason_shed, x: -22.0, z: -9.2, rot: 0.06 }
+    - { k: stone_bench_w, x: -21.4, z: -9.8, rot: 0.06 }
+    - { k: lion_rough, x: -24.4, z: -10.2, rot: 0.3 }
+    - { k: lion_rough, x: -25.6, z: -8.6, rot: 0.9, s: 0.8, c: '#aca696' }
+    - { k: derrick, x: -26.6, z: 6.2, rot: 0.2 }
+    - { k: sledge, x: -21.6, z: 4.6, rot: 1.2 }
+    - { k: cutstone, x: -19.4, z: 7.6, rot: 0.3, n: 4 }
+    - { k: cutstone, x: -30.6, z: 8.2, rot: 1.1, n: 3 }
+    - { k: cutstone, x: -31.6, z: -13.4, rot: 0.5, n: 5 }
+    - { k: cutstone, x: -26.4, z: -17.6, rot: -0.2, n: 4 }
+    - { k: lion_row, x: -15.24, z: -15.4, rot: 1.5708 }
+    - { k: stone_stool, x: -21.6, z: -8.4 }
+    - { k: work_lion, x: -22.44, z: -8.4, rot: 1.5708 }
+    - { k: stone_stool, x: 3.6, z: -9.1 }
+    - { k: shoes, x: 9.2, z: -4.55, rot: -0.03 }
+    - { k: pull_rope, x: 5.27, z: 4.78, y: 1.62, dx: -1.12, dy: -0.36, dz: -0.76 }
+    - { k: lion_eyes, x: -33.2, z: -1.6, y: -0.12, rot: 1.5708, s: 8.8, when: { or: [&opened { quest: lion, stage: opened }, { and: [{ quest: lion, stage: unopened }, { or: [{ var: npc.shigan, value: home }, &clear { var: global.ending, value: broken }] }] }] } }
+  mists: # 灶一點著，那一戶門前的霧就退；獅子開了眼，場子裡的霧也退
+    - { spots: [[9, 0.9, -16, 6]], when: { not: { or: [*a, *clear] } } }
+    - { spots: [[-1, 1.0, -17.4, 6]], when: { not: { or: [*b, *clear] } } }
+    - { spots: [[-10, 0.9, -16.6, 6]], when: { not: { or: [*c, *clear] } } }
+    - { spots: [[-31.5, 0.9, 5.4, 7], [-29.4, 0.8, -7, 6.5], [-32.6, 1.0, -14, 7]], when: { not: { or: [*opened, *clear] } } }
+shots:
+  gate: { eye: [33, 2.4, -5.4], look: [18, 2.4, 0.4], fov: 50 }
+  square: { eye: [8.6, 3.4, 2.4], look: [-3, 2.8, -9], fov: 54 }
+  quarry: { eye: [-19.5, 5.2, 4.6], look: [-33, 7.2, -2], fov: 56 }
+  terrace: { eye: [12.4, 6.2, -14.2], look: [-6, 4.8, -20], fov: 52 }

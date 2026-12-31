@@ -1,11 +1,12 @@
 // 擺放：建築、道具、植被的位置與碰撞體積。同一份結果餵給碰撞（Space）與渲染（mesh）。
-import type { Collider, Zone } from '../data/schema.ts';
+import type { Collider, Condition, Zone } from '../data/schema.ts';
 import { Space } from './space.ts';
-import { ARENA, BRIDGE, PIER, RIVER_HALF, STEPS, fbm, riverC, roadEW, roadNS, terrainOf, trailNearest, trailX, TRAIL_ENDS, TRAIL_HALF, type Terrain } from './terrain.ts';
+import { ARENA, BRIDGE, MASON, PIER, RIVER_HALF, STEPS, brinkZ, fbm, hillFoot, riverC, roadEW, roadNS, streetZ, terrainOf, trailNearest, trailX, TRAIL_ENDS, TRAIL_HALF, type Terrain } from './terrain.ts';
 import { deckHeight, deckOf, houseColliders } from './house.ts';
+import { farHouses, masonColliders, WALLS } from './mason.ts';
 import { nextRandom } from './rng.ts';
 
-export interface Building { id: string; x: number; z: number; w: number; d: number; rot: number; floors: number; sign?: string; style?: string; door?: string; wall?: string; roof?: string; open?: boolean; /** 沒人住：窗紙破、不點燈、不冒煙 */ vacant?: boolean }
+export interface Building { id: string; x: number; z: number; w: number; d: number; rot: number; floors: number; sign?: string; style?: string; door?: string; wall?: string; roof?: string; open?: boolean; /** 沒人住：窗紙破、不點燈、不冒煙 */ vacant?: boolean; /** 石屋的簷下灶在哪一側（-1 左、1 右），以及什麼時候點著 */ hearth?: number; fire?: Condition | true; /** 山坡上的遠景，走不到 */ far?: boolean }
 export interface Prop { k: string; x: number; z: number; rot?: number; s?: number; y?: number; [extra: string]: unknown }
 export interface Plant { k: string; x: number; z: number; s: number; rot: number }
 /** 散石：i 決定形狀，sink 是埋進土裡的比例。 */
@@ -19,13 +20,15 @@ export const FOOTPRINT: Record<string, [number, number] | [number]> = {
   counter: [3.2, 0.8], table: [1.5, 1.5], table_s: [1.1, 0.8], stool: [0.26], shelf: [2.2, 0.55], shelf_tall: [1.8, 0.6], cabinet: [2.4, 0.6], herb_cabinet: [3.0, 0.6], bed: [1.5, 2.3],
   stairs: [1.5, 3.4], stove: [2.0, 1.1], screen: [2.4, 0.25], altar: [3.2, 1.1], incense: [0.6], pillar: [0.24], loom: [1.5, 1.6], chest: [0.9, 0.6],
   sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], scarecrow: [0.26], winnow: [0.34], cloth_rolls: [0.85, 0.55], campfire: [0.7], crate: [0.8, 0.8], jar_rack: [2.2, 0.55], brazier: [0.42], log: [2.0, 0.45], stump: [0.34], cairn: [0.42], signpost: [0.12], washstand: [0.3], orchid: [0.2], candle_row: [1.5, 0.4], tools_lean: [1.0, 0.42], umbrella_stand: [0.17], bamboo_pole: [0.16], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
+  lion: [0.8, 1.0], lion_rough: [0.72, 0.82], lion_cat: [0.28, 0.34], lion_row: [1.9, 0.44], work_lion: [0.62, 0.58], cutstone: [1.4, 1.62], stone_bench_w: [2.0, 0.8], sledge: [1.1, 2.3], stone_well: [1.02],
 };
 /** 由好幾件東西圍成的道具：各自的 [x, z, 半徑]，中間走得過去。 */
-const LEGS: Record<string, [number, number, number][]> = { laundry: [[-1.6, 0, 0.16], [1.6, 0, 0.16]], gate_brush: [[-1.15, 0, 0.13], [1.15, 0, 0.13]], sword_l: [[0.05, 0, 0.24]], boat: [[0, -1.8, 0.36], [0, -0.95, 0.56], [0, 0, 0.6], [0, 0.95, 0.56], [0, 1.8, 0.36]] };
+const LEGS: Record<string, [number, number, number][]> = { laundry: [[-1.6, 0, 0.16], [1.6, 0, 0.16]], gate_brush: [[-1.15, 0, 0.13], [1.15, 0, 0.13]], sword_l: [[0.05, 0, 0.24]], boat: [[0, -1.8, 0.36], [0, -0.95, 0.56], [0, 0, 0.6], [0, 0.95, 0.56], [0, 1.8, 0.36]],
+  mason_shed: [[-2.35, -1.65, 0.18], [2.35, -1.65, 0.18], [-2.35, 1.65, 0.18], [2.35, 1.65, 0.18]], derrick: [0, 1, 2].map(i => [Math.sin(i * 2.094 + 0.5) * 1.55, Math.cos(i * 2.094 + 0.5) * 1.55, 0.12]), great_hearth: [[-1.95, 1.15, 0.15], [1.95, 1.15, 0.15]], stone_well: [[-1.16, 0, 0.17], [1.16, 0, 0.17]] };
 /** 由好幾塊方形湊成的道具：各自的 [x, z, 寬, 深]。車是車斗加前面兩根車轅。 */
-const PARTS: Record<string, [number, number, number, number][]> = { cart: [[0, 0.1, 1.6, 1.76], [0, 1.62, 0.86, 1.34]] };
+const PARTS: Record<string, [number, number, number, number][]> = { cart: [[0, 0.1, 1.6, 1.76], [0, 1.62, 0.86, 1.34]], great_hearth: [[0, 0, 3.0, 1.0], [-2.35, 0.1, 0.72, 0.62]], derrick: [[0, 0, 1.0, 0.7]], paifang_stone: [[-2.75, 0, 0.86, 1.14], [2.75, 0, 0.86, 1.14]] };
 /** 樹幹離地 0.3–1.2 米的位置與粗細 [x, z, 半徑]，量自 plants.glb，單位大小是 1。樹會斜，圓心不在種下去的那一點；斜得厲害的用兩個圓。 */
-const TRUNK: Record<string, [number, number, number][]> = { tree_a: [[-0.07, -0.11, 0.37]], tree_b: [[-0.11, -0.03, 0.32]], pine_a: [[0.13, 0.03, 0.33]], pine_b: [[0.23, -0.04, 0.29]], plum: [[0.28, -0.09, 0.23]], willow: [[0.2, 0.24, 0.46]], dead_pine: [[0.32, -0.08, 0.22], [0.62, -0.18, 0.2]] };
+const TRUNK: Record<string, [number, number, number][]> = { tree_a: [[-0.07, -0.11, 0.37]], tree_b: [[-0.11, -0.03, 0.32]], pine_a: [[0.13, 0.03, 0.33]], pine_b: [[0.23, -0.04, 0.29]], plum: [[0.28, -0.09, 0.23]], willow: [[0.2, 0.24, 0.46]], dead_pine: [[0.32, -0.08, 0.22], [0.62, -0.18, 0.2]], maple: [[0.05, -0.15, 0.3], [0.12, -0.5, 0.28]] };
 /** 六種石頭離地兩成高處的外框：中心、半徑、沿哪個軸拉長多少，以及全高；尺寸量自 rocks.glb，單位大小是 1。 */
 const STONES: { c: [number, number]; r: number; along: [number, number]; y: number }[] = [
   { c: [-0.01, -0.04], r: 0.24, along: [0, 0.2], y: 0.44 }, { c: [-0.03, 0.1], r: 0.12, along: [0, 0.1], y: 0.23 }, { c: [-0.02, 0.04], r: 0.33, along: [0, 0.11], y: 0.56 },
@@ -40,13 +43,13 @@ const stonesOf = (p: Prop, i: number): Stone[] => { const s = p.s ?? 1, rot = p.
 export const SPRING: Stone[] = Array.from({ length: 6 }, (_, i) => { const a = -1.4 + i * 0.55; return { x: Math.sin(a) * 1.9 - 0.2, z: -Math.cos(a) * 1.5, i: i + 3, s: 1.8 + 0.4 * Math.sin(i * 3), rot: i, sink: 0.12 }; });
 /** 巨劍插著的亂石堆。 */
 export const GIANT: Stone[] = Array.from({ length: 7 }, (_, i) => ({ x: Math.sin(i * 0.9) * 1.5, z: Math.cos(i * 0.9) * 0.9, i, s: 1.9 - 0.12 * i, rot: i * 0.9, sink: 0.12 }));
-const TALL = new Set(['jar_rack', 'stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge']);
-const MID: Record<string, number> = { rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6 };
+const TALL = new Set(['jar_rack', 'stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'mason_shed', 'derrick', 'paifang_stone']);
+const MID: Record<string, number> = { rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6, lion: 1.65, lion_cat: 0.5, lion_row: 0.55, work_lion: 0.82, cutstone: 1.1, stone_bench_w: 0.76 };
 /** 亭子四柱離中心的距離。 */
 export const PAVILION = 1.75;
 
 const rng = (seed: number) => { const s = { s: seed >>> 0 }; return () => nextRandom(s); };
-const buildings = (z: Zone) => (z.layout.buildings ?? []) as Building[];
+const buildings = (z: Zone) => [...((z.layout.buildings ?? []) as Building[]), ...(z.kind === 'mason' ? farHouses() : [])];
 const props = (z: Zone) => (z.layout.props ?? []) as Prop[];
 
 /** 泊松式撒點：密度由遮罩控制，讓植被成群而不是均勻撒佈。 */
@@ -106,10 +109,27 @@ export function layoutOf(zoneId: string, zone: Zone): ZoneLayout {
       const d = near(x, z); if (d < rim + 0.25 || d > rim + 0.6) continue; const gx = near(x + 0.2, z) - near(x - 0.2, z), gz = near(x, z + 0.2) - near(x, z - 0.2), l = Math.hypot(gx, gz) || 1, y = terrain.ground(x - gx / l * 0.5, z - gz / l * 0.5);
       if ([0.4, 0.7, 1].some(k => Math.abs(terrain.ground(x + gx / l * k, z + gz / l * k) - y) > 0.55) || stones.some(q => Math.hypot(q.x - x, q.z - z) < 0.5 + q.s * 0.42) || hitP(x, z, 0.5)) continue; const v = h(x, z); stones.push({ x: x + gx / l * 0.25, z: z + gz / l * 0.25, i: [0, 2, 4, 5][Math.floor(v * 4)]!, s: 1.35 + 0.6 * h(z, x), rot: v * 40, sink: 0.16 });
     }
+  } else if (zone.kind === 'mason') {
+    const M = MASON; clear = (x, z, m) => {
+      if (x > -18 && x < 46 && Math.abs(z - streetZ(x)) < 2.7 + m) return false;
+      if (x > -6.6 - m && x < 4.8 + m && z > M.up.z - 1 && z < PLAZA) return false; // 灶前的小廣場與望谷的平臺
+      if (x < -16.4 + m && z > M.pit.z0 - 9 && z < M.pit.z1 + m) return false; // 採石場
+      if (x > M.up.x0 - m && x < M.up.x1 + m && z > M.up.back + 2.4 - m && z < M.up.z + m) return false; // 上頭三戶的院子
+      if (WALLS.some(w => Math.abs(x - w.x) < w.w / 2 + 0.3 + m && Math.abs(z - w.z) < w.d / 2 + 0.3 + m)) return false;
+      return !hitB(x, z, 0.9 + m) && !hitP(x, z, 0.4 + m) && !Object.values(zone.places).some(p => Math.hypot(p.pos[0] - x, p.pos[1] - z) < 0.9 + m);
+    };
+    for (const [x, z] of scatter(53, [-58, -74, 62, 46], 6400, 3.1, (x, z) => { const up = hillFoot(x) - z, dn = z - brinkZ(x); return (up > 2 || dn > 4) && steep(x, z) < 1.12 && clear(x, z, 1.1) ? Math.min(1, fbm(x * 0.13 + 5, z * 0.13) * 1.9 - 0.52) : 0; }))
+      trees.push(plant(z > 0 ? (h(x, z) < 0.6 ? 'pine_b' : 'tree_b') : h(x, z) < 0.5 ? 'pine_a' : h(x, z) < 0.88 ? 'pine_b' : 'maple', x, z, x + z, 0.85, 0.5));
+    // 出村的山路：臨谷一側擺一排路石，山腳散著滾下來的石頭
+    for (let x = 21.8; x < M.east + 12; x += 1.12) { const v = h(x, 3), z = brinkZ(x) - 0.2 + (v - 0.5) * 0.3; stones.push({ x: x + (v - 0.5) * 0.3, z, i: [0, 2, 4, 5][Math.floor(v * 4)]!, s: 1.5 + 0.8 * h(3, x), rot: v * 40, sink: 0.16 }); }
+    for (const [x, z] of scatter(59, [14, -30, 60, 4], 700, 2.6, (x, z) => { const d = hillFoot(x) - z; return d > 0.4 && d < 3.4 && steep(x, z) < 1.5 ? 0.42 : 0; })) { const t = plant('rock', x, z, x - z, 0.6, 0.9); stones.push({ x, z, i: Math.floor(t.rot * 9), s: 1.5 * t.s, rot: t.rot, sink: 0.2 }); }
+    for (const [x, z] of scatter(61, [M.pit.x + 0.6, M.pit.z0 + 0.6, -17.8, M.pit.z1 - 0.9], 900, 1.5, (x, z) => { const d = Math.min(x - M.pit.x, z - M.pit.z0, M.pit.z1 - z); return !hitP(x, z, 0.5) && Math.abs(z - M.lion.z) > 7 && d < 3.2 ? 0.35 : 0; })) { const v = h(x, z); stones.push({ x, z, i: Math.floor(v * 6), s: 0.55 + 1.1 * h(z, x) ** 2, rot: v * 40, sink: 0.14 }); }
   } else if (zone.kind === 'arena') clear = (x, z, m) => Math.hypot(x, z) > ARENA.r + m;
   return { terrain, buildings: bs, props: ps, trees, bamboo, stones, keepClear: clear };
 }
 const h = (x: number, z: number) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
+/** 小廣場一路開到臨谷矮牆前。 */
+const PLAZA = 10.4;
 const plant = (k: string, x: number, z: number, sd: number, s0: number, sv: number): Plant => ({ k, x, z, s: s0 + h(sd, x) * sv, rot: h(z, sd) * 6.283 });
 const gauss = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => { const q = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2; return q > 1.4 ? 0 : Math.min(1, 1.35 * Math.exp(-q * 1.1) - 0.2); };
 function segDist(x: number, z: number, a: readonly [number, number], b: readonly [number, number]): number {
@@ -131,6 +151,7 @@ export function spaceOf(zoneId: string, zone: Zone, layout = layoutOf(zoneId, zo
   const G = layout.terrain.ground, cs: Collider[] = [...zone.colliders, ...layout.props.flatMap(feetOf), ...layout.stones.flatMap(stoneFeet)];
   for (const b of layout.buildings) if (!b.open) cs.push(...houseColliders(b));
   for (const t of layout.trees) cs.push(...feetOf({ k: t.k, x: t.x, z: t.z, s: t.s, rot: t.rot }, 0)); // 竹子撥得開，不擋路
+  if (zone.kind === 'mason') cs.push(...masonColliders());
   if (zone.kind === 'village') for (const sx of [-1, 1]) cs.push({ box: [STEPS.x + sx * (STEPS.w / 2 + 8.52), -17.4, 16.84, 0.86], h: 3, wall: true }, { box: [STEPS.x + sx * (STEPS.w / 2 + 0.25), -15, 0.5, 5.2], h: 3 }, { box: [BRIDGE.x + sx * (BRIDGE.w / 2 + 0.1), BRIDGE.z, 0.24, BRIDGE.len], h: 1 });
   // 台基踩得上去：腳要落在磚面，邊緣留一階緩坡。
   const decks = layout.buildings.map(b => deckOf(b, G)), pv = layout.props.filter(p => p.k === 'pavilion').map(p => ({ x: p.x, z: p.z, c: Math.cos(p.rot ?? 0), s: Math.sin(p.rot ?? 0), y: G(p.x, p.z) + 0.43 })), base = layout.terrain.height;

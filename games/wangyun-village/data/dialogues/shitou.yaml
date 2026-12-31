@@ -1,0 +1,128 @@
+# 老石頭：石敢的爹，石榴的阿爺。眼睛看不見，三十二戶只有一個人的腳步聲，他頭一天就聽出來了。
+entries:
+  - { when: { and: [{ quest: lion, stage: unopened }, { var: npc.shigan, value: home }] }, node: son_back }
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { quest: stove, stage: visit }, node: visit }
+  - { when: { quest: lion, stage: return }, node: bring }
+  - { when: { quest: lion, stage: chisel }, node: waiting }
+  - { when: { quest: lion, stage: opened }, node: opened }
+  - { when: { quest: lion, stage: unopened }, node: unopened }
+  - { when: { quest: stove, stage: shared }, node: shared }
+  - { when: { quest: stove, stage: [tell, kept] }, node: known }
+  - { when: { var: npc.met_shitou, op: '>', value: 1 }, node: again }
+  - { node: first }
+nodes:
+  first:
+    lines:
+      - （鑿子停了。他沒有轉頭。）
+      - 左腳重，右腰掛著東西。鞋底的泥裡有茶葉。……望雲村那頭來的。
+      - 坐。別碰左邊那堆，剛開的口子，割手。
+    options: &hub
+      - { label: 崖上那頭獅子，是你刻的？, when: { not: { var: npc.shitou_met, value: true } }, next: lion }
+      - { label: 村裡的人呢？, when: { not: { quest: stove, stage: [tell, kept, shared] } }, next: people }
+      - { label: 獅子為什麼沒有眼睛？, when: { and: [{ quest: stove, stage: [tell, kept, shared] }, { quest: lion, stage: inactive }] }, next: eyes }
+      - { label: 石榴還活著, ink: red, when: { and: [{ var: npc.shiliu_met, value: true }, { not: { var: npc.shiliu, value: gone } }, { not: { var: npc.shitou_girl, value: true } }] }, next: girl }
+      - { label: 石榴來過望雲村，又走了, when: { and: [{ var: npc.shiliu, value: gone }, { not: { var: npc.shitou_girl, value: true } }] }, next: girl_gone }
+      - { label: 石敢守在山道上，不讓人往上走, ink: red, when: { and: [{ var: npc.met_shigan, op: '>', value: 0 }, { not: { var: npc.shigan, value: slain } }, { not: { var: npc.shigan, value: home } }, { not: { var: npc.shitou_son, value: true } }] }, next: son }
+      - { label: 石敢……死在我的劍下, ink: red, when: { and: [{ var: npc.shigan, value: slain }, { not: { var: npc.shitou_son, value: true } }] }, next: slain }
+      - { label: 走了 }
+  again: { lines: [ 又是你。左腳還是重。 ], options: *hub }
+  lion:
+    lines:
+      - 我爹起的稿，我開的荒，石敢鑿的背。他閨女在爪子底下刻了個圈，說是牠的球。
+      - 刻了四十年，就差一雙眼。……還沒到時候。
+    onEnter: [ { set_var: npc.shitou_met, value: true } ]
+    next: more
+  more: { lines: [ （鑿子又響起來，不急。） ], options: *hub }
+  people: { lines: [ 都在。你聽。, （遠處的織機響了兩聲。他嘴角動了一下。）, 張家的雞，今天叫得精神。 ], next: more }
+  visit:
+    lines:
+      - （鑿子停了。）張家老二叫你來的？
+      - （他笑了一下。）張家老二欠我三斤煙絲，見了我都繞著走。
+    options:
+      - { label: ……你早就知道了, next: know }
+      - { label: 他就是這麼說的, next: know }
+  know:
+    lines:
+      - 眼睛看不見，耳朵就多幹一份活。
+      - 三十二戶人家，只有一個人的腳步聲。左腿拖半步，下石階要喘兩回。
+      - 狗學得最像。孩子哭學得不好。孩子哭，沒有那麼長的氣。
+    options:
+      - { label: 為什麼不告訴她？, next: why }
+  why:
+    lines:
+      - 她每天得有個人可以哄。沒了這個，她那條腿，早上就不肯下床了。
+      - 我呢，每天得誇一句：張家的雞，今天叫得精神。
+      - ……她要是問你，你看著說。
+    onEnter: [ { quest_stage: [stove, tell] }, { xp: 30 }, { chronicle: 三十二戶人家，只有一個人的腳步聲。他頭一天就聽出來了。 } ]
+    next: more
+  known: { lines: [ 坐。她在東頭燒水，今天腿不疼，步子快。 ], options: *hub }
+  shared: { lines: [ 她不學狗了，自己哼了一早上的歌。, 比狗難聽。（他鑿得很輕，像是怕蓋過去。） ], options: *hub }
+  eyes:
+    lines:
+      - 獅子雕好，最後才開眼。開了眼，牠就得看著。
+      - 三十二戶都走了。叫牠看什麼？
+    options:
+      - { label: 看煙。三十二道，天天都有, next: chisel }
+      - { label: 也許還有人會回來, next: chisel }
+      - { label: 那就先空著, next: more }
+  chisel:
+    lines:
+      - （他把手裡的鑿子擱下了。）
+      - ……開眼的鑿子是另一把。細，鋼口是我爹留下的。上個月從架子上掉下去，落在南邊，吊架那一頭。
+      - 我去摸過一回。摸到一隻袖子，裡頭沒有手。
+      - 你眼睛好。霧裡要是有人招呼你，別應。
+    onEnter: [ { quest_stage: [lion, chisel] }, { set_var: npc.shitou_met, value: true } ]
+  waiting: { lines: [ 南邊，吊架再過去。聽見衣角拖地，就往亮處退。 ], options: *hub }
+  bring:
+    lines:
+      - （他接過去，拿拇指試了試刃。）是它。一點鏽都沒有。
+      - 扶我上架子。……你看得見，你告訴我。牠睜開眼，頭一樣看見的是什麼？
+    options:
+      - { label: 東邊。三十二道煙，都是直的, ink: red, effects: [{ remove_item: eye_chisel }, { quest_stage: [lion, opened] }, { add_item: stone_cat }, { xp: 80 }, { chronicle: 老石頭替獅子開了眼。牠頭一樣看見的，是煙。 }], next: open }
+      - { label: 再等等。讓牠頭一眼看見人, ink: red, effects: [{ remove_item: eye_chisel }, { quest_stage: [lion, unopened] }, { add_item: stone_cat }, { xp: 80 }, { chronicle: 獅子還沒開眼。老石頭說，等第二個人的腳步聲。 }], next: wait }
+  open:
+    lines:
+      - （叮。叮。停了一會兒，又是兩下。石屑落在你肩上。）
+      - 好了。
+      - （場子裡的霧往後退了一步，像是被誰看了一眼。）
+      - 這個給你。我爹刻的，我刻的，石敢刻的，都說是獅子。
+  wait:
+    lines:
+      - 好。四十年都等了。
+      - 鑿子擱我這兒。哪天聽見第二個人的腳步聲，我就上去。
+      - 這個給你。是獅子。……誰說不是，叫他自己來刻。
+  opened: { lines: [ 牠看著呢。我聽得出來，風到牠跟前，拐了個彎。 ], options: *hub }
+  unopened: { lines: [ （那把細鑿子橫在他膝上，沒有收起來。） ], options: *hub }
+  girl:
+    lines: [ （鑿子停了。）, ……瘦了沒有？ ]
+    options:
+      - { label: 她說，她沒餓著, next: hungry }
+      - { label: 瘦了, next: hungry }
+  hungry:
+    lines: [ 那就是餓著了。她奶奶也這樣，餓了就說不餓。, 她還刻不刻東西？ ]
+    options:
+      - { label: 刻獅子。她說像貓, next: cat }
+  cat:
+    lines: [ （他笑出聲來，笑得直咳。）, 像貓就對了。我爹當年罵我的，也是這一句。 ]
+    onEnter: [ { set_var: npc.shitou_girl, value: true }, { set_var: npc.shitou_met, value: true }, { xp: 20 } ]
+  girl_gone:
+    lines: [ ……往南？, 南邊好。南邊沒有霧。, （他摸著膝上那塊石頭，很久沒有下鑿子。） ]
+    onEnter: [ { set_var: npc.shitou_girl, value: true }, { set_var: npc.shitou_met, value: true } ]
+  son:
+    lines:
+      - ……他從小就這樣。屋頂漏雨，不補瓦，站在底下拿身子擋。
+      - 你再見著他，跟他說，灶是溫的。
+      - 別說是我說的。
+    onEnter: [ { set_var: npc.shitou_son, value: true }, { set_var: npc.shitou_met, value: true } ]
+  slain:
+    lines: [ （鑿子停了。場子裡很久沒有別的聲音。）, ……他懷裡，有沒有東西？ ]
+    options:
+      - { label: 一隻小獅子，沒刻完, next: slain2 }
+  slain2:
+    lines: [ 像貓？, （他沒有等你回答。鑿子又響起來。一下，隔很久，又一下。） ]
+    onEnter: [ { set_var: npc.shitou_son, value: true }, { set_var: npc.shitou_met, value: true }, { chronicle: 告訴了老石頭。他只問，懷裡有沒有東西。 } ]
+  son_back:
+    lines: [ 你聽。兩個人的腳步聲。, 我說話算話，那天夜裡就上去了。……牠頭一眼看見的，是那個不成器的。 ]
+    options: *hub
+  after: { lines: [ 今天的風裡，沒有水氣。, 東邊山梁上有人在走。一個，兩個……（他數得很慢，捨不得數完。） ], options: *hub }

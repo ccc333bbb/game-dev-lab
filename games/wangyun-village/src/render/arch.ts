@@ -1,16 +1,17 @@
 // 參數化中式建築：台基、柱網、枋樑、格扇、曲面瓦頂（瓦壟、瓦當、滴水、正脊垂脊、起翹）。所有尺寸以公尺計。
+import type { Condition } from '../data/schema.ts';
 import type { Building } from '../sim/layout.ts';
 import { frameOf, LEDGE, PILLAR, PLINTH, TREAD } from '../sim/house.ts';
 import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
-export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; flick?: number; pri?: number; /** 沒有看得見的燈具，不畫光暈 */ halo?: boolean }
+export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; /** 大白天剩幾成亮；不寫就是一樣亮 */ day?: number; flick?: number; pri?: number; /** 沒有看得見的燈具，不畫光暈 */ halo?: boolean; /** 只在條件成立時亮 */ on?: Condition | undefined }
 export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label' | 'ink' | 'gilt' | 'carve'; tilt?: number }
-export interface Smoke { x: number; y: number; z: number; k: number }
-export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; flames: { x: number; y: number; z: number; s: number }[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string; cut?: boolean }[]; peeks: Peek[]; /** 南窗與門：光束的起點，中心、寬、高 */ shafts: [number, number, number, number, number][] }
+export interface Smoke { x: number; y: number; z: number; k: number; on?: Condition | undefined }
+export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; flames: { x: number; y: number; z: number; s: number; on?: Condition | undefined }[]; /** 隨劇情出現的幾何 */ alts: Map<string, { on: Condition; kit: Kit }>; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string; cut?: boolean }[]; peeks: Peek[]; /** 南窗與門：光束的起點，中心、寬、高 */ shafts: [number, number, number, number, number][] }
 /** 敞開的門窗：看得進屋裡。fy 為屋內地板高。 */
 export interface Peek { x: number; y: number; z: number; rot: number; w: number; h: number; fy: number }
-export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], flames: [], cloths: [], peeks: [], shafts: [] });
+export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], flames: [], cloths: [], peeks: [], shafts: [], alts: new Map() });
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WOOD = '#6b4a35', DARK = '#4b362a';
 

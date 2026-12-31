@@ -139,11 +139,58 @@ const arena: Terrain = {
   surface: () => 'stone',
 };
 
+// ---------- 石匠村 ----------
+/** 村街分四層，由三段石階接起來，一路往西上到採石場：x0 是階腳，x1 是階頂。 */
+export const FLIGHTS = [{ x0: 13.6, x1: 11.5 }, { x0: -5.2, x1: -7.3 }, { x0: -15.1, x1: -17.2 }] as const;
+export const MASON = {
+  rise: 1.05, half: 2.5,                               // 每段石階的高與半寬
+  up: { z: -12.4, back: -25.4, x0: -15.6, x1: 12.8, y: 3.85 }, // 上頭三戶的臺地：擋土牆、後緣、東西兩端、地面高
+  stair: { x: -2.2, w: 3.2, z0: -7.5, z1: -12.3 },     // 從街上到臺地
+  pit: { x: -35.4, z0: -20, z1: 10.4, y: 3.15 },       // 採石場：西壁、北壁、臨谷的一側、地面高
+  lion: { x: -33.2, z: -1.6, s: 8.8 },                 // 崖上那尊還沒開眼的獅子
+  east: 36,                                            // 往望雲村的山路，走到這裡就換區
+};
+/** 地面在這些座標上有一道坎，網格要剛好切在兩側。 */
+export const CREASE = { x: [...FLIGHTS.flatMap(f => [f.x0, f.x0 + (f.x1 - f.x0) * 0.42, f.x0 + (f.x1 - f.x0) * 0.58, f.x1]), MASON.up.x0 - 0.16, MASON.up.x0 + 0.16, MASON.up.x1 - 0.16, MASON.up.x1 + 0.16, MASON.pit.x, MASON.pit.x - 0.3], z: [-MASON.half - 0.1, 0.02 - MASON.half, MASON.half - 0.02, MASON.half + 0.1, MASON.up.z - 0.16, MASON.up.z + 0.16, MASON.pit.z0, MASON.pit.z0 - 0.3] };
+/** 山坡上走不到的人家：[x, z, 地面高]。宅基是整平的。 */
+export const PADS: readonly (readonly [number, number, number])[] = [[7.5, -33.6, 9.6], [-3.6, -32.8, 8.9], [-13.0, -34.6, 10.4], [15.8, -36.8, 14.6], [2.4, -42.2, 16.6], [-9.4, -43.4, 17.6], [22.6, -26.8, 9.6], [25.2, -38.6, 18.4], [11.2, -48.6, 22.6], [-2.2, -52.2, 24.6], [-19.6, -46.4, 20.6], [31.4, -30.4, 13.6], [19.4, -53.4, 28.2]];
+/** 街心：村裡是直的，出了村口就繞著山腳彎過去。 */
+export const streetZ = (x: number) => (x > 21 ? -0.034 * (x - 21) ** 2 : 0);
+const cl = (v: number) => Math.max(0, Math.min(1, v));
+/** 山腳線與崖邊線：北邊過了這裡就是山，南邊過了這裡就是谷。 */
+export const hillFoot = (x: number) => { const a = MASON.up.back + (-10.8 - MASON.up.back) * smooth(12.7, 13.7, x), k = smooth(21, 25.5, x); return a + (streetZ(x) - 3.3 - a) * k; };
+export const brinkZ = (x: number) => 10.9 + (streetZ(x) + 3.6 - 10.9) * smooth(20.6, 25.5, x);
+/** 街面高：石階範圍內是斜的，兩旁是一道石坎。 */
+const levels = (x: number, z: number) => { const way = 1 - smooth(MASON.half - 0.02, MASON.half + 0.1, Math.abs(z)); let y = 0; for (const f of FLIGHTS) { const t = (f.x0 - x) / (f.x0 - f.x1); y += MASON.rise * (cl(t) * way + smooth(0.42, 0.58, t) * (1 - way)); } return y - Math.max(0, x - 23) * 0.06; };
+/** 採石壁：一階一階往上退，每階留一條窄臺。 */
+const bench = (d: number) => (d <= 0 ? 0 : 2.5 * smooth(0, 0.3, d) + 2.7 * smooth(1.7, 2.0, d) + 3.0 * smooth(3.6, 3.9, d) + 2.6 * smooth(6.2, 6.5, d) + Math.max(0, d - 6.5) * 0.62);
+function masonGround(x: number, z: number): number {
+  const M = MASON, n = fbm(x * 0.4, z * 0.4) - 0.5, way = 1 - smooth(2.2, 3.4, Math.abs(z - streetZ(x)));
+  let y = levels(x, z) + n * 0.16 * (1 - way);
+  if (x > -30 && x < 30) { const k = smooth(M.up.z + 0.16, M.up.z - 0.16, z) * smooth(M.up.x0 - 0.16, M.up.x0 + 0.16, x) * (1 - smooth(M.up.x1 - 0.16, M.up.x1 + 0.16, x)); y += (M.up.y + n * 0.1 - y) * k; }
+  { const k = smooth(M.up.z + 0.16, M.up.z - 0.16, z) * smooth(M.up.x0 + 0.16, M.up.x0 - 0.16, x); y += (M.pit.y - y) * k; } // 臺地西緣外面就是採石場
+  const slope = (d: number) => (d > 0 ? 1.55 * smooth(0, 1.0, d) + d * 0.74 + (fbm(x * 0.075 + 4, z * 0.075) - 0.42) * 9 * smooth(3, 13, d) : 0), west = 1 - smooth(-19.5, -15.7, x);
+  const h = slope(hillFoot(x) - z), pd = Math.max(M.pit.x - x, x < -15.7 ? M.pit.z0 - z : 0);
+  y += h * (1 - west) + (bench(pd) + Math.max(0, pd - 8) * 0.2 * n) * west;
+  for (const [px, pz, py] of PADS) { const d = Math.max(Math.abs(x - px) - 3.9, Math.abs(z - pz - 0.3) - 3.6); if (d < 2.4) y += (py - y) * (1 - smooth(0, 2.4, d)); }
+  const e = z - brinkZ(x) + (fbm(x * 0.3 + 9, z * 0.2) - 0.5) * 0.7; if (e > 0) y -= Math.min(30, 3.8 * smooth(0, 1.5, e) + Math.max(0, e - 1) * (0.72 + 0.5 * fbm(x * 0.12, z * 0.12 + 5)));
+  return y;
+}
+const mason: Terrain = {
+  ground: masonGround,
+  height(x, z) {
+    const M = MASON, s = M.stair; if (Math.abs(x - s.x) < s.w / 2 + 0.1 && z < s.z0 && z > s.z1 - 0.3) { const y0 = levels(x, z); return y0 + (M.up.y - y0) * cl((s.z0 - z) / (s.z0 - s.z1)); }
+    return masonGround(x, z) + (Math.abs(z) < M.half && FLIGHTS.some(f => x < f.x0 + 0.1 && x > f.x1 - 0.1) ? 0.07 : 0);
+  },
+  walkable: (x, z) => x < MASON.east + 1.5 && x > MASON.pit.x + 0.35 && z < brinkZ(x) - 0.4 && z > (x < -15.7 ? MASON.pit.z0 + 0.35 : hillFoot(x) + 0.12),
+  surface(x, z) { const s = MASON.stair; return Math.abs(z - streetZ(x)) < 2.6 && x > -18 && x < 26 || (x > -6 && x < 5 && z < 3 && z > -12.4) || (Math.abs(x - s.x) < 1.7 && z > -14) || x < -17 ? 'stone' : 'dirt'; },
+};
+
 const interior = (w: number, d: number): Terrain => ({
   ground: () => 0, height: () => 0, surface: () => 'wood',
   walkable: (x, z) => Math.abs(x) < w / 2 && Math.abs(z) < d / 2,
 });
 export function terrainOf(kind: string, size?: [number, number]): Terrain {
-  if (kind === 'village') return village; if (kind === 'trail') return trail; if (kind === 'arena') return arena;
+  if (kind === 'village') return village; if (kind === 'trail') return trail; if (kind === 'arena') return arena; if (kind === 'mason') return mason;
   return interior(size?.[0] ?? 10, size?.[1] ?? 8);
 }

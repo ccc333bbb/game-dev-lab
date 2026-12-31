@@ -4,7 +4,7 @@ import { GIANT, SPRING } from '../sim/layout.ts';
 import { Kit, S, type Surf } from './kit.ts';
 import { lantern, steps, roof, type Out } from './arch.ts';
 type V3 = readonly [number, number, number];
-export interface Ctx { out: Out; rocks: Record<string, THREE.BufferGeometry>; ground: (x: number, z: number) => number; indoor: boolean }
+export interface Ctx { out: Out; rocks: Record<string, THREE.BufferGeometry>; statues: Record<string, THREE.BufferGeometry>; ground: (x: number, z: number) => number; indoor: boolean }
 const W = '#7d5f47', W2 = '#9b7a5a', D = '#4e3829', RED = '#8a3a2a';
 const wd = (c = W, x: Partial<Surf> = {}) => S('timber', c, x), fn = (c = '#a8805c') => S('furn', c), pk = (c = W2) => S('plank', c), st = (c = '#aba79b') => S('block', c), fe = (c = '#5d5f62') => S('iron', c);
 const lampAt = (k: Kit, o: Ctx, x: number, y: number, z: number, c: string, i: number, r: number, night = true, flick = 0) => { const p = k.world(x, y, z); o.out.lamps.push({ x: p.x, y: p.y, z: p.z, c, i, r, night, flick }); };

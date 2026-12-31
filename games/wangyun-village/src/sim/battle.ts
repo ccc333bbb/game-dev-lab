@@ -109,6 +109,12 @@ export class Battle {
     a.phase = def.phases.filter(ph => a.hp / a.maxHp <= ph.below).length;
     this.foes.push(a); return a;
   }
+  /** 條件不再成立、又沒在交手的敵人退場：灶都點著了，霧就散；石敢回了家，弟兄們也走了。回傳離開的，畫面拿去淡出。 */
+  retire(): Actor[] {
+    const list = this.core.data.zones[this.zone]!.enemies, gone = this.foes.filter(f => !f.alert && f.state !== 'dead' && f.state !== 'yield' && list.some(e => e.id === f.id && e.when && !evalCondition(e.when, this.core.state)));
+    if (gone.length) this.foes = this.foes.filter(f => !gone.includes(f));
+    return gone;
+  }
   /** 存檔前把即時狀態收攏成一條 sync 命令。 */
   sync(): void {
     const enemies: Record<string, { hp: number; pos: [number, number] }> = {};

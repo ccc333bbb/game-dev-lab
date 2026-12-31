@@ -65,3 +65,23 @@ thief:
     found: { text: 告訴福伯，或者替她瞞下來, at: [fubo] }
     reported: { text: 東西還了，人也走了, end: complete }
     covered: { text: 你付了錢，福伯多找了你兩文, end: complete }
+stove:
+  name: 灶是溫的
+  giver: 灶婆婆
+  summary: 石匠村三十二口灶，天天有人點。村裡只看得見一個人。
+  stages:
+    light: { text: 替灶婆婆點上坎子上的三口灶, at: [[stove_a, npc.stove_a], [stove_b, npc.stove_b], [stove_c, npc.stove_c]], hint: 廣場北邊的石階上去就是坎子。灶冷著的時候，霧會摸過來 }
+    report: { text: 三口灶都著了，回去告訴灶婆婆, at: [zaopo] }
+    visit: { text: 去採石場，看看那個刻石頭的老頭, at: [shitou], hint: 沿街往西走到底，棚子底下。就說是張家老二叫你去的 }
+    tell: { text: 灶婆婆在等你回話, at: [zaopo] }
+    kept: { text: 你說他信了。她明天要學牛叫, end: complete }
+    shared: { text: 她知道了。灶照點，點給走的人看, end: complete }
+lion:
+  name: 開眼
+  giver: 老石頭
+  summary: 崖上的石獅刻了四十年，就差一雙眼。
+  stages:
+    chisel: { text: 找回掉在霧裡的開眼鑿, at: [eye_chisel], hint: 採石場南邊，過了吊架。霧裡有人招呼，別應 }
+    return: { text: 把開眼鑿交給老石頭, at: [shitou] }
+    opened: { text: 獅子開了眼，頭一樣看見的是煙, end: complete }
+    unopened: { text: 獅子還在等。等第二個人的腳步聲, end: complete }

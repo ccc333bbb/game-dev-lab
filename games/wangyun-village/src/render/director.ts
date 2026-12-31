@@ -11,6 +11,7 @@ import type { Assets } from './assets.ts';
 import { Body } from './body.ts';
 import { Rig } from './camera.ts';
 import { Critters } from './critters.ts';
+import type { Spot } from '../audio.ts';
 import type { Doll } from './doll.ts';
 import type { Gfx } from './gfx.ts';
 import { pickupMesh } from './pickups.ts';
@@ -22,7 +23,7 @@ import { LampPool, type Lib, loadLib, ZoneView } from './zoneview.ts';
 
 export interface FrameInput { dt: number; alpha: number; clock: number; battle: Battle | null; lock: string | null; talking: string | null; heroTalk: boolean; auto: boolean; paused: boolean; heroAct?: string | null; /** 停著模擬、但主角正走向定位 */ heroWalk?: boolean }
 interface NpcView { h: Human; x: number; z: number; face: number; vx: number; vz: number; pose: NpcPose | null; seen: boolean; /** 站在鏡頭與主角之間時變淡的程度 */ veil: number }
-type FoeView = { h: Human | Beast | null; fade: number; dead: number; /** 近身互讓時模型往外挪的量 */ px: number; pz: number };
+type FoeView = { h: Human | Beast | null; fade: number; dead: number; /** 退場：最後站的地方 */ leave?: Actor; /** 近身互讓時模型往外挪的量 */ px: number; pz: number };
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const SWORD_BY_FOE: Record<string, string> = { gu: 'gu', lu: 'lu' };
 export const FOE_MODEL: Record<string, 'human' | 'beast' | 'none'> = { wolf: 'beast', boar: 'beast', blade: 'human', archer: 'human', wraith: 'human', gu: 'human', shigan: 'human', lu: 'human', dummy: 'none' };
@@ -30,8 +31,8 @@ const PIV = new THREE.Vector3(), BODY = ['head', 'spine_03', 'pelvis'];
 const TRAILS: Record<string, [readonly [number, number, number], number]> = { slash: [[0.80, 0.86, 0.88], 0.85], slash_big: [[0.92, 0.93, 0.90], 1], thrust: [[0.85, 0.9, 0.92], 0.8], wind: [[0.62, 0.95, 0.80], 1], water: [[0.55, 0.85, 1.0], 1], fire: [[1.0, 0.55, 0.2], 1], thunder: [[0.75, 0.85, 1.0], 1], slash_cold: [[0.70, 1.0, 1.15], 1], slash_boss: [[0.80, 1.1, 1.25], 1.1], mist_blade: [[0.70, 1.0, 1.15], 1] };
 /** 四種劍意命中時的顏色。燎原每半秒燒一下，不另畫刀痕。 */
 const SKILL_C: Record<string, readonly [number, number, number]> = { wind: WIND_C, water: COLD_C, thunder: [0.72, 0.80, 1.0] };
-/** 進場景前要備妥的角色；村內其餘在背景補齊。 */
-export const CAST: Record<string, string[]> = { village: [], trail: ['wolf', 'boar', 'blade', 'archer', 'wraith', 'shigan'], arena: ['lu', 'wraith'] };
+/** 進場景前要備妥的村民：一進來就看得到、又沒幾個人的地方，不能讓人憑空冒出來。其餘在背景補齊，敵人由區域資料推得。 */
+export const CAST: Record<string, string[]> = { mason: ['zaopo', 'shitou'] };
 export class Director {
   /** 對話時補在說話者斜前方的一盞柔光，讓五官有明暗。 */ private key: Lamp = { x: 0, y: 0, z: 0, c: '#ffe0c0', i: 2.6, r: 2.6, night: false, pri: 9 };
   rig: Rig; view: ZoneView | null = null; lib!: Lib; chars!: CharLib; vfx!: Vfx; lamps!: LampPool; hero!: Human; private heroSkin = ''; npcs = new Map<string, NpcView>(); foes = new Map<string, FoeView>(); private views = new Map<string, ZoneView>(); private pick = new Map<string, THREE.Object3D>(); private cr: Critters | null = null; private prev = new Map<string, [number, number, number]>(); private heroPos = new THREE.Vector3(); private heroVel = new THREE.Vector3(); private wind = 1; private gust = 0; rain = 0; hourOverride: number | null = null; private pickKey = ''; private loading = new Set<string>(); private gearKey = ''; private inFightT = 0; private stepPh = 0; onStep: ((surface: string, run: boolean) => void) | null = null; private slow = 1; private slowT = 0; private dummyT = new Map<THREE.Mesh, number>(); quiet = false; shotHour = false; private tmp = new THREE.Vector3(); showHero = true; doll: Doll | null = null; dollOn = false;
@@ -69,7 +70,7 @@ export class Director {
     U.uHero.value.copy(this.heroPos); if (this.rig.mode === 'shot') U.uHero.value.y = -100; /* 固定機位不替主角挖開枝葉 */ this.drawCast(dt, G);
     if (!b) U.uSee.value.w = 0; const cut = !!this.rig['snap']; if (b) this.drawFoes(b, o, dt * (o.paused ? 0.0001 : this.slow), G); this.drawNpcs(core, this.hourOverride === null ? o : { ...o, clock: Math.floor(o.clock / 1440) * 1440 + this.hourOverride * 60 }, dt, G, v); this.drawPickups(core, v); this.cr?.update(dt, this.heroPos, hour, this.rain, this.gfx.camera);
     // 劍光
-    if (b && this.showHero) { this.trailOf('player', b.player, H); this.rushOf(b.player, H, hx, hy, hz, hf); for (const f of b.foes) { const q = this.foes.get(f.id); if (q?.h instanceof Human) this.trailOf(f.id, f, q.h); } this.vfx.projectiles(b.projectiles, o.paused ? 0 : o.alpha); this.vfx.hazards(b.hazards, dt); } this.vfx.seal(this.data.zones[core.state.zone]?.seal ?? null, !!b?.sealed, this.heroPos, dt); v.fog(p => !evalCondition(p.when, s), dt, !!this.rig['snap']); this.vfx.update(dt * (o.paused ? 0.2 : this.slow));
+    if (b && this.showHero) { this.trailOf('player', b.player, H); this.rushOf(b.player, H, hx, hy, hz, hf); for (const f of b.foes) { const q = this.foes.get(f.id); if (q?.h instanceof Human) this.trailOf(f.id, f, q.h); } this.vfx.projectiles(b.projectiles, o.paused ? 0 : o.alpha); this.vfx.hazards(b.hazards, dt); } this.vfx.seal(this.data.zones[core.state.zone]?.seal ?? null, !!b?.sealed, this.heroPos, dt); v.fog(p => !evalCondition(p.when, s), dt, !!this.rig['snap']); v.sync(c => evalCondition(c, s), dt, !!this.rig['snap']); this.vfx.update(dt * (o.paused ? 0.2 : this.slow));
     for (const m of v.dummies) { const k = this.dummyT.get(m) ?? 9; if (k < 2) { this.dummyT.set(m, k + dt); m.rotation.z = Math.sin(k * 26) * 0.09 * Math.exp(-k * 4.5); m.rotation.x = Math.cos(k * 21) * 0.05 * Math.exp(-k * 4.5); } }
     const lock = o.lock && b?.find(o.lock) ? this.at(o.lock, 0, new THREE.Vector3()) : null; this.rig.update(dt, this.heroPos, this.heroVel, { lock, space: v.space, ground: G, zone, fight, auto: o.auto, height: H.body.height }); const c = this.gfx.camera, follow = this.rig.mode === 'follow'; if (follow) { const near = c.position.distanceTo(this.tmp.copy(this.heroPos).setY(hy + 1.3)); H.body.root.visible = this.showHero && near > 0.45; H.body.cm.dis.value = near < 1.3 ? -3 : 0; } else H.body.cm.dis.value = 0;
     // 擋在鏡頭與主角之間的道具淡出；室內鏡頭退到牆外時，那面牆讓開
@@ -91,6 +92,8 @@ export class Director {
   private makeFoe(a: Actor): FoeView | null {
     const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0, px: 0, pz: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0, px: 0, pz: 0 };
   }
+  /** 退場的敵人在原地淡去，不憑空消失。 */
+  leave(list: Actor[]) { for (const a of list) { const q = this.foes.get(a.id); if (q?.h?.body.root.visible) q.leave = a; } }
   private drawFoes(b: Battle, o: FrameInput, dt: number, G: (x: number, z: number) => number) {
     { const f = (o.lock && b.find(o.lock)) || b.foes.filter(q => q.alert && q.kind !== 'dummy').sort((p, q) => Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z) - Math.hypot(q.x - this.heroPos.x, q.z - this.heroPos.z))[0], u = U.uSee.value, near = f && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 11; if (near) { if (u.w < 0.02) u.set(f.x, G(f.x, f.z) + 1.05, f.z, u.w); u.x += (f.x - u.x) * Math.min(1, dt * 12); u.y = G(f.x, f.z) + 1.05; u.z += (f.z - u.z) * Math.min(1, dt * 12); } u.w += ((near ? 1 : 0) - u.w) * Math.min(1, dt * 5); }
     { let i = 0; for (const f of b.foes) if (i < 6 && f.alert && f.kind !== 'dummy' && Math.hypot(f.x - this.heroPos.x, f.z - this.heroPos.z) < 14) { const u = U.uFoes.value[i++]!; if (Math.hypot(u.x - f.x, u.z - f.z) > 2) u.w = 0; u.set(f.x, 0, f.z, Math.min(1, u.w + dt * 2)); } for (; i < 6; i++) { const u = U.uFoes.value[i]!; u.w = Math.max(0, u.w - dt * 0.8); } } // 交手的地方草伏低，看得見對手的腳
@@ -99,7 +102,11 @@ export class Director {
       const d = { x: x + q.px, y, z: z + q.pz, face: f, vx: a.vx, vz: a.vz }; const nr = this.rig.mode === 'follow' ? this.gfx.camera.position.distanceTo(this.tmp.set(x, y + 1.1, z)) : 9; if (h instanceof Human) h.bare(nr < 1.7, () => h.fight(a, d, dt, G, a.alert || a.state === 'attack')); else h.fight(a, d, dt, G, a.alert || a.state === 'attack'); if (a.state === 'dead') q.dead += dt; const gone = a.state === 'dead' ? Math.max(0, (q.dead - 1.7) / 1.5) : 0, vis = Math.min(1, a.visible); q.fade += (vis - q.fade) * Math.min(1, dt * 9); const dis = Math.max(gone, 1 - q.fade), D = h instanceof Human ? h.body.cm.dis : h.dis, hit = h instanceof Human ? h.body.cm.hit : h.hit; D.value = dis > 0.02 ? Math.min(1, dis) : nr < 2.6 ? -1 : 0; hit.value.w = Math.max(0, hit.value.w - dt * 7); if (gone > 0.02 && gone < 0.9 && Math.random() < dt * 34) this.vfx.mist(x, y + 0.4, z, 1, 0.5, INK); if (a.kind === 'wraith' && a.state !== 'dead' && Math.random() < dt * 7) this.vfx.mist(x, y + 0.5 + Math.random() * 0.8, z, 1, 0.4, [0.30, 0.37, 0.41]);
       if (a.kind === 'lu' && a.phase > 0 && Math.random() < dt * 9 * a.phase) this.vfx.parts.emit(5, x + (Math.random() - 0.5) * 0.9, y + Math.random() * 1.7, z + (Math.random() - 0.5) * 0.9, 0, 0.8, 0, 0.8, 0.14, COLD_C, 0.7);
       this.yieldBody(q, a, b.player, dt);
-    } for (const [k, q] of this.foes) if (!seen.has(k)) { q.h?.dispose(); this.foes.delete(k); }
+      delete q.leave;
+    } for (const [k, q] of this.foes) if (!seen.has(k)) {
+      const a = q.leave; if (a && q.h && (q.fade -= dt * 0.8) > 0) { const y = G(a.x, a.z); (q.h instanceof Human ? q.h.body.cm.dis : q.h.dis).value = 1 - q.fade; q.h.fight(a, { x: a.x, y, z: a.z, face: a.face, vx: 0, vz: 0 }, dt, G, false); if (Math.random() < dt * 26) this.vfx.mist(a.x, y + 0.4 + Math.random() * 0.9, a.z, 1, 0.5, a.kind === 'wraith' ? [0.30, 0.37, 0.41] : INK); continue; }
+      q.h?.dispose(); this.foes.delete(k);
+    }
   }
   /** 近身時雙方彎腰、突進，軀幹會插進對方身體：量胸、頭、骨盆的水平距離，不夠就把對手的模型往外讓一點（只動畫面，不動判定）。 */
   private yieldBody(q: { h: unknown; px: number; pz: number }, a: Actor, p: Actor, dt: number) {
@@ -139,6 +146,8 @@ export class Director {
   at(id: string, k: number, out: THREE.Vector3): THREE.Vector3 { const f = this.foes.get(id)?.h ?? this.npcs.get(id)?.h ?? (id === 'player' ? this.hero : null); if (!f) return out.copy(this.heroPos); out.copy(f.body.root.position); const h = f instanceof Human ? f.body.height : 0.95; out.y += h * k; return out; }
   headOf(id: string): THREE.Vector3 | null { const h = id === 'player' ? this.hero : (this.npcs.get(id)?.h ?? this.foes.get(id)?.h); return h instanceof Human ? h.head(new THREE.Vector3()) : null; }
   project(p: THREE.Vector3): { x: number; y: number; on: boolean; d: number } { const c = this.gfx.camera, d = p.distanceTo(c.position), q = this.tmp.copy(p).project(c); return { x: (q.x * 0.5 + 0.5) * this.gfx.w, y: (-q.y * 0.5 + 0.5) * this.gfx.h, on: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1, d }; }
+  /** 看得見的村民正弄出什麼聲響。 */
+  sounds(talking: string | null): Spot[] { const o: Spot[] = []; for (const [id, n] of this.npcs) { if (!n.seen || !n.pose || n.pose.moving || id === talking) continue; if (n.pose.act === 'carve') o.push({ k: 'chisel', x: n.x, z: n.z }); else if (n.pose.place.endsWith('rope_side')) o.push({ k: 'loom', x: n.x, z: n.z + 1.6 }); } return o; }
   npcAt(id: string) { const n = this.npcs.get(id); return n?.seen && n.h.body.root.visible ? n : null; }
   get heroAt() { return this.heroPos; }
   // ---------- 戰鬥事件 → 打擊感 ----------
