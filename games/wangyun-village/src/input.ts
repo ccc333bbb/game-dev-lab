@@ -25,7 +25,7 @@ export class Input {
   private locked = false; private noLock = false; private drag: { x: number; y: number; t: number; far: number } | null = null; private mguard = false;
   private padPrev: boolean[] = [];
 
-  constructor(private el: HTMLElement) { this.device_(); this.keyboard(); this.mouse(); this.touch(); }
+  constructor(private el: HTMLElement) { this.device_(); this.keyboard(); this.mouse(); this.touch(); this.second(); }
 
   // ---------- 裝置判定 ----------
   /** 換成這種裝置的提示與介面。 */
@@ -66,14 +66,24 @@ export class Input {
   // ---------- 觸控 ----------
   private touch() {
     const el = this.el, each = (e: TouchEvent, f: (t: Touch) => void) => Array.from(e.changedTouches).forEach(f);
-    el.addEventListener('touchstart', e => { e.preventDefault(); if (!this.active) return; each(e, t => { if (t.clientX < innerWidth * LEFT && !this.stick) { this.stick = { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }; this.onStick?.(this.stick); } else if (!this.cam) this.cam = { id: t.identifier, x: t.clientX, y: t.clientY }; }); }, { passive: false });
+    /** 左邊歸搖桿，右邊歸視角。對話或選單關掉時拇指還在畫面上，動一下就接著用，不必抬起來重按。 */
+    const grab = (t: Touch) => { if (!this.active) return; if (t.clientX < innerWidth * LEFT && !this.stick) { this.stick = { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }; this.onStick?.(this.stick); } else if (!this.cam) this.cam = { id: t.identifier, x: t.clientX, y: t.clientY }; };
+    el.addEventListener('touchstart', e => { e.preventDefault(); each(e, grab); }, { passive: false });
     el.addEventListener('touchmove', e => { e.preventDefault(); each(e, t => {
       const s = this.stick, c = this.cam;
       if (s && t.identifier === s.id) { let dx = t.clientX - s.x, dy = t.clientY - s.y; const l = Math.hypot(dx, dy); /* 拖過頭時底盤跟著手指走，反向時才不用先拖回來 */ if (l > R) { s.x += dx * (1 - R / l) * 0.6; s.y += dy * (1 - R / l) * 0.6; dx *= R / l; dy *= R / l; } s.dx = dx / R; s.dy = dy / R; this.onStick?.(s); }
       else if (c && t.identifier === c.id) { this.look[0] += (t.clientX - c.x) * LOOK.touch[0]; this.look[1] += (t.clientY - c.y) * LOOK.touch[1]; c.x = t.clientX; c.y = t.clientY; }
+      else grab(t);
     }); }, { passive: false });
     const end = (e: TouchEvent) => each(e, t => { if (this.stick?.id === t.identifier) { this.stick = null; this.onStick?.(null); } if (this.cam?.id === t.identifier) this.cam = null; });
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  }
+  /** 左手拇指還按著搖桿時，瀏覽器不替另一根手指送出 click；互動提示、對話選項、「重來」都靠 click，在這裡補上。只有一根手指時照瀏覽器原樣。 */
+  private second() {
+    const down = new Map<number, Touch>(); let many = false;
+    addEventListener('touchstart', e => { many = e.touches.length > 1; if (!e.defaultPrevented) for (const t of Array.from(e.changedTouches)) down.set(t.identifier, t); }, { passive: true });
+    const up = (e: TouchEvent) => { for (const t of Array.from(e.changedTouches)) { const s = down.get(t.identifier); down.delete(t.identifier); if (!s || !many || e.type !== 'touchend' || Math.hypot(t.clientX - s.clientX, t.clientY - s.clientY) > 12) continue; e.preventDefault(); (s.target as HTMLElement).click?.(); } };
+    addEventListener('touchend', up, { passive: false }); addEventListener('touchcancel', up);
   }
 
   /** 觸控按鈕與自動化測試從這裡進。 */

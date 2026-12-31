@@ -22,6 +22,23 @@ describe('方向', () => {
     finger('touchend', 1, 200, 246); expect(axes().map(Math.abs)).toEqual([0, 0]); finger('touchstart', 2, 200, 300); finger('touchmove', 2, 227, 300); const half = axes()[0]!; expect(half).toBeGreaterThan(0.3); expect(half).toBeLessThan(0.6);
   });
 });
+describe('兩根手指', () => {
+  // 按鈕上的觸控會冒泡到 window；touches 是畫面上所有手指
+  const press = (type: string, t: { identifier: number; clientX: number; clientY: number; target: object }, n: number) => fire(win, type, { changedTouches: [t], touches: Array.from({ length: n }) });
+  const button = () => { let n = 0; return { click: () => { n++; }, get n() { return n; } }; }, at = (target: object, x = 700) => ({ identifier: 2, clientX: x, clientY: 200, target });
+  it('左手還推著搖桿，右手點提示照樣有反應；搖桿不斷', () => {
+    finger('touchstart', 1, 200, 300); finger('touchmove', 1, 254, 300); const b = button(); press('touchstart', at(b), 2); const e = press('touchend', at(b), 1); expect(b.n).toBe(1); expect(e.defaultPrevented, '不讓瀏覽器再補一次').toBe(true); expect(axes()[0]).toBeCloseTo(1, 1);
+  });
+  it('只有一根手指時交給瀏覽器，不會點兩下', () => { const b = button(); press('touchstart', at(b), 1); const e = press('touchend', at(b), 0); expect(b.n).toBe(0); expect(e.defaultPrevented).toBe(false); });
+  it('滑過去的不算點；已經有人接手的按鈕不重複觸發', () => {
+    const b = button(); press('touchstart', at(b), 2); press('touchend', at(b, 760), 1); expect(b.n).toBe(0);
+    const c = button(), own = Object.assign(new Event('touchstart', { cancelable: true }), { changedTouches: [at(c)], touches: [0, 0] }); own.preventDefault(); win.dispatchEvent(own); press('touchend', at(c), 1); expect(c.n).toBe(0);
+  });
+  it('對話結束時拇指還在畫面上：動一下就接著走，不必抬起來重按', () => {
+    finger('touchstart', 1, 200, 300); finger('touchmove', 1, 254, 300); input.active = false; input.release(); finger('touchmove', 1, 256, 300); expect(axes().map(Math.abs), '對話中不動').toEqual([0, 0]);
+    input.active = true; finger('touchmove', 1, 258, 300); finger('touchmove', 1, 312, 300); expect(axes()[0]).toBeCloseTo(1, 1); finger('touchend', 1, 312, 300); expect(axes().map(Math.abs)).toEqual([0, 0]);
+  });
+});
 describe('死區', () => {
   it('死區內歸零，出死區從零連續爬升，方向不變', () => {
     expect(shape(0.1, 0.05, 0.14)).toEqual([0, 0]); let last = 0; for (let m = 0.15; m <= 1; m += 0.01) { const [x, y] = shape(m * 0.6, m * 0.8, 0.14), l = Math.hypot(x, y); expect(l - last).toBeLessThan(0.03); expect(l - last).toBeGreaterThan(-1e-9); if (l) expect(x / l).toBeCloseTo(0.6, 6); last = l; } expect(last).toBeCloseTo(1, 6);
