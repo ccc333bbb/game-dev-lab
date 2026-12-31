@@ -30,6 +30,11 @@ describe('箭頭帶路', () => {
     const z = DATA.zones.village!, s = spaceOf('village', z), g = new Guide(s, z.bounds), [x, y] = z.places.f1!.pos; ready(g, x, y); const w = g.lead(-14, 8, x, y), line = Math.hypot(x + 14, y - 8);
     expect(w.d).toBeGreaterThan(line * 1.05); expect(Math.hypot(w.x - x, w.z - y)).toBeGreaterThan(5); expect(s.clear(-14, 8, w.x, w.z)).toBe(true);
   });
+  it('路程一算到腳下就先用，不必等整張圖算完，指的路也一樣', () => {
+    const z = DATA.zones.village!, s = spaceOf('village', z), a = new Guide(s, z.bounds), b = new Guide(s, z.bounds), [x, y] = z.places.f1!.pos; ready(b, x, y); const end = b.lead(-14, 8, x, y);
+    let n = 0, w = a.step(-14, 8, x, y, 1 / 60); while (w.x === x && w.z === y && n < 200) { n++; w = a.step(-14, 8, x, y, 1 / 60); }
+    expect(n).toBeLessThan(80); expect(Math.hypot(w.x - end.x, w.z - end.z)).toBeLessThan(0.7); expect(Math.abs(w.d - end.d)).toBeLessThan(1);
+  });
   it('中間沒有東西擋著，就直直指過去', () => { const s = new Space([], () => 0, () => true), g = new Guide(s, [-20, -20, 20, 20]); ready(g, 10, 4); expect(g.lead(-9, -3, 10, 4)).toEqual({ x: 10, z: 4, d: Math.hypot(19, 7) }); });
   it('去處走遠了才重算；算好以前照舊的指，不會停擺', () => {
     const s = new Space([{ box: [0, 0, 1, 12] }], () => 0, () => true), g = new Guide(s, [-20, -20, 20, 20]); ready(g, 8, 0); const a = g.lead(-8, 0, 8, 0); expect(Math.abs(a.z)).toBeGreaterThan(5);

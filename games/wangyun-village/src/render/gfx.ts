@@ -29,6 +29,8 @@ export class Gfx {
     let m = this.mats[key]; if (!m) { m = this.mats[key] = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 v; ${frag}`, uniforms: Object.fromEntries(Object.keys(u).map(k => [k, { value: null }])), depthTest: false, depthWrite: false, blending: blend ? THREE.AdditiveBlending : THREE.NoBlending, transparent: blend, toneMapped: false }); }
     for (const k in u) m.uniforms[k]!.value = u[k]; this.quad.material = m; const r = this.renderer; r.setRenderTarget(target); const ac = r.autoClear; r.autoClear = false; r.render(this.qs, this.qc); r.autoClear = ac;
   }
+  /** 把一個場景用得到的著色器先交代下去編，連還沒露面、還沒轉到鏡頭裡的也算。只交代、不等：瀏覽器會在背景編，真的畫到時才需要它編完。 */
+  compile(q: { scene: THREE.Scene; camera: THREE.Camera } = this) { this.renderer.setRenderTarget(this.rt); this.renderer.compile(q.scene, q.camera); }
   /** plain：影棚模式（裝備欄紙娃娃），換場景與機位、不走體積光與天色。 */
   render(plain?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; mood: Pick<Sky['mood'], 'lift' | 'gain' | 'exp' | 'sat'> }) {
     const r = this.renderer, S = this.spec, cam = plain?.camera ?? this.camera; r.info.reset(); cam.updateMatrixWorld(); U.uEye.value.setFromMatrixPosition(cam.matrixWorld);

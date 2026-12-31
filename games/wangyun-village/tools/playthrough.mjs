@@ -2,14 +2,15 @@
 //   npm run build && npm run play -- [--touch | --pad] [--portrait] [--ending broken|guard|oath] [--sides] [--shots 目錄]
 //   --portrait 直拿手機（390×844，一律觸控）
 //   --sides 連支線一起跑（試劍、雲霧茶、石匠村兩條）；--from mason 只跑石匠村、--from arena 只跑劍塚，除錯用，不算通關
-// 時間以固定步長快轉（容器沒有顯示卡），輸入事件與玩家相同；最後驗證存檔、讀檔與命令重播。
+// 時間以固定步長快轉（容器沒有顯示卡），輸入事件與玩家相同；最後驗證存檔、讀檔與命令重播，並查動作當下有沒有現編著色器（shaders.js）。
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { open, serve } from './browser.mjs';
 
 const arg = k => { const i = process.argv.indexOf('--' + k); return i < 0 ? null : (process.argv[i + 1] ?? ''); }, has = k => process.argv.includes('--' + k);
 const tall = has('portrait'), touch = tall || has('touch'), joy = has('pad'), ending = arg('ending') ?? 'broken', sides = has('sides'), shots = arg('shots'); if (shots) mkdirSync(shots, { recursive: true });
 const W = tall ? 390 : touch ? 844 : 1280, H = tall ? 844 : touch ? 390 : 720, srv = await serve(), { browser, context, page, errors } = await open({ width: W, height: H, touch }); const t0 = Date.now(), log = [], say = s => { log.push(s); console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s] ${s}`); };
-const cdp = touch ? await context.newCDPSession(page) : null; const sleep = ms => page.waitForTimeout(ms); let code = 0, n = 0;
+await page.addInitScript({ path: fileURLToPath(new URL('shaders.js', import.meta.url)) }); const cdp = touch ? await context.newCDPSession(page) : null; const sleep = ms => page.waitForTimeout(ms); let code = 0, n = 0;
 const ev = (f, a) => page.evaluate(f, a), step = (k = 1, dt = 1 / 30) => ev(([k, dt]) => window.__wy.step(dt, k, false), [k, dt]);
 const snap = async name => { if (!shots) return; await ev(() => window.__wy.step(1 / 60, 1, true)); await page.screenshot({ path: `${shots}/${String(++n).padStart(2, '0')}_${name}.png` }); };
 /** 對話一開口就拍，鏡頭還停在半路、人也還沒轉過來；等一秒，鏡頭直接到位。 */
@@ -104,4 +105,5 @@ try {
   const rep = await ev(() => { const g = window.__wy.game, d = JSON.parse(JSON.stringify(g.core.save('驗證'))); const r = g.core.constructor.replay(g.data, d); return { ok: r.ok, n: d.log?.length ?? 0, level: g.core.state.level, min: Math.round(g.core.state.playSeconds / 60) }; }); if (from) say('（略過前段時直接改了狀態，命令重播不比對）'); else if (!rep.ok) throw new Error('重播不一致'); else say(`命令重播一致（${rep.n} 筆，第 ${rep.level} 重，行走 ${rep.min} 分鐘）`);
   for (let i = 0; i < 160; i++) { await sleep(150); await step(2); const s = await state(); if (s.mode === 'title') break; if (s.mode === 'pages') { if (i === 8) { if (shots) await sleep(1800); await snap('ending'); } if (touch) await page.touchscreen.tap(W / 2, H / 2); else if (joy) await btn('dodge'); else await page.keyboard.press('Space'); await step(1); } if (await page.locator('.cred').count()) { await snap('credits'); if (touch) await page.touchscreen.tap(W / 2, H / 2); else if (joy) await btn('back'); else await page.keyboard.press('Escape'); } } if ((await state()).mode !== 'title') throw new Error('沒有回到標題'); await snap('title_end'); say(`通關完成：倒下 ${deaths} 次，戰鬥 ${stat.fights} 場`);
 } catch (e) { if (e.message !== '到此為止') { code = 1; say('失敗：' + e.message + '\n' + (e.stack ?? '').split('\n').slice(1, 4).join('\n')); say(JSON.stringify(await state().catch(() => null))); say('最後的命令 ' + JSON.stringify(await ev(() => window.__wy.game.core.save().log?.slice(-14)).catch(() => null))); await page.screenshot({ path: (shots ?? (mkdirSync('shots', { recursive: true }), 'shots')) + '/fail.png' }).catch(() => 0); } }
+{ const q = await ev(() => window.__shaders).catch(() => null); if (q) { say(`動作當下才編的著色器 ${q.open.length} 個（黑幕下另編 ${q.shut} 個）`); for (const x of q.open) say('　' + x); if (q.open.length) code = 1; } }
 if (errors.length) { code = 1; say(`瀏覽器主控台有 ${errors.length} 則錯誤`); } if (shots) writeFileSync(shots + '/log.txt', log.join('\n')); await browser.close(); srv.stop(); process.exit(code);

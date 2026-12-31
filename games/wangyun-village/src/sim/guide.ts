@@ -38,18 +38,19 @@ export class Guide {
   private way = { x: 0, z: 0, d: 0 }; private wait = 0;
   /** 每一幀問一次：人在 (x,z)、要去 (gx,gz)，箭頭該指哪一點、還有幾公尺。隔零點二秒、或快走到上一個點時才重看。 */
   step(x: number, z: number, gx: number, gz: number, dt: number): { x: number; z: number; d: number } {
-    this.aim(gx, gz); this.work(600); if ((this.wait -= dt) <= 0 || Math.hypot(this.way.x - x, this.way.z - z) < 0.6) { this.wait = 0.2; this.way = this.lead(x, z, gx, gz); } return this.way;
+    this.aim(gx, gz); this.work(600); const f = this.next; if (f && f !== this.field && this.round(x, z, 1.5).some(([k]) => f.far[k]! < f.q - 1)) { this.field = f; this.wait = 0; } // 路程算到腳下了就先用，更遠的慢慢補
+    if ((this.wait -= dt) <= 0 || Math.hypot(this.way.x - x, this.way.z - z) < 0.6) { this.wait = 0.2; this.way = this.lead(x, z, gx, gz); } return this.way;
   }
   /** 定下去處。換了地方、或對方走開了才重算；算好之前先用舊的那份。 */
   aim(x: number, z: number): void {
     const off = (f: Field | null) => (f ? Math.hypot(f.x - x, f.z - z) : Infinity); if (this.next ? off(this.next) < 6 : off(this.field) < 1) return;
     const f: Field = this.next = { x, z, far: new Float32Array(this.kind.length).fill(Infinity), bins: [], q: 0 }; for (const [k, d] of this.round(x, z, NEAR)) { f.far[k] = d; (f.bins[Math.floor(d)] ??= []).push(k); }
   }
-  /** 往外多算 n 格。每一幀算一點，不會頓。 */
+  /** 往外多算 n 格。每一幀算一點，不會頓；第一次探的格子要四處碰碰看，一格當三格算。 */
   work(n: number): void {
     const f = this.next; if (!f) return; const { far, bins } = f;
     for (; f.q < bins.length; f.q++) for (const b = bins[f.q] ?? []; b.length;) {
-      const k = b.pop()!, d = far[k]!; if (Math.floor(d) !== f.q) continue; this.each(k, (m, c) => { if (d + c < far[m]! - 1e-4) { far[m] = d + c; (bins[Math.floor(d + c)] ??= []).push(m); } }); if (--n <= 0) return;
+      const k = b.pop()!, d = far[k]!; if (Math.floor(d) !== f.q) continue; n -= this.link[k]! < 0 ? 3 : 1; this.each(k, (m, c) => { if (d + c < far[m]! - 1e-4) { far[m] = d + c; (bins[Math.floor(d + c)] ??= []).push(m); } }); if (n <= 0) return;
     }
     this.field = f; this.next = null;
   }

@@ -1,0 +1,25 @@
+// 配樂排程：沒有聲音可聽，改查「每個音都在響之前就接好」與「每格接幾個」。假的音訊環境只記下誰在什麼時候被叫起來。
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GameAudio } from '../src/audio.ts';
+import { DEFAULTS } from '../src/save.ts';
+
+const real = (globalThis as { AudioContext?: unknown }).AudioContext; let now = 0, starts: number[] = [], strings = 0;
+class Fake {
+  state = 'running'; sampleRate = 44100; destination = {}; get currentTime() { return now; }
+  private node(): unknown { const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }), n: Record<string, unknown> = { connect: (x: unknown) => x, disconnect() {}, stop() {}, start: (t = 0) => void starts.push(t - now) }; for (const k of ['gain', 'frequency', 'Q', 'pan', 'detune', 'playbackRate', 'threshold', 'ratio', 'attack', 'release']) n[k] = param(); return n; }
+  createGain() { return this.node(); } createDynamicsCompressor() { return this.node(); } createConvolver() { return this.node(); } createOscillator() { return this.node(); } createBufferSource() { return this.node(); } createBiquadFilter() { return this.node(); } createStereoPanner() { return this.node(); }
+  createBuffer(ch: number, n: number, sampleRate: number) { if (ch === 1 && n !== 44100 * 3) strings++; const d = Array.from({ length: ch }, () => new Float32Array(n)); return { sampleRate, length: n, getChannelData: (i: number) => d[i]! }; }
+  suspend() {} resume() {}
+}
+beforeAll(() => { (globalThis as { AudioContext?: unknown }).AudioContext = Fake; }); afterAll(() => { (globalThis as { AudioContext?: unknown }).AudioContext = real; });
+/** 用固定的每秒格數跑一段，回傳最晚接的音差多少秒，以及單格最多接幾個音源。 */
+const run = (music: string, kind: string, sec: number, fps: number, fight: (t: number) => boolean) => {
+  now = 0; const a = new GameAudio(); a.volumes(DEFAULTS); a.scene(music, 'village', kind); a.unlock(); let late = 9, most = 0, first = 0; const dt = 1 / fps;
+  for (let i = 0; i < sec * fps; i++) { starts = []; a.update(dt, { hour: 12, rain: 1, combat: fight(now), boss: kind === 'arena' && fight(now), indoor: true, wind: 1, pos: { x: 0, y: 0, z: 90 } as never, yaw: 0, spots: [] }); if (i) { for (const s of starts) late = Math.min(late, s); most = Math.max(most, starts.length); } else first = starts.length; now += dt; }
+  return { late, most, first };
+};
+describe('配樂排程', () => {
+  it('每秒 60、30、20 格都趕在音響起之前接好，開打換曲也一樣', () => { for (const fps of [60, 30, 20]) for (const [m, k] of [['village', 'village'], ['trail', 'trail'], ['boss', 'arena'], ['mason', 'mason']] as const) { const r = run(m, k, 40, fps, t => t > 14 && t < 30); expect(r.late, `${m} 每秒 ${fps} 格`).toBeGreaterThanOrEqual(-0.02); } });
+  it('一小節的音分到好幾格去接，不擠在同一格', () => { for (const [m, k] of [['trail', 'trail'], ['boss', 'arena']] as const) { const r = run(m, k, 60, 60, t => t > 8); expect(r.most, m).toBeLessThan(24); } });
+  it('弦音在要彈之前就趁空檔算好', () => { strings = 0; now = 0; const a = new GameAudio(); a.volumes(DEFAULTS); a.scene('trail', 'trail', 'trail'); a.unlock(); const s = { hour: 12, rain: 0, boss: false, indoor: true, wind: 1, pos: { x: 0, y: 0, z: 90 } as never, yaw: 0, spots: [] }; for (let i = 0; i < 900; i++) { a.update(1 / 60, { ...s, combat: false }); now += 1 / 60; } const ready = strings; expect(ready).toBeGreaterThan(10); for (let i = 0; i < 3600; i++) { a.update(1 / 60, { ...s, combat: true }); now += 1 / 60; } expect(strings).toBe(ready); });
+});

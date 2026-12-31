@@ -25,20 +25,20 @@ void main(){ float kd=floor(vC.b*255./16.+.01); if((kd==2.||kd==10.)&&vT.x>=0.&&
 interface Shade { m: THREE.SkinnedMesh; sk: THREE.Skeleton; mat: THREE.ShaderMaterial; t: number; dur: number }
 
 export class Ghosts {
-  group = new THREE.Group(); private pool: Shade[] = [];
+  group = new THREE.Group(); private pool: Shade[] = []; /** 收回來的材質：丟掉的話，編好的著色器也跟著沒了，下一次流光得重編。 */ private mats: THREE.ShaderMaterial[] = [];
   /** 留下此刻的樣子。骨架矩陣只抄一次，之後本尊怎麼動都不影響它。 */
   snap(b: Body, c: readonly [number, number, number], al: number, dur: number) {
     const src = b.lod0, sk0 = src.skeleton; let s = this.pool.find(x => x.t >= x.dur && x.m.geometry === src.geometry);
     if (!s) {
-      const sk = new THREE.Skeleton(sk0.bones, sk0.boneInverses); sk.update = () => undefined; sk.computeBoneTexture(); const cm = b.cm;
-      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, vertexShader: VS, fragmentShader: FS,
-        uniforms: { ...U, tAtlas: { value: b.atlas }, uC: { value: new THREE.Vector4() }, uT: { value: 0 }, uFoot: { value: 0 }, uLeg: { value: new Float32Array(24) }, uLegR: cm.legR, uFwd: { value: new THREE.Vector3() }, uSit: { value: 0 }, uRobe: { value: 0 } } as never });
+      const sk = new THREE.Skeleton(sk0.bones, sk0.boneInverses); sk.update = () => undefined; sk.computeBoneTexture();
+      const mat = this.mats.pop() ?? new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, vertexShader: VS, fragmentShader: FS,
+        uniforms: { ...U, tAtlas: { value: null }, uC: { value: new THREE.Vector4() }, uT: { value: 0 }, uFoot: { value: 0 }, uLeg: { value: new Float32Array(24) }, uLegR: { value: null }, uFwd: { value: new THREE.Vector3() }, uSit: { value: 0 }, uRobe: { value: 0 } } as never });
       const m = new THREE.SkinnedMesh(src.geometry, mat); m.skeleton = sk; m.bindMatrix.copy(src.bindMatrix); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 7; s = { m, sk, mat, t: 9, dur: 0 }; this.pool.push(s); this.group.add(m);
     }
     s.m.matrixWorld.copy(src.matrixWorld); s.m.bindMatrixInverse.copy(src.bindMatrixInverse); sk0.update(); s.sk.boneMatrices!.set(sk0.boneMatrices!); s.sk.boneTexture!.needsUpdate = true;
-    const u = s.mat.uniforms; (u.uC!.value as THREE.Vector4).set(c[0], c[1], c[2], al); (u.uLeg!.value as Float32Array).set(b.cm.leg.value); (u.uFwd!.value as THREE.Vector3).copy(b.cm.fwd.value); u.uFoot!.value = b.root.position.y; u.uT!.value = 0; s.t = 0; s.dur = dur; s.m.visible = true;
+    const u = s.mat.uniforms; u.tAtlas!.value = b.atlas; u.uLegR!.value = b.cm.legR.value; (u.uC!.value as THREE.Vector4).set(c[0], c[1], c[2], al); (u.uLeg!.value as Float32Array).set(b.cm.leg.value); (u.uFwd!.value as THREE.Vector3).copy(b.cm.fwd.value); u.uFoot!.value = b.root.position.y; u.uT!.value = 0; s.t = 0; s.dur = dur; s.m.visible = true;
   }
   update(dt: number) { for (const s of this.pool) { if (!s.m.visible) continue; s.t += dt; s.mat.uniforms.uT!.value = Math.min(1, s.t / s.dur); if (s.t >= s.dur) s.m.visible = false; } }
   /** 換場景或換衣服時全部收掉。 */
-  clear() { for (const s of this.pool) { s.m.removeFromParent(); s.mat.dispose(); s.sk.dispose(); } this.pool = []; }
+  clear() { for (const s of this.pool) { s.m.removeFromParent(); s.sk.dispose(); this.mats.push(s.mat); } this.pool = []; }
 }

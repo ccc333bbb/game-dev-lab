@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Zone } from '../data/schema.ts';
 import type { Plant, ZoneLayout } from '../sim/layout.ts';
-import { fbm, trailNearest } from '../sim/terrain.ts';
+import { fbm } from '../sim/terrain.ts';
 import { LAYER } from './layers.ts';
 import { patch, U } from './shared.ts';
 import { TILE_PARS } from './tilemat.ts';
@@ -65,8 +65,13 @@ const VA = new THREE.Vector3(), VB = new THREE.Vector3(), VC = new THREE.Vector3
 type Mats = ReturnType<typeof leafMaterials> & { trunk: THREE.MeshStandardMaterial };
 export interface Item { sp: string; x: number; y: number; z: number; s: number; rot: number; tx: number; tz: number }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
+/** 一格（六公尺見方）草花種到哪裡了：第幾株、亂數走到哪。 */
+interface Bed { cx: number; cz: number; i: number; s: number; out: Item[] }
+const PLOT = 6, plotKey = (cx: number, cz: number) => (cx + 4096) * 8192 + cz + 4096;
+/** 由近到遠的四周各格。 */
+const AROUND = Array.from({ length: 169 }, (_, i) => [Math.floor(i / 13) - 6, i % 13 - 6] as const).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 export class Flora {
-  group = new THREE.Group(); private pools = new Map<string, Pool>(); trees: Tree[] = []; private boles: Tree[] = []; private cells = new Map<string, Item[]>(); private last = new THREE.Vector3(1e9, 0, 0); private fr = new THREE.Frustum(); private lastDir = new THREE.Vector3(); private sph = new THREE.Sphere();
+  group = new THREE.Group(); private pools = new Map<string, Pool>(); trees: Tree[] = []; private boles: Tree[] = []; private cells = new Map<number, Item[]>(); private bed: Bed | null = null; private full = -1; /** 眼前還沒種到的格子，近的排在最後（先拿） */ private want: { cx: number; cz: number }[] = []; private last = new THREE.Vector3(1e9, 0, 0); private fr = new THREE.Frustum(); private lastDir = new THREE.Vector3(); private sph = new THREE.Sphere();
   constructor(private sp: Record<string, Species>, private mats: Mats, private spec: () => TierSpec, private zone: Zone, private lay: ZoneLayout, private seed = 1) {}
   private pool(key: string, geo: THREE.BufferGeometry, mat: THREE.Material, cap: number, cast: boolean): Pool { let p = this.pools.get(key); if (!p) { const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; if (mat !== this.mats.trunk) im.customDepthMaterial = this.mats.depth; else { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); } im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(im); p = { mesh: im, n: 0 }; this.pools.set(key, p); } return p; }
   static mat(i: Item, m = new THREE.Matrix4()) { return m.compose(P.set(i.x, i.y, i.z), Q.setFromEuler(E.set(i.tx, i.rot, i.tz)), SC.set(i.s, i.s, i.s)); }
@@ -82,26 +87,38 @@ export class Flora {
   /** 樹根落在腳下最低的一側，斜坡與崖壁上才不會露出平切的樹腳。 */
   private root(x: number, z: number, s: number) { const G = this.lay.terrain.ground, c = G(x, z), r = 0.42 * s; return Math.max(c - 1.1, Math.min(c, G(x + r, z), G(x - r, z), G(x, z + r), G(x, z - r))); }
   plant(p: Plant, sp: string, sink = 0.05) { this.add({ sp, x: p.x, y: this.root(p.x, p.z, p.s) - sink, z: p.z, s: p.s, rot: p.rot, tx: Math.sin(p.rot * 7) * 0.04, tz: Math.cos(p.rot * 5) * 0.04 }); }
-  /** 某格的草與野花，密度由地表混合權重決定；第一次用到才計算。 */
-  private cell(cx: number, cz: number): Item[] {
-    const k = `${cx},${cz}`; let c = this.cells.get(k); if (c) return c; c = []; this.cells.set(k, c); const S = 6; let s = (cx * 73856093) ^ (cz * 19349663) ^ this.seed; const r = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); return ((s ^= s >>> 16) >>> 0) / 4294967296; }; const kind = this.zone.kind; if (kind === 'interior') return c; const T = this.lay.terrain, tries = kind === 'arena' ? 30 : 210;
-    for (let i = 0; i < tries; i++) {
+  /** 種一格草與野花，密度由地表混合權重決定。一格要查地形上千次，一口氣種好幾格會頓一下，所以最多試 most 株就停，下次接著種；種滿了回傳真。 */
+  private sow(bed: Bed, most: number): boolean {
+    const kind = this.zone.kind, T = this.lay.terrain, S = PLOT, { cx, cz, out: c } = bed, tries = kind === 'interior' ? 0 : kind === 'arena' ? 30 : 210, r = () => { let s = bed.s; s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); bed.s = s ^= s >>> 16; return (s >>> 0) / 4294967296; };
+    for (const end = Math.min(tries, bed.i + most); bed.i < end; bed.i++) {
       const x = (cx + r()) * S, z = (cz + r()) * S, w = splat(kind, x, z, this.lay), mason = kind === 'mason', bare = mason ? Math.max(w[0] * 0.92, w[1] * 1.3, w[2] * 1.12) : Math.max(w[0], w[1], w[2] * 0.8), n = fbm(x * 0.22 + 4, z * 0.22), y = T.ground(x, z); if (y < -0.5) { if (kind === 'village' && w[2] > 0.3 && y > -0.95 && r() < 0.30 && fbm(x * 0.3, z * 0.3) > 0.48) c.push({ sp: 'reed', x, y: y - 0.05, z, s: 0.7 + r() * 0.5, rot: r() * 6.28, tx: 0, tz: 0 }); continue; }
       const tuft = kind === 'village' || mason ? fbm(x * 0.85 + 20, z * 0.85 + 7) : 1; if (r() < bare * 1.15 || r() > (kind === 'village' || mason ? Math.min(1.25, Math.max(0.05, (tuft - 0.43) * 6.5)) * (0.45 + n * 0.9) : 0.30 + n * 1.1)) continue; const nyx = T.ground(x + 0.3, z) - T.ground(x - 0.3, z), nyz = T.ground(x, z + 0.3) - T.ground(x, z - 0.3); if (Math.hypot(nyx, nyz) > 0.75) continue;
       if (this.lay.buildings.some(b => { const cc = Math.cos(b.rot), ss = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * cc - dz * ss) < b.w / 2 + 0.5 && Math.abs(dx * ss + dz * cc) < b.d / 2 + 0.95; })) continue;
       const q = r(), wood = w[3], sp = wood > 0.5 && q < 0.22 ? 'fern' : n > 0.62 && q < 0.10 ? 'flower' : q < 0.16 ? 'weed' : q < 0.55 ? 'grass_b' : 'grass_a'; c.push({ sp, x, y: y - 0.02, z, s: (sp === 'fern' ? 0.7 : 0.62) + r() * 0.65 + (kind === 'trail' ? 0.12 : 0), rot: r() * 6.28, tx: -nyz * 0.8, tz: nyx * 0.8 });
-    } return c;
+    } if (bed.i < tries) return false; this.cells.set(plotKey(cx, cz), c); if (this.bed === bed) this.bed = null; return true;
+  }
+  private dig(cx: number, cz: number): Bed { return { cx, cz, i: 0, s: (cx * 73856093) ^ (cz * 19349663) ^ this.seed, out: [] }; }
+  private plot(cx: number, cz: number): Item[] { const c = this.cells.get(plotKey(cx, cz)); if (c) return c; const q = this.bed, b = q && q.cx === cx && q.cz === cz ? q : this.dig(cx, cz); this.sow(b, Infinity); return b.out; }
+  /** 每幀在四周由近到遠多種幾株，轉身、往前走時眼前已經是現成的。 */
+  private grow(focus: THREE.Vector3, R: number) {
+    const cx = Math.floor(focus.x / PLOT), cz = Math.floor(focus.z / PLOT), at = plotKey(cx, cz); if (!this.bed) { if (this.full === at) return; const q = AROUND.find(([a, b]) => Math.hypot(Math.max(0, Math.abs(a) - 1), Math.max(0, Math.abs(b) - 1)) * PLOT < R && !this.cells.has(plotKey(cx + a, cz + b))); if (!q) { this.full = at; return; } this.bed = this.dig(cx + q[0], cz + q[1]); } this.sow(this.bed, this.full < 0 ? 120 : 60);
   }
   /** 以相機與玩家位置重排實例。每移動 1.2 公尺或轉頭 8 度更新一次。 */
   update(cam: THREE.PerspectiveCamera, focus: THREE.Vector3, force = false) {
-    const dir = cam.getWorldDirection(new THREE.Vector3()); if (!force && this.last.distanceToSquared(cam.position) < 1.4 && this.lastDir.dot(dir) > 0.990) return; this.last.copy(cam.position); this.lastDir.copy(dir); const S = this.spec();
+    const dir = cam.getWorldDirection(new THREE.Vector3()), S = this.spec(), R = 13 + 15 * S.grass, moved = this.last.distanceToSquared(cam.position), turn = this.lastDir.dot(dir), wild = this.zone.kind !== 'interior';
+    const jump = force || moved > 9 || turn < 0.7; let fill = false; // 剛進區、換了鏡頭：眼前與身邊的一次種齊。平常每幀只種一點；轉得比種得快時先補眼前的，每補四格才重排一次
+    if (wild && !jump) { const q = this.want.pop(); if (q) { this.plot(q.cx, q.cz); fill = this.want.length % 4 === 0; } else this.grow(focus, R); }
+    if (!jump && !fill && moved < 1.4 && turn > 0.990) return; this.last.copy(cam.position); this.lastDir.copy(dir); this.want.length = 0;
     const fov = cam.fov; cam.fov = fov + 16; cam.updateProjectionMatrix(); this.fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cam.fov = fov; cam.updateProjectionMatrix(); for (const p of this.pools.values()) p.n = 0;
     const put = (key: string, geo: THREE.BufferGeometry | undefined, mat: THREE.Material, m: THREE.Matrix4, cast: boolean, cap: number, t?: Tree) => { if (!geo) return true; const p = this.pool(key, geo, mat, cap, cast); if (p.n >= cap) return false; if (t) { t.at = p; t.i = p.n; p.mesh.instanceColor!.setXYZ(p.n, 1 + t.v, 1 + t.v, 1 + t.v); } p.mesh.setMatrixAt(p.n++, m); return true; };
     for (const t of this.trees) { t.at = null; const g = this.sp[t.sp]; if (!g) continue; const d = Math.hypot(t.x - cam.position.x, t.z - cam.position.z); this.sph.center.set(t.x, t.y + 3.4 * t.s, t.z); this.sph.radius = 6.5 * t.s; const near = d < 12; if (!near && !this.fr.intersectsSphere(this.sph)) continue; const small = !g.trunk, lo = d > (small ? S.tree * 0.8 : S.tree), cap = 900; if (small && d > 60) continue;
       if (lo) { put(t.sp + 'TL', g.trunk_lo ?? g.trunk, this.mats.trunk, t.m, d < 44 && false, cap, t); put(t.sp + 'LL', g.leaf_lo ?? g.leaf, this.mats.leaf, t.m, false, cap); } else { put(t.sp + 'T', g.trunk, this.mats.trunk, t.m, true, 160, t); if (!put(t.sp + 'L', g.leaf, this.mats.leaf, t.m, true, small ? 420 : 160)) put(t.sp + 'LL', g.leaf_lo ?? g.leaf, this.mats.leaf, t.m, false, cap); } }
-    const R = 13 + 15 * S.grass, dens = S.grass, C = 6, cx = Math.floor(focus.x / C), cz = Math.floor(focus.z / C), rc = Math.ceil(R / C) + 1; void trailNearest;
-    if (this.zone.kind !== 'interior') for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) { this.sph.center.set((cx + i + 0.5) * C, focus.y + 0.5, (cz + j + 0.5) * C); this.sph.radius = 5.5; if (!this.fr.intersectsSphere(this.sph)) continue; const c = this.cell(cx + i, cz + j), N = Math.ceil(c.length * dens); for (let q = 0; q < N; q++) { const t = c[q]!, d = Math.hypot(t.x - focus.x, t.z - focus.z); if (d > R) continue; const f = d > R * 0.75 ? 1 - (d - R * 0.75) / (R * 0.25) : 1; Flora.mat({ ...t, s: t.s * f }, M); const g = this.sp[t.sp]!; put('g' + t.sp, d < 9 ? g.leaf : g.leaf, this.mats.grass, M, false, 5000); } }
+    const dens = S.grass, C = PLOT, cx = Math.floor(focus.x / C), cz = Math.floor(focus.z / C), rc = Math.ceil(R / C) + 1;
+    if (wild) for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) { this.sph.center.set((cx + i + 0.5) * C, focus.y + 0.5, (cz + j + 0.5) * C); this.sph.radius = 5.5; const far = Math.hypot(Math.max(0, (cx + i) * C - focus.x, focus.x - (cx + i + 1) * C), Math.max(0, (cz + j) * C - focus.z, focus.z - (cz + j + 1) * C)); if (far > R) continue;
+      const seen = this.fr.intersectsSphere(this.sph); if (!this.cells.has(plotKey(cx + i, cz + j)) && !(jump && (seen || far < 12))) { if (seen) this.want.push({ cx: cx + i, cz: cz + j }); continue; }
+      const c = this.plot(cx + i, cz + j); if (!seen) continue; const N = Math.ceil(c.length * dens); for (let q = 0; q < N; q++) { const t = c[q]!, d = Math.hypot(t.x - focus.x, t.z - focus.z); if (d > R) continue; const f = d > R * 0.75 ? 1 - (d - R * 0.75) / (R * 0.25) : 1; Flora.mat({ ...t, s: t.s * f }, M); const g = this.sp[t.sp]!; put('g' + t.sp, d < 9 ? g.leaf : g.leaf, this.mats.grass, M, false, 5000); } }
     for (const p of this.pools.values()) { p.mesh.count = p.n; p.mesh.visible = p.n > 0; p.mesh.instanceMatrix.needsUpdate = true; p.mesh.instanceMatrix.clearUpdateRanges(); p.mesh.instanceMatrix.addUpdateRange(0, p.n * 16); if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; }
+    this.want.sort((a, b) => Math.hypot(b.cx - cx, b.cz - cz) - Math.hypot(a.cx - cx, a.cz - cz));
   }
   dispose() { for (const p of this.pools.values()) p.mesh.dispose(); }
 }

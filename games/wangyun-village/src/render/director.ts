@@ -42,13 +42,18 @@ export class Director {
     let n = 0; const tick = <T>(p: Promise<T>) => p.then(v => { progress(++n / 3); return v; }); const [lib, chars] = await Promise.all([tick(loadLib(this.assets, this.gfx)), tick(loadChars(this.assets, first))]); this.lib = lib; this.chars = chars; this.lamps = new LampPool(this.gfx.scene, this.gfx); this.vfx = new Vfx(chars.held); this.gfx.scene.add(this.vfx.group); progress(1);
   }
   async ensure(ids: string[]) { await Promise.all(ids.map(i => this.chars.get(i))); }
+  /** 載入畫面還蓋著時呼叫：每種特效、對話的景深、裝備欄的紙娃娃各先畫一次。著色器第一次用到才編，留到出劍或開口的那一刻，畫面就會頓一下。up 是標題淡入，本來就要等的那一秒多正好給背景去編。 */
+  async warm(core: GameCore, up: Promise<unknown>) {
+    const g = this.gfx, D = this.doll!; this.vfx.warm(this.hero.body); D.sync(core, this.chars); D.scene.environment = g.scene.environment; g.compile(); g.compile(D); await up;
+    g.dof = 1; g.render(); g.dof = 0; D.render(0); D.forget(); this.vfx.clear();
+  }
   private want(id: string) { if (this.chars.have(id) || this.loading.has(id)) return; this.loading.add(id); void this.chars.get(id).catch(() => undefined).finally(() => this.loading.delete(id)); }
   // ---------- 場景 ----------
   enter(zone: string) {
     if (this.view?.id === zone) { this.reset(); return; } if (this.view) this.view.group.visible = false; let v = this.views.get(zone); if (!v) { v = new ZoneView(zone, this.data.zones[zone]!, this.lib, this.gfx); this.gfx.scene.add(v.group); this.views.set(zone, v); if (this.views.size > 4) for (const [k, o] of this.views) if (k !== zone && k !== 'village' && o !== this.view) { o.dispose(); this.views.delete(k); break; } }
-    this.view = v; this.rig.veils = v.cloths; v.group.visible = true; this.vfx.ground = v.space.height; this.reset(); this.cr?.dispose(); this.cr = v.indoor ? null : new Critters(this.chars, v, this.want.bind(this)); if (this.cr) v.group.add(this.cr.group);
+    this.fresh = true; this.view = v; this.rig.veils = v.cloths; v.group.visible = true; this.vfx.ground = v.space.height; this.reset(); this.cr?.dispose(); this.cr = v.indoor ? null : new Critters(this.chars, v, this.want.bind(this)); if (this.cr) v.group.add(this.cr.group);
   }
-  private heroY = 0;
+  private heroY = 0; /** 剛換場景：第一格把人和敵人都擺好之後，趁黑幕還在先編著色器。 */ private fresh = false;
   private reset() { this.hushT = this.gfx.hush = 0; for (const f of this.foes.values()) f.h?.dispose(); this.foes.clear(); this.vfx.clear(); this.rush.on = this.rush.done = false; this.prev.clear(); for (const o of this.pick.values()) o.removeFromParent(); this.pick.clear(); this.pickKey = ''; for (const n of this.npcs.values()) { n.seen = false; n.h.body.root.visible = false; } this.rig.cut(); this.hero?.body.teleport(); this.heroVel.set(0, 0, 0); }
   // ---------- 主角外觀 ----------
   async dress(core: GameCore) {
@@ -85,6 +90,7 @@ export class Director {
     { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) this.gfx.focus = c.position.distanceTo(T); this.gfx.dof += ((T ? 1 : 0) - this.gfx.dof) * Math.min(1, dt * 5); }
     const foc = this.rig.mode === 'follow' || this.rig.mode === 'talk' ? this.heroPos : c.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(11).add(c.position); if (foc !== this.heroPos) foc.y = G(foc.x, foc.z); // 過場鏡頭離主角很遠：草木跟著鏡頭長，不跟主角
     v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.75 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.75 * this.rig.talkSide; this.key.y = f.y + 0.42; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5); /* 交手時四周略暗，決勝的那一刻再收緊；收得快、放得慢 */ { const G_ = this.gfx, k = (this.hushT -= dt) > 0 ? this.hushK : fight ? 0.16 : 0; G_.hush += (k - G_.hush) * (1 - Math.exp(-dt * (k > G_.hush ? 14 : 3.5))); }
+    if (this.fresh) { this.fresh = false; this.gfx.compile(); }
   }
   private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz); if (!on || sp < 0.5) { this.stepPh = 0.35; return; } this.stepPh += dt * (sp > 2.6 ? sp / 1.55 : sp / 0.72); if (this.stepPh >= 1) { this.stepPh -= 1; const run = sp > 2.6; this.onStep?.(surface, run); if (run && U.uWet.value < 0.4 && !this.view!.indoor) this.vfx.dust(d.x - d.vx * 0.05, d.z - d.vz * 0.05, 2, 0.4, 0.26); else if (U.uWet.value >= 0.4) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.vfx.parts.emit(4, d.x, this.view!.space.height(d.x, d.z) + 0.04, d.z, Math.cos(a) * 0.9, 1.3, Math.sin(a) * 0.9, 0.3, 0.05, [0.7, 0.8, 0.85], 0.7, 9); } } }
   /** 流光的殘影與風痕：每走一段路留一個影子，人停下時劍光才追上來。 */

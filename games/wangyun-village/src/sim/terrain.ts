@@ -90,17 +90,25 @@ export const CLEARINGS: { id: string; x: number; z: number; r: number; y: number
   { id: 'spring', x: -15, z: 19, r: 4.6, y: 5.0 }, { id: 'pine', x: 19, z: -21, r: 4.0, y: 10.4 }, { id: 'gate', x: 3, z: -82, r: 5.5, y: 19.6 }];
 const NOOKS: [number, number, number, number, number, number][] = [[-2, 21, 4.8, -15, 19, 5.0], [6, -19, 10.2, 19, -21, 10.4]];
 export const TRAIL_HALF = 2.5;
+/** 路段攤平成一串數字：起點、走向、長度平方、起點高、高低差、加寬。每一根草、每一步找路都要查好幾次，照物件一段段展開會慢上好幾倍，走在山道上就會頓。 */
+const LEGS = new Float64Array([...TRAIL.slice(1).map((b, i) => [...TRAIL[i]!, ...b, 0] as const), ...NOOKS.map(n => [...n, 1.1] as const)].flatMap(([ax, az, ay, bx, bz, by, wide]) => [ax, az, bx - ax, bz - az, (bx - ax) ** 2 + (bz - az) ** 2, ay, by - ay, wide]));
 /** 離山道多遠，以及那裡該有的高度。各路段的高度按遠近混合；空地中央壓平，往外漸漸接回路面的坡度，路在空地裡才不會變成一道土稜。 */
 export function trailNearest(x: number, z: number): { d: number; y: number } {
-  let d = Infinity, sw = 0, sy = 0; const put = (q: number, y: number) => { if (q < d) d = q; const w = 1 / (Math.hypot(q, 0.35) + 0.4) ** 4; sw += w; sy += w * y; };
-  const seg = (ax: number, az: number, ay: number, bx: number, bz: number, by: number, slack: number) => {
-    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    put(Math.hypot(x - ax - dx * t, z - az - dz * t) + slack, ay + (by - ay) * t);
-  };
-  for (let i = 1; i < TRAIL.length; i++) { const a = TRAIL[i - 1]!, b = TRAIL[i]!; seg(...a, ...b, 0); }
-  for (const n of NOOKS) seg(...n, 1.1);
-  let y = sy / sw; for (const c of CLEARINGS) { const r = Math.hypot(x - c.x, z - c.z); d = Math.min(d, Math.max(0, r - c.r + TRAIL_HALF)); y += (c.y - y) * smooth(c.r + 3, c.r * 0.5, r); }
+  let d = Infinity, sw = 0, sy = 0;
+  for (let i = 0; i < LEGS.length; i += 8) {
+    const px = x - LEGS[i]!, pz = z - LEGS[i + 1]!, dx = LEGS[i + 2]!, dz = LEGS[i + 3]!, t = Math.max(0, Math.min(1, (px * dx + pz * dz) / LEGS[i + 4]!)), ex = px - dx * t, ez = pz - dz * t;
+    const q = Math.sqrt(ex * ex + ez * ez) + LEGS[i + 7]!, h = Math.sqrt(q * q + 0.35 * 0.35) + 0.4, w = 1 / (h * h * h * h); if (q < d) d = q; sw += w; sy += w * (LEGS[i + 5]! + LEGS[i + 6]! * t);
+  }
+  let y = sy / sw; for (const c of CLEARINGS) { const dx = x - c.x, dz = z - c.z, r = Math.sqrt(dx * dx + dz * dz); d = Math.min(d, Math.max(0, r - c.r + TRAIL_HALF)); y += (c.y - y) * smooth(c.r + 3, c.r * 0.5, r); }
   return { d, y };
+}
+/** 走得到嗎：同一把尺，但只問遠近、不算高度，碰到第一段就收工。 */
+function onTrail(x: number, z: number): boolean {
+  const lim = TRAIL_HALF + 0.2; if (z >= TRAIL_ENDS.south || z <= TRAIL_ENDS.north) return false;
+  for (let i = 0; i < LEGS.length; i += 8) {
+    const px = x - LEGS[i]!, pz = z - LEGS[i + 1]!, dx = LEGS[i + 2]!, dz = LEGS[i + 3]!, t = Math.max(0, Math.min(1, (px * dx + pz * dz) / LEGS[i + 4]!)), ex = px - dx * t, ez = pz - dz * t, r = lim - LEGS[i + 7]!; if (ex * ex + ez * ez < r * r) return true;
+  }
+  for (const c of CLEARINGS) { const dx = x - c.x, dz = z - c.z, r = c.r + 0.2; if (dx * dx + dz * dz < r * r) return true; } return false;
 }
 const trail: Terrain = {
   ground(x, z) {
@@ -114,7 +122,7 @@ const trail: Terrain = {
     return n.y + (fbm(x * 0.5, z * 0.5) - 0.5) * 0.35 + edge + (base - n.y) * k;
   },
   height(x, z) { return trail.ground(x, z); },
-  walkable: (x, z) => z < TRAIL_ENDS.south && z > TRAIL_ENDS.north && trailNearest(x, z).d < TRAIL_HALF + 0.2,
+  walkable: onTrail,
   surface: (x, z) => (z < -48 ? 'stone' : trailNearest(x, z).d < 1.8 ? 'dirt' : 'grass'),
 };
 
