@@ -28,6 +28,8 @@ pixel-building、rpg-core、shushan-village（各 atelier +
 village-v18 凍結參考 + archive/ 舊版）、slashfx、spec-builder、
 tts-test、ui-panels、vegetation、void-scythe、water-shader。
 
+[video-vfx-lab](../experiments/video-vfx-lab/README.md) 是可獨立運行的離線短片試稿台。共用發布工具放在 [scripts/cf-temporary](../scripts/cf-temporary/README.md)。
+
 試稿台長成遊戲時，整包移入 `games/<slug>/` 並在本文件登記，
 不要在 experiments/ 裡繼續長大（idle 原型即因此移出）。
 

@@ -120,6 +120,12 @@ flowchart LR
 > GitHub 的 mermaid WBS 是紀錄本體，持續更新；展示平台可換，
 > CF 匿名臨時部署維持，過期重部署即可。
 
+## L2 獨立短片實驗
+
+- ✅ [Video VFX Lab](../experiments/video-vfx-lab/README.md) 提供合成素材、遮罩、手工劍軌、兩種場景、半速對照與壓縮包。[離線驗收摘要](../experiments/video-vfx-lab/VALIDATION.md)
+- ✅ [臨時靜態站](../scripts/cf-temporary/README.md) 已驗本機 Worker 與發布前檢查。新工具這一輪未公開部署。
+- ⏳ 任意片自動追劍、真機即時合成與 iOS Safari 驗收。
+
 ## L2 開源拆解（讀薄 → 讀厚，2026-12-28 第一波）
 
 > 用戶定案：像讀書先掃描讀薄（索引+覆蓋地圖），再讀厚（深拆缺口）。
