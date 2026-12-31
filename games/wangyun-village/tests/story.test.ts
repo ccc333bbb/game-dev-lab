@@ -4,6 +4,7 @@ import { goalsOn } from '../src/sim/goals.ts';
 import { describe, expect, it } from 'vitest';
 import { GameCore } from '../src/sim/core.ts';
 import { stateHash } from '../src/sim/state.ts';
+import { rainWindow } from '../src/sim/clock.ts';
 import { npcPose } from '../src/sim/schedule.ts';
 import { baseStats } from '../src/sim/stats.ts';
 import { DATA, newGame, talk } from './helpers.ts';
@@ -84,7 +85,7 @@ describe('支線：每條至少兩種結果', () => {
     const d = newGame(); talk(d, 'fubo', ['臉色', '替您找'], 'fubo'); expect(where(d, 'shiliu')).toBeNull(); d.dispatch({ type: 'time', m: 14 * 60 }); expect(where(d, 'shiliu')).not.toBeNull(); talk(d, 'shiliu', ['還來', '在這兒'], 'shiliu'); talk(d, 'fubo', ['逃來的'], 'fubo'); expect(quest(d, 'thief')).toBe('reported'); expect(where(d, 'shiliu')).toBeNull();
   });
   it('雨天柳樹下的聽雨劍只拿得到一次，平日什麼也沒有', () => {
-    const c = newGame(); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBeUndefined(); c.dispatch({ type: 'time', m: 8 * 60 + 30 }); talk(c, 'obj_willow'); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBe(1);
+    const c = newGame(); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBeUndefined(); c.dispatch({ type: 'time', m: rainWindow(1)![0] + 30 - c.state.clock }); talk(c, 'obj_willow'); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBe(1);
   });
 });
 

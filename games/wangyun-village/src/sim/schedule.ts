@@ -2,7 +2,7 @@
 // 讀檔、快轉、在客棧睡一覺，村民都會出現在該出現的地方。
 import type { GameData, Npc, Zone } from '../data/schema.ts';
 import type { GameState } from './state.ts';
-import { DAY, isRaining, rainWindow, dayOf, timeOfDay, toMin, MINUTES_PER_SECOND } from './clock.ts';
+import { advance, DAY, isRaining, rainWindow, dayOf, secondsBetween, timeOfDay, toMin } from './clock.ts';
 import { evalCondition } from './dsl.ts';
 
 export interface NpcPose { zone: string; x: number; z: number; face: number; act: string; moving: boolean; place: string }
@@ -78,13 +78,13 @@ function route(data: GameData, from: string, to: string): Leg[] {
 }
 /** 每日行程只算一次。前一段還沒走完時，下一段順延，不會瞬移。 */
 const trips = new WeakMap<GameData, Map<string, Trip[]>>();
-function tripsOf(data: GameData, id: string, day: number): Trip[] {
+export function tripsOf(data: GameData, id: string, day: number): Trip[] {
   let m = trips.get(data); if (!m) trips.set(data, m = new Map());
   const key = `${id}|${day}`; const hit = m.get(key); if (hit) return hit;
-  const npc = data.npcs[id]!, speed = npc.speed / MINUTES_PER_SECOND; const out: Trip[] = [];
+  const npc = data.npcs[id]!, out: Trip[] = [];
   for (const s of timeline(npc, day)) {
     const prev = out.at(-1), from = prev?.to ?? s.place, start = Math.max(s.t, prev?.end ?? -Infinity), legs = route(data, from, s.place);
-    out.push({ start, end: start + legs.reduce((n, l) => n + l.len, 0) / speed, from, to: s.place, act: s.act, legs });
+    out.push({ start, end: advance(start, legs.reduce((n, l) => n + l.len, 0) / npc.speed), from, to: s.place, act: s.act, legs });
   }
   if (m.size > 400) m.clear();
   m.set(key, out); return out;
@@ -103,7 +103,7 @@ export function npcPose(data: GameData, npcId: string, s: GameState, clock = s.c
   const list = tripsOf(data, npcId, dayOf(clock));
   let i = list.length - 1; while (i > 0 && list[i]!.start > clock) i--;
   const cur = list[i]!; if (clock >= cur.end) return at(cur.to, cur.act);
-  let d = (clock - cur.start) * npc.speed / MINUTES_PER_SECOND;
+  let d = secondsBetween(cur.start, clock) * npc.speed; // speed 是公尺／真實秒
   for (const l of cur.legs) {
     if (d < l.len) return { zone: l.zone, ...along(findPath(l.zone, data.zones[l.zone]!, l.a, l.b).pts, d), act: 'walk', moving: true, place: cur.to };
     d -= l.len;
