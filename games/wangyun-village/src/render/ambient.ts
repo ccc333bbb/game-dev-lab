@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Out, Peek, Sign } from './arch.ts';
 import { paintScroll } from './paint.ts';
-import { SEE_BOX, SEE_BOX_PARS } from './see.ts';
+import { GONE, SEE_BOX, SEE_BOX_PARS } from './see.ts';
 import { FOG, lin, NOISE, patch, U, WIND } from './shared.ts';
 
 export const KAI = '"DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","AR PL UKai HK","Noto Serif CJK TC","Songti TC","PMingLiU",serif';
@@ -50,7 +50,7 @@ export function smokeMesh(sm: Out['smokes']): THREE.Mesh | null {
 /** 明火：火盆、篝火、爐膛。每處三片繞豎軸面向鏡頭的焰片，焰舌由雜訊往上捲。 */
 export function flameMesh(fl: Out['flames']): THREE.Mesh | null {
   if (!fl.length) return null; const a: number[] = [], b: number[] = []; for (const [i, f] of fl.entries()) for (let j = 0; j < 4; j++) { a.push(f.x, f.y, f.z, f.s); b.push(j, i * 3.7 + j * 1.9); }
-  const m = new THREE.Mesh(billboard(fl.length * 4, { aP: [4, a], aK: [2, b] }), pt(/* glsl */`attribute vec4 aP; attribute vec2 aK; varying vec2 vU; varying float vS; void main(){ float s=aP.w; vec3 p=aP.xyz+vec3(sin(aK.x*2.4),0.,cos(aK.x*2.4))*.13*s*step(.5,aK.x); vec4 v=viewMatrix*vec4(p,1.); vec4 u=viewMatrix*vec4(p+vec3(uWind.x*.10*uWind.z,1.,uWind.y*.10*uWind.z)*s,1.); float k=mix(1.,.62,step(.5,aK.x)); float h=position.y*.5+.5; v=mix(v,u,h*k*1.25); v.x+=position.x*.42*s*k; gl_Position=projectionMatrix*v; vU=vec2(position.x,h); vS=aK.y; }`, /* glsl */`varying vec2 vU; varying float vS; uniform float uK; void main(){ float h=vU.y/max(uK,.05),t=uTime; float f=fbm3(vec2(vU.x*1.7+vS,h*1.9-t*1.55+vS*3.)),g=vn(vec2(vU.x*4.+vS*2.,h*4.2-t*3.4)); float w=mix(.86,.14,smoothstep(.05,1.,h))*smoothstep(-.02,.14,h); float d=abs(vU.x+(f-.5)*h*1.7)/max(w,.02); float b=(1.-d)*(1.05-h*.75)+(g-.5)*.55*(.4+h)-smoothstep(.55,1.,h)*.45; float a=smoothstep(.03,.30,b); vec3 c=mix(vec3(1.,.10,.02),vec3(2.1,.62,.10),smoothstep(.10,.48,b)); c=mix(c,vec3(2.7,1.65,.55),smoothstep(.52,.95,b)); a*=uK; gl_FragColor=vec4(c*a*.8,a); }`, { add: true, extra: { uK: { value: 1 } } })); m.frustumCulled = false; m.renderOrder = 11; return m;
+  const m = new THREE.Mesh(billboard(fl.length * 4, { aP: [4, a], aK: [2, b] }), pt(/* glsl */`${GONE} attribute vec4 aP; attribute vec2 aK; varying vec2 vU; varying float vS; void main(){ float s=aP.w*(1.-gone(aP.xyz)); vec3 p=aP.xyz+vec3(sin(aK.x*2.4),0.,cos(aK.x*2.4))*.13*s*step(.5,aK.x); vec4 v=viewMatrix*vec4(p,1.); vec4 u=viewMatrix*vec4(p+vec3(uWind.x*.10*uWind.z,1.,uWind.y*.10*uWind.z)*s,1.); float k=mix(1.,.62,step(.5,aK.x)); float h=position.y*.5+.5; v=mix(v,u,h*k*1.25); v.x+=position.x*.42*s*k; gl_Position=projectionMatrix*v; vU=vec2(position.x,h); vS=aK.y; }`, /* glsl */`varying vec2 vU; varying float vS; uniform float uK; void main(){ float h=vU.y/max(uK,.05),t=uTime; float f=fbm3(vec2(vU.x*1.7+vS,h*1.9-t*1.55+vS*3.)),g=vn(vec2(vU.x*4.+vS*2.,h*4.2-t*3.4)); float w=mix(.86,.14,smoothstep(.05,1.,h))*smoothstep(-.02,.14,h); float d=abs(vU.x+(f-.5)*h*1.7)/max(w,.02); float b=(1.-d)*(1.05-h*.75)+(g-.5)*.55*(.4+h)-smoothstep(.55,1.,h)*.45; float a=smoothstep(.03,.30,b); vec3 c=mix(vec3(1.,.10,.02),vec3(2.1,.62,.10),smoothstep(.10,.48,b)); c=mix(c,vec3(2.7,1.65,.55),smoothstep(.52,.95,b)); a*=uK; gl_FragColor=vec4(c*a*.8,a); }`, { add: true, extra: { uK: { value: 1 } } })); m.frustumCulled = false; m.renderOrder = 11; return m;
 }
 /** 斜射進屋的光束：每扇窗用幾片順著日光（夜裡是月光）拉長的薄片疊出體積感，塵埃在裡面浮動。 */
 export function shaftMesh(sh: Out['shafts'], bd: readonly number[]): THREE.Mesh | null {

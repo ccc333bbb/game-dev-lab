@@ -35,6 +35,7 @@ for (const z of ZONES) {
   const sweep = await S.ev(() => { const w = window.__wy, r = w.dir.rig, out = []; for (let i = 0; i < 9; i++) { r.orbit(0, i ? 0.17 : -9); w.step(1 / 30, 14, false); const q = w.probe(); out.push([+q.up.toFixed(2), +q.dist.toFixed(2)]); } return out; });
   const see = got.map(q => q.see).sort((a, b) => a - b), pct = f => (got.filter(f).length / got.length * 100).toFixed(1) + '%', worst = got.reduce((a, b) => (b.see < a.see ? b : a)); all.push(...got); if (got.some(q => q.see < 0.2)) bad++;
   console.log(`${name[z]}（${got.length} 個機位）：看不到主角（<20%）${pct(q => q.see < 0.2)}　不到一半 ${pct(q => q.see < 0.5)}　中位 ${(see[see.length >> 1] * 100).toFixed(0)}%　鏡頭貼臉（<1.2 米）${pct(q => q.dist < 1.2)}　主角偏離中央最多 ${(Math.max(...got.map(q => Math.abs(q.side))) * 100).toFixed(0)}%　最差 ${(worst.see * 100).toFixed(0)}% 在 (${worst.x}, ${worst.z}) 偏航 ${worst.yaw.toFixed(2)}`);
+  for (const q of got.filter(q => q.see < 0.5)) console.log(`   被擋住一半以上：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，看得到 ${(q.see * 100).toFixed(0)}%`);
   console.log(`   俯仰掃過整段：${sweep.map(([a, d]) => `${Math.round(a * 57.3)}°/${d}`).join('　')}`);
 }
 console.log(`合計 ${all.length} 個機位：看不到主角 ${(all.filter(q => q.see < 0.2).length / all.length * 100).toFixed(1)}%，不到一半 ${(all.filter(q => q.see < 0.5).length / all.length * 100).toFixed(1)}%`);

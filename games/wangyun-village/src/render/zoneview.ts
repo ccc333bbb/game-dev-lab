@@ -1,20 +1,20 @@
 // 一個區域的靜態場景：地形＋建築＋道具＋植被＋環境生命。由資料與 layoutOf() 決定，和碰撞同源。
 import * as THREE from 'three';
 import type { Condition, Zone } from '../data/schema.ts';
-import { baseOf } from '../sim/house.ts';
+import { baseOf, frameOf } from '../sim/house.ts';
 import { layoutOf, spaceOf, type ZoneLayout } from '../sim/layout.ts';
 import type { Space } from '../sim/space.ts';
-import { trailNearest } from '../sim/terrain.ts';
+import { MASON, trailNearest } from '../sim/terrain.ts';
 import { building, newOut, type Lamp, type Out } from './arch.ts';
 import type { Assets } from './assets.ts';
 import { doorView, fade, peekMesh, birdMesh, clothMesh, driftMesh, mistMesh, signMesh, smokeMesh, flameMesh, fogWall, shaftMesh } from './ambient.ts';
 import { Flora, floatGeo, leafMaterials, speciesOf, trunkMaterial } from './flora.ts';
 import type { Gfx } from './gfx.ts';
-import { buildGround, buildRiver, waterLamps } from './ground.ts';
+import { buildGround, buildRiver, pitOf, waterLamps } from './ground.ts';
 import { Kit, Kits } from './kit.ts';
 import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
-import { seeBox, seeGlow, type SeeBox } from './see.ts';
+import { rockBox, seeBox, seeGlow, wallBox, type SeeBox } from './see.ts';
 import type { ZoneLook } from './sky.ts';
 import type { StageProp } from '../data/schema.ts';
 import { kite } from './pickups.ts';
@@ -46,14 +46,14 @@ export class ZoneView {
     /** 擺在簷廊上的東西落在台基面，不埋進台基裡。 */
     const onDeck = (x: number, z: number) => (this.layout.buildings.length ? this.space.height(x, z) : -99);
     this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
-    for (const b of this.layout.buildings) { const y = baseOf(b, G), k = ks.at(b.x, b.z); k.base = y; k.in(b.x, y, b.z, b.rot, () => { if (b.style === 'stone') stoneHouse(k, b, ctx); else { building(k, b, out); dress(k, b, ctx); } }); k.base = 0; }
+    for (const b of this.layout.buildings) { const y = baseOf(b, G), k = ks.at(b.x, b.z), n0 = k.n; k.base = y; k.in(b.x, y, b.z, b.rot, () => { if (b.style === 'stone') stoneHouse(k, b, ctx); else { building(k, b, out); dress(k, b, ctx); } }); k.base = 0; const w = this.space.boxes.find(q => q.wall && Math.hypot(q.x - b.x, q.z - b.z) < 0.01); if (w) this.see.push(wallBox(k.pos, n0, k.n, [w.x, w.z, w.c, w.s, w.hw, w.hd, w.top], y + frameOf(b).P + 0.015)); }
     this.layout.props.forEach((p, i) => {
       const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
       if (p.k === 'dummy') { const k = new Kit(); PROPS.dummy!(k, ctx, p, i); const g = k.build(), m = new THREE.Mesh(g, lib.tile); m.castShadow = m.receiveShadow = true; m.position.set(p.x, G(p.x, p.z), p.z); m.rotation.y = p.rot ?? 0; this.group.add(m); this.own.push(g); this.dummies.push(m); return; }
       if (p.k === 'sword_giant') this.giant = [p.x, p.z]; const f = PROPS[p.k] ?? DECOR[p.k] ?? CRAFT[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = p.when ? alt(out, ks.at(p.x, p.z), p.when as Condition) : ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor || p.k === 'boat' ? 0 : Math.max(G(p.x, p.z), p.k === 'pavilion' ? -99 : onDeck(p.x, p.z))); k.seed = i * 577 + 13; k.base = y; const n0 = k.n, np = k.parts.length; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0; if (p.when) return; const q = seeBox(k.pos, n0, k.n, p.x, p.z, p.rot ?? 0); if (q) { this.see.push(q); k.parts.length = np; }
     });
     if (!this.indoor) {
-      for (const m of buildGround(zone, this.layout, lib.tiles)) { this.group.add(m); this.own.push(m.geometry); }
+      { const ms = buildGround(zone, this.layout, lib.tiles); for (const m of ms) { this.group.add(m); this.own.push(m.geometry); } this.pit = pitOf(ms); this.group.add(this.pit); }
       for (const t of this.layout.trees) this.flora.plant(t, t.k); this.layout.bamboo.forEach((b, i) => this.flora.plant(b, `bamboo_${i % 3}`));
       if (zone.kind === 'village') {
         villageWorks(ks, ctx, this.layout); const r = (river = buildRiver(this.layout)); this.group.add(r); this.own.push(r.geometry); for (const p of patches(zone, this.layout)) this.flora.add({ ...p, y: G(p.x, p.z) - 0.03, tx: 0, tz: 0 });
@@ -69,6 +69,7 @@ export class ZoneView {
     } else {
       const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); this.group.add(this.petals); if (!zone.layout.up) { const dv = doorView((zone.size?.[1] ?? 8) / 2 + 2.0); this.own.push(dv.geometry, dv.material as THREE.Material); this.group.add(dv); } /* 樓上的門外是樓梯間，見 rooms.ts */
     }
+    { const homes = new Set(this.see.filter(q => q.core).map(q => q.x + ',' + q.z)), L = zone.kind === 'mason' ? MASON.lion : null; for (const o of [...this.space.boxes, ...this.space.circles.map(q => ({ ...q, c: 1, s: 0, hw: q.r, hd: q.r }))]) if (o.wall && !homes.has(o.x + ',' + o.z)) { const q = rockBox(o, G); if (L && Math.abs(o.z - L.z) < 1 && Math.abs(o.x - L.x) < L.s * 0.3) { q.x = L.x - 0.05 * L.s; q.z = L.z; q.hx = 0.36 * L.s; q.hz = 0.75 * L.s; q.y1 = L.s * 1.4 + G(L.x + L.s, L.z); } /* 整尊石獅一起淡，不留半截腳爪 */ this.see.push(q); } }
     for (const k of ks.map.values()) for (const p of k.parts) { const q = seeBox(k.pos, p.from, p.to, p.x, p.z, p.rot, 0.2); if (q) { q.y1 = Math.min(q.y1, p.top); q.near = 0.85; /* 底座是逐點化開的，燈要跟它同時淡 */ this.see.push(q); } }
     for (const p of zone.portals) if (p.veil) { const m = fogWall(p.veil[0], p.veil[1], p.veil[2], p.veil[3], G); this.fogs.push({ p, k: (m.material as THREE.ShaderMaterial).uniforms.uK!, m }); this.group.add(m); this.own.push(m.geometry, m.material as THREE.Material); }
     this.breakSword(false); for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
@@ -90,6 +91,7 @@ export class ZoneView {
   /** 擋著路的霧牆：能過了就慢慢散開。 */
   private fogs: { p: Zone['portals'][number]; k: THREE.IUniform; m: THREE.Mesh }[] = [];
   fog(shut: (p: Zone['portals'][number]) => boolean, dt: number, snap = false) { for (const f of this.fogs) { const to = shut(f.p) ? 1 : 0; f.k.value += (to - f.k.value) * (snap ? 1 : Math.min(1, dt * 0.8)); f.m.visible = f.k.value > 0.01; } }
+  /** 山體裡的暗色地面，鏡頭退進山壁裡時才畫。 */ pit: THREE.Group | null = null;
   /** 擋住視線會整件淡出的道具外框。 */
   see: SeeBox[] = [];
   private giant: [number, number] | null = null; private blades: Record<string, THREE.Group> = {};

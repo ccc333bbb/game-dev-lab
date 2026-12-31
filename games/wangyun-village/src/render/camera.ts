@@ -1,5 +1,6 @@
 // 第三人稱相機：環繞、鎖定取景、遮擋、對話與過場機位、震動。
 // 規矩：俯仰只改角度，不改距離；只有實牆、大石與山壁會把鏡頭推近，柱子、樹幹、家具交給 see.ts 淡出。
+// 推近也有底線：看得見自己比什麼都重要。離牆太近時鏡頭改退到牆後，那道牆（整棟房子）由 see.ts 淡掉，不擠到主角臉上。
 import * as THREE from 'three';
 import type { Zone } from '../data/schema.ts';
 import type { Space } from '../sim/space.ts';
@@ -16,6 +17,8 @@ const STEEP = 0.95, LIFTS = [0, 0.12, 0.24, 0.36, 0.48, 0.6];
 export const OUTSIDE = 1.7;
 /** 山壁的背面同樣不畫：貼著峭壁時鏡頭可以退進岩壁裡這麼深，不必擠到主角臉上。 */
 const SINK = 1.5;
+/** 實牆：鏡頭最近推到離主角 keep 公尺；再近就改退到牆後，最多深入 sink 公尺。 */
+export const WALL = { keep: 2.4, sink: 2.1 };
 const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, smooth = THREE.MathUtils.smoothstep;
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** 機位是照橫式定的；直式照搬會切掉兩側的人物，把視野放寬到至少看得見原本一半的寬度。 */
@@ -87,20 +90,21 @@ export class Rig {
       const inside = (at: number, q: number, lo: number, hi: number) => { const out = q > 0 ? at + q * D - hi : lo - at - q * D, over = out - OUTSIDE * smooth(Math.abs(q) / flat, s * 0.72, s * 1.15); return over > 0 ? at - Math.sign(q) * over : at; }; p.x = inside(p.x, d.x, x0, x1); p.z = inside(p.z, d.z, z0, z1);
     }
     else {
-      // 背後是上坡：先抬高越過坡面；怎麼抬都過不去就挑看得最遠的角度，再拉近
-      let up = 0, bs = -1; for (const q of LIFTS) { if (q && this.sp + q > STEEP) break; const r = this.reach(p, this.sy, this.sp + q, D, o), clear = r >= 0.98 || r >= this.wallAt - 0.02, v = r - q * 0.3; if (clear) { up = q; break; } if (v > bs) { bs = v; up = q; } }
+      // 背後是上坡：先抬高越過坡面；怎麼抬都過不去就挑看得最遠的角度，再拉近。背後是石壁就別抬，平平地退進去
+      let up = 0, bs = -1, close = false; for (const q of LIFTS) { if (q && this.sp + q > STEEP) break; const r = this.reach(p, this.sy, this.sp + q, D, o), clear = r >= 0.98 || r >= this.wallAt - 0.02, v = r - q * 0.3; if (!q) close = this.behind; if (clear) { up = q; close = false; break; } if (v > bs) { bs = v; up = q; } } if (close) up = 0;
       this.lift = this.snap ? up : damp(this.lift, up, up > this.lift ? 6 : 1.6, dt); const pt = this.sp + this.lift; k = this.reach(p, this.sy, pt, D, o); sunk = this.sunk; wall = this.wallAt;
       /* 兩側各探兩條：快轉到牆邊時提早開始靠近，不會忽然跳進去 */ for (const q of [0.11, 0.22]) for (const s of [-1, 1]) k = Math.min(k, this.reach(p, this.sy + q * s, pt, D, o) + q * 3.2);
     }
-    this.near = this.snap ? k : k < this.near ? this.near + (k - this.near) * ex(20) : damp(this.near, k, 2.4, dt); const len = Math.min(Math.max(DIST.near, D * this.near), Math.max(0.1, D * wall)), /* 實牆是硬的：人背貼著牆時寧可退到肩旁，也不退進別人家裡 */ eye = p.clone().addScaledVector(aim(this.sy, this.sp + this.lift), len);
-    eye.y = Math.max(eye.y, indoor ? 0.4 : sunk > 0.05 ? hero.y + 0.6 : o.ground(eye.x, eye.z) + 0.35); this.room = this.snap ? len : damp(this.room, len, 5, dt); return [eye, p];
+    this.near = this.snap ? k : k < this.near ? this.near + (k - this.near) * ex(20) : damp(this.near, k, 2.4, dt); const len = Math.min(Math.max(DIST.near, D * this.near), D * wall), eye = p.clone().addScaledVector(aim(this.sy, this.sp + this.lift), len);
+    /* 退進土裡時要整個在地面以下（背面不畫，看得穿）；剛好卡在地表會被草皮蓋掉半個畫面 */ const gy = indoor ? 0 : o.ground(eye.x, eye.z); eye.y = indoor ? Math.max(eye.y, 0.4) : sunk > 0.05 && gy > hero.y + 1 ? Math.max(hero.y + 0.6, Math.min(eye.y, gy - 0.35)) : Math.max(eye.y, gy + 0.35); this.room = this.snap ? len : damp(this.room, len, 5, dt); return [eye, p];
   }
-  /** 從注視點朝 (水平角, 俯仰) 退 D 公尺，碰到實牆、大石或地面前能退多遠（0..1）。陡壁可以再退進去一段。 */
+  /** 從注視點朝 (水平角, 俯仰) 退 D 公尺，碰到實牆、大石或地面前能退多遠（0..1）。離牆太近、或背後是陡壁，可以再退進去一段。 */
   private reach(p: THREE.Vector3, yaw: number, pitch: number, D: number, o: View): number {
-    const d = aim(yaw, pitch).multiplyScalar(D), G = o.ground, top = (this.wallAt = o.space ? o.space.sight(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, 0.24) : 1), low = (q: number) => p.y + d.y * q < G(p.x + d.x * q, p.z + d.z * q) + 0.35; this.sunk = 0;
+    const d = aim(yaw, pitch).multiplyScalar(D), G = o.ground, raw = o.space ? o.space.sight(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, 0.24) : 1, top = Math.max(raw, Math.min(1, WALL.keep / D, raw + WALL.sink / D)), low = (q: number) => p.y + d.y * q < G(p.x + d.x * q, p.z + d.z * q) + 0.35;
+    this.wallAt = top; this.behind = top > raw; this.sunk = 0;
     for (let i = 1, a = 0; i <= 10; i++) { const q = Math.min(top, i / 10); if (low(q)) { let b = q; for (let j = 0; j < 4; j++) { const m = (a + b) / 2; if (low(m)) b = m; else a = m; } const x = p.x + d.x * b, z = p.z + d.z * b, g = Math.hypot(G(x + 0.4, z) - G(x - 0.4, z), G(x, z + 0.4) - G(x, z - 0.4)) / 0.8; this.sunk = Math.min(top - a, SINK / D) * smooth(g, 0.9, 1.7) * D; return a + this.sunk / D; } if (q >= top) break; a = q; } return top;
   }
-  private sunk = 0; private beside = 0.36;
+  private sunk = 0; private behind = false; private beside = 0.36;
   private wallAt = 1;
   /** 鎖定對手：斜後方取景，越近讓得越開，主角才不會擋住對手。回傳想要的距離。 */
   private duel(dt: number, hero: THREE.Vector3, lk: THREE.Vector3, o: View, indoor: boolean): number {

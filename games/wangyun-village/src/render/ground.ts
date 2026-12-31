@@ -4,7 +4,7 @@ import type { Zone } from '../data/schema.ts';
 import type { ZoneLayout } from '../sim/layout.ts';
 import { ARENA, CREASE, MASON, RIVER_HALF, STEPS, brinkZ, fbm, hillFoot, streetZ, riverC, roadEW, roadNS, smooth, trailNearest, trailX, TRAIL_HALF, CLEARINGS } from '../sim/terrain.ts';
 import { LAYER as L } from './layers.ts';
-import { patch, U } from './shared.ts';
+import { FOG, NOISE, patch, U } from './shared.ts';
 import { TILE_PARS } from './tilemat.ts';
 
 export const WATER_Y = -0.62;
@@ -87,3 +87,7 @@ export function waterLamps(m: THREE.Mesh, lamps: readonly { x: number; y: number
   const u = m.userData.lamps as { uWL: { value: THREE.Vector4[] }; uWC: { value: THREE.Color[] } }, near = lamps.filter(l => l.halo !== false && l.y > WATER_Y && Math.abs(l.z - riverC(l.x)) < 17).sort((a, b) => Math.abs(a.z - riverC(a.x)) - Math.abs(b.z - riverC(b.x)));
   u.uWL.value.forEach((v, i) => { const l = near[i]; if (!l) { v.w = 0; return; } v.set(l.x, l.y, l.z, Math.min(1.6, 0.35 + l.i * 0.12)); u.uWC.value[i]!.set(l.c); });
 }
+/** 鏡頭退進山壁裡時，從背面看地形什麼都沒有，腳底以下會露出一塊天空。這時多鋪一層暗的土石：跟著地形走，但最高只到主角腳底，山體裡面就成了一片平地。 */
+const PIT = new THREE.ShaderMaterial({ toneMapped: false, uniforms: Object.fromEntries((['uHero', 'uFog', 'uFogCol', 'uFogSun', 'uSunDir', 'uEye', 'uFogMax', 'uTime'] as const).map(k => [k, U[k]])), vertexShader: 'uniform vec3 uHero; varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; vP.y=min(vP.y,uHero.y-.05)-.04; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
+  fragmentShader: `${NOISE}\n${FOG}\nvarying vec3 vP; void main(){ float n=fbm3(vP.xz*1.7); gl_FragColor=vec4(applyMist(mix(vec3(.055,.049,.040),vec3(.135,.122,.100),n)*(.2+dot(uFogCol,vec3(.45))),vP),1.); }` });
+export function pitOf(ms: THREE.Mesh[]): THREE.Group { const g = new THREE.Group(); g.visible = false; for (const m of ms) { const b = new THREE.Mesh(m.geometry, PIT); b.position.copy(m.position); b.frustumCulled = false; g.add(b); } return g; }
