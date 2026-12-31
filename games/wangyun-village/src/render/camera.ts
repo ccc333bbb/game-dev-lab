@@ -33,9 +33,14 @@ export class Rig {
   shake(k: number, dx = 0, dz = 0) { this.sh = Math.min(1, this.sh + k * this.shake01); this.kick.x += dx * k * 0.10 * this.shake01; this.kick.z += dz * k * 0.10 * this.shake01; }
   punch(k: number) { this.fovK = Math.max(this.fovK, k); }
   cut() { this.snap = true; }
-  /** 搖桿「前」所指的方向：平時是鏡頭朝向，鎖定時是正對手。 */ get moveYaw() { return this.facing ?? this.yaw; } private facing: number | null = null; private ls = 1; private lift = 0; private wide = false; private stuck = 0; private hold = 0;
+  /** 搖桿「前」所指的方向：平時是鏡頭朝向，鎖定時是正對手。 */ get moveYaw() { return (this.facing ?? this.yaw) + (this.carry?.turn ?? 0); } private facing: number | null = null; private ls = 1; private lift = 0; private wide = false; private stuck = 0; private hold = 0;
   /** 面向移動方向的水平角：相機空間輸入 → 世界方向。 */
-  move(x: number, y: number): [number, number] { return steer(this.moveYaw, x, y); }
+  move(x: number, y: number): [number, number] {
+    const l = Math.hypot(x, y); if (this.fresh) { this.fresh = false; this.carry = l > 0.3 ? { x: x / l, y: y / l, turn: Math.atan2(x, y) } : null; }
+    const c = this.carry; if (c && (l < 0.3 || (x * c.x + y * c.y) / l < 0.9)) this.carry = null; return steer(this.moveYaw, x, y);
+  }
+  /** 走進另一個地方：鏡頭站到身後。還按著的方向一律當作「往前走」，不會因為鏡頭換了邊就掉頭走回門裡；放開或換個方向才照新鏡頭算。 */
+  arrive(face: number) { this.yaw = face + Math.PI; this.pitch = 0.14; this.mode = 'follow'; this.carry = null; this.fresh = true; this.cut(); } private fresh = false; private carry: { x: number; y: number; turn: number } | null = null;
   /** 布招、晾布等只擋視線的東西。 */
   veils: { x: number; y: number; z: number; rot: number; w: number; h: number }[] = []; get talkSide() { return this.side; } private back = 0.30; private off = 0.68;
   private frameOf(onB: boolean, side: number, back: number, off: number, a: THREE.Vector3, b: THREE.Vector3): [THREE.Vector3, THREE.Vector3] { const tall = back > 2; const p = onB ? a : b, q = onB ? b : a, d = b.clone().sub(a).setY(0).normalize(), n = new THREE.Vector3(d.z, 0, -d.x).multiplyScalar(side), n2 = 1.55; if (tall) { const m = a.clone().lerp(b, onB ? 0.62 : 0.38), e = m.clone().addScaledVector(n, n2).addScaledVector(d, onB ? -off * 0.7 : off * 0.7), lo = Math.min(a.y, b.y); e.y = lo + 0.34; m.y = (lo + q.y) / 2 - 0.27; return [e, m]; } const eye = p.clone().addScaledVector(d, onB ? -back : back).addScaledVector(n, off); eye.y = p.y * 0.35 + q.y * 0.65 + 0.05; const look = q.clone().addScaledVector(n, -0.12); look.y = q.y - 0.17; return [eye, look]; }

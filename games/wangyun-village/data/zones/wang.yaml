@@ -19,7 +19,7 @@ links:
   - [mid, bed_side]
   - [mid, loom]
 portals:
-  - { id: out, pos: [0, 3.4], r: 1.2, label: 出門, to: [village, wang] }
+  - { id: out, pos: [0, 3.4], r: 1.8, verb: 離開, label: 王家, to: [village, wang], into: 0 }
 layout:
   style: home
   props:

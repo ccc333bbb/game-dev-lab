@@ -6,13 +6,14 @@ import type { GameData } from '../data/schema.ts';
 import { type Game, han } from '../game.ts';
 import { type Act, HINT } from '../input.ts';
 import { shichen } from '../sim/clock.ts';
+import { exitOf } from '../sim/door.ts';
 import { goalsOn } from '../sim/goals.ts';
 import { xpToNext } from '../sim/stats.ts';
 import { bar, setBar, txt } from './bars.ts';
 import { h, icon, key } from './dom.ts';
 
 export class Hud {
-  el: HTMLElement; vit: HTMLElement; quest: HTMLElement; private hp = bar('.hp'); private mp = bar('.mp'); private lv = h('div.lv.shadow'); private clock = h('div.clock.shadow');
+  el: HTMLElement; vit: HTMLElement; quest: HTMLElement; private hp = bar('.hp'); private mp = bar('.mp'); private lv = h('div.lv.shadow'); private hour = h('span'); private exArrow = h('i.arw'); private exText = h('span'); /** 屋裡：出口在哪個方向、幾步遠 */ private exit = h('div.exit', null, this.exArrow, this.exText); private clock = h('div.clock.shadow', null, this.hour, this.exit);
   private qName = h('b'); private qText = h('span'); private qArrow = h('i.arw'); private qDist = h('span'); private qWay = h('div.way.hide', null, this.qArrow, this.qDist); private qid = 'main'; private qKey = ''; private goal: { x: number; z: number } | null = null; private goalT = 0; /** 剛更新的牽掛亮一陣子 */ private fresh = 0;
   private skill: HTMLElement; private skRing = h('div.ring.msk.m-ring'); private skIc = h('span'); private skCd = h('b.cd2.shadow'); private skCap = h('div.cap.shadow'); private tonic: HTMLElement; private tnIc = h('span'); private tnCap = h('div.cap.shadow'); private kitKey = '';
   prompt = h('button.prompt.hide'); private mark = h('i.tgt.hide'); private promptKey = '';
@@ -37,9 +38,19 @@ export class Hud {
 
   update(dt: number, g: Game, busy: boolean) {
     const s = g.core.state, st = g.core.stats, fight = !!g.battle?.inCombat;
-    setBar(this.hp, s.hp / st.hp, dt); setBar(this.mp, s.mp / st.mp, dt); txt(this.hp.num, `${s.hp}／${st.hp}`); txt(this.mp.num, `${s.mp}／${st.mp}`); txt(this.lv, `第${han(s.level)}重　${Number.isFinite(xpToNext(s.level)) ? `${s.xp}／${xpToNext(s.level)}` : '圓滿'}`); txt(this.clock, shichen(s.clock));
+    setBar(this.hp, s.hp / st.hp, dt); setBar(this.mp, s.mp / st.mp, dt); txt(this.hp.num, `${s.hp}／${st.hp}`); txt(this.mp.num, `${s.mp}／${st.mp}`); txt(this.lv, `第${han(s.level)}重　${Number.isFinite(xpToNext(s.level)) ? `${s.xp}／${xpToNext(s.level)}` : '圓滿'}`); txt(this.hour, shichen(s.clock)); this.drawExit(g);
     this.calmT = fight || s.hp < st.hp * 0.995 || s.mp < st.mp * 0.6 ? 0 : this.calmT + dt; this.el.classList.toggle('peace', this.calmT > 3.5); this.el.classList.toggle('fight', fight);
     this.drawKit(g); this.drawQuest(dt, g, fight || busy); this.setPrompt(g.target);
+  }
+  // ---------- 出口 ----------
+  /** 每間屋子都一樣：時辰底下一行，指著出口、寫幾步遠。站到門口時由互動提示接手。 */
+  private drawExit(g: Game) {
+    const q = exitOf(g.zone), at = q && g.target?.kind === 'portal' && g.target.id === q.id; this.el.classList.toggle('room', !!q); this.exit.classList.toggle('off', !q || !!at); if (!q) return;
+    this.point(this.exArrow, q.pos[0], q.pos[1]); txt(this.exText, `${q.verb}　${Math.round(Math.hypot(q.pos[0] - g.dir.heroAt.x, q.pos[1] - g.dir.heroAt.z))} 步`);
+  }
+  /** 把箭頭轉向世界上的一點（以目前鏡頭為準，上方是畫面深處）。 */
+  private point(e: HTMLElement, x: number, z: number) {
+    const y = this.g.dir.rig.yaw, p = this.g.dir.heroAt, dx = x - p.x, dz = z - p.z, right = dx * Math.cos(y) - dz * Math.sin(y), fwd = -dx * Math.sin(y) - dz * Math.cos(y); e.style.transform = `rotate(${Math.round(Math.atan2(right, fwd) * 57.3)}deg)`;
   }
   // ---------- 牽掛 ----------
   /** 改追另一條牽掛；結束了就回到主線。 */
@@ -50,7 +61,7 @@ export class Hud {
     const k = this.qid + s.quests[this.qid]; if (k !== this.qKey) { this.qKey = k; this.goalT = 0; this.qName.replaceChildren(h('i'), cur.q.name); this.qText.textContent = cur.st.text; }
     const p = g.dir.heroAt; if ((this.goalT -= dt) <= 0) { this.goalT = 0.4; const l = goalsOn(this.data, s, s.zone).filter(q => q.quest === this.qid); this.goal = l.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null; }
     const t = this.goal, d = t ? Math.hypot(t.x - p.x, t.z - p.z) : 0; this.qWay.classList.toggle('hide', !t || d < 2.4); if (!t || d < 2.4) return;
-    const y = g.dir.rig.yaw, dx = t.x - p.x, dz = t.z - p.z, right = dx * Math.cos(y) - dz * Math.sin(y), fwd = -dx * Math.sin(y) - dz * Math.cos(y); this.qArrow.style.transform = `rotate(${Math.round(Math.atan2(right, fwd) * 57.3)}deg)`; txt(this.qDist, `${Math.round(d)} 步`);
+    this.point(this.qArrow, t.x, t.z); txt(this.qDist, `${Math.round(d)} 步`);
   }
   // ---------- 劍意與傷藥 ----------
   private drawKit(g: Game) {

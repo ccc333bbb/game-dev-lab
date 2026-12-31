@@ -24,10 +24,14 @@
 /* ---- 時辰 ---- */
 .clock { right: calc(2.4rem + var(--sr)); top: calc(1.7rem + var(--st)); text-align: right; font-size: 1.7rem; white-space: nowrap; opacity: .92; transition: opacity .8s; }
 .fight .clock { opacity: .6; }
+/* 屋裡多一行：出口在哪個方向、幾步遠。牽掛往下讓一行 */
+.clock .exit { display: none; align-items: center; justify-content: flex-end; gap: .55rem; margin-top: .1rem; font-size: 1.4rem; line-height: 1.5; color: #f0cf9a; transition: opacity .25s; }
+.room .clock .exit { display: flex; } .clock .exit.off { opacity: 0; }
 
 /* ---- 牽掛 ---- */
 .quest { right: calc(2.4rem + var(--sr)); top: calc(5.6rem + var(--st)); max-width: 27rem; text-align: right; font-size: 1.55rem; line-height: 1.45; transition: opacity .8s, visibility .8s; }
 .quest::before { inset: -1.2rem -3.2rem -1.4rem -5rem; opacity: .64; }
+.room .quest { top: calc(7.6rem + var(--st)); }
 .quest.calm { opacity: .88; }
 .quest b { font-weight: 400; font-size: 1.85rem; display: block; }
 .quest b i, .tgt { display: inline-block; width: .8rem; height: .8rem; background: var(--red); transform: rotate(45deg); }
@@ -81,7 +85,7 @@
 .tb[aria-label=light] { --x: 4; --y: 5; } .tb[aria-label=guard] { --x: 19; --y: 3; } .tb[aria-label=heavy] { --x: 14.4; --y: 13; } .tb[aria-label=dodge] { --x: 23.6; --y: 11.6; }
 .tb[aria-label=skill] { --x: 3.4; --y: 19; } .tb[aria-label=lock] { --x: 12.4; --y: 22.4; } .tb[aria-label=drink] { --x: 4.4; --y: 28.4; } .tb[aria-label=right] { --x: 12; --y: 30; }
 .tb[aria-label=bag] { bottom: auto; right: calc(11rem + var(--sr)); top: calc(1rem + var(--st)); }
-.t-on .quest { right: auto; left: calc(2.8rem + var(--sl)); top: calc(8.6rem + var(--st)); max-width: 28rem; font-size: 1.45rem; text-align: left; }
+.t-on .quest, .t-on .room .quest { right: auto; left: calc(2.8rem + var(--sl)); top: calc(8.6rem + var(--st)); max-width: 28rem; font-size: 1.45rem; text-align: left; }
 .t-on .quest::before { inset: -1.2rem -5rem -1.4rem -3rem; }
 .t-on .quest .way { justify-content: flex-start; }
 .t-on .prompt { min-height: 4.8rem; font-size: 2rem; }
@@ -98,10 +102,11 @@
   .vit .num { left: auto; right: .9rem; font-size: 1.35rem; }
   .vit .lv { top: 4.2rem; }
   .clock { right: calc(1.8rem + var(--sr)); top: calc(1.2rem + var(--st)); }
-  .quest, .t-on .quest { left: calc(1.8rem + var(--sl)); right: auto; top: calc(8.6rem + var(--st)); max-width: 66vw; text-align: left; font-size: 1.55rem; }
+  .quest, .t-on .quest, .room .quest, .t-on .room .quest { left: calc(1.8rem + var(--sl)); right: auto; top: calc(8.6rem + var(--st)); max-width: 66vw; text-align: left; font-size: 1.55rem; }
   .quest::before, .t-on .quest::before { inset: -1.1rem -4rem -1.2rem -2.6rem; }
   .quest .way { justify-content: flex-start; }
   .tb[aria-label=bag] { right: calc(1.8rem + var(--sr)); top: calc(5rem + var(--st)); }
+  .room .tb[aria-label=bag] { top: calc(6.6rem + var(--st)); }
   .teach, .t-on .teach { left: calc(1.6rem + var(--sl)); top: calc(17rem + var(--st)); bottom: auto; transform: none; max-width: 64vw; }
   .boss, .t-on .boss { left: 50%; top: calc(11.8rem + var(--st)); width: 84vw; }
   .t-on .toasts { bottom: 45vh; }

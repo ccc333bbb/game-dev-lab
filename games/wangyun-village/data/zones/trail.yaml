@@ -13,9 +13,9 @@ places:
   gu_stele: { pos: [-3.6, -52.6], face: -2.3 }
   shigan_fire: { pos: [-9.4, -31.4], face: 1.0 }
 portals:
-  - { id: d_village, pos: [0, 62.6], r: 2.0, label: 回望雲村, to: [village, trail] }
-  - { id: d_arena, pos: [3, -84.5], r: 2.2, label: 劍塚, to: [arena, gate], when: { quest: main, stage: [tomb, complete] }, locked: &fog 霧厚得像牆。手伸進去，就看不見了。 }
-  - { id: d_village_on, pos: [0, 71], r: 8, label: 回望雲村, to: [village, trail], auto: true } # 順著路走到底就過去，不必按鍵
+  - { id: d_village, pos: [0, 62.6], r: 2.0, verb: 返回, label: 望雲村, to: [village, trail] }
+  - { id: d_arena, pos: [3, -84.5], r: 2.2, verb: 前往, label: 劍塚, to: [arena, gate], when: { quest: main, stage: [tomb, complete] }, locked: &fog 霧厚得像牆。手伸進去，就看不見了。 }
+  - { id: d_village_on, pos: [0, 71], r: 8, label: 望雲村, to: [village, trail], auto: true } # 順著路走到底就過去，不必按鍵
   - { id: d_arena_on, pos: [3, -99.4], r: 14, label: 劍塚, to: [arena, gate], auto: true, when: { quest: main, stage: [tomb, complete] }, locked: *fog, veil: [3, -87, 15] }
 enemies:
   - { id: w1, kind: wolf, pos: [-9, 37], face: 1.2, group: pack1, respawn: 5 }
