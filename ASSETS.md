@@ -86,6 +86,7 @@ Poly Pizza 是多作者平台：逐件授權不同（CC0 或 CC-BY），
 |---|---|---|---|
 | SimReady 村莊道具 kit（13/18 件） | NVIDIA SimReady | CC-BY-4.0 | 釋出時遊戲內署名 + 修改說明；已減面合併貼圖 |
 | Mixamo 角色 / 動畫 | Adobe Mixamo | 免費商用、不可再散布原始檔 | 只能包進成品遊戲；原始檔**禁止**進公開 repo、禁止訓練 AI |
+| Quixel Megascans / Megaplants（Fab 全庫免費，~23,000 件） | Quixel / Epic | Fab Standard License（非 CC0） | 可商用、不限引擎、**允許訓練 AI**；原始檔不可單獨再散布、**禁止進公開 repo**，只能本地/私人存放包進成品；需 Epic 帳號領取，商用前重讀 EULA；寫實風格不進望雲村，未來寫實遊戲候選，見 `framework/cases/quixel-megascans.md` |
 | LPC（Liberated Pixel Cup）部件 | OpenGameArt | 逐件 CC-BY / CC-BY-SA / GPL | 2D 路線候選，逐件核實，SA/GPL 件避開 |
 
 ## 🔴 只學思想，不抄碼不抄素材

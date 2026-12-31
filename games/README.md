@@ -1,14 +1,13 @@
 # games/
 
-遊戲正式版的家。
+所有遊戲一款一資料夾，佈局規則見 `framework/repo-layout.md`。
 
-| 遊戲 | 說明 | 啟動 |
-|---|---|---|
-| [望雲村](wangyun-village/README.md) | 水墨武俠瀏覽器 RPG，三種結局。[遊戲手冊](wangyun-village/docs/MANUAL.md) | `cd games/wangyun-village && npm start` |
+- `wangyun-village/` 望雲村正式版（主線；大改版合併中，勿動）
+- `wangyun-idle/` 望雲村放置（第二主線，入口 `wangyun-idle.html`）
+- `golden-island/` 金毛小島 · 星星燈籠祭典（入口 `golden-island-v3.html`）
+- `bangkok-lunch/` 曼谷午餐保衛戰（入口 `bangkok-lunch-td.html`）
+- `tang-star-map/` 長安星圖（入口 `tang-star-map-hd2d.html`）
+- `gear-and-spell/` 齒輪與咒文 · 霧都騎士（入口 `gear-and-spell.html`）
 
-望雲村的早期單檔原型留在 `experiments/shushan-village/`，當作
-試稿台與參考。正式版還沒通過的驗收項目列在
-[ACCEPTANCE.md](wangyun-village/ACCEPTANCE.md)。
-
-早期遊戲（金毛小島 / 長安星圖 / 齒輪與咒文）封存在
-repo 外的個人工作區，未收錄進本 repo。
+望雲村單 HTML 原型（v18 凍結參考，舊版在 archive/）在
+`experiments/shushan-village/`；experiments/ 其餘皆試稿台。
