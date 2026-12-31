@@ -188,3 +188,7 @@
 - MediaPipe 在 iPhone Safari 的實際幀率：E0 實測前不下結論。
 - Depth Anything V2 Small 瀏覽器 ONNX 幀率（95MB 權重載入時間）：E2 實測。
 - RVM CPU 批處理速度（VM 無 GPU）：E1 實測。
+
+## E0 實測進度 · 2026-12-31
+
+[桌面預驗與重現方法](E0-RESULTS.md)已記錄。預設單人模式在 Apple M4 Max 的 Chrome 回放 720p 素材時合成 29.94 FPS，解碼得到 304 幀、10.0909 秒的無聲樣片。已修正錄影掉幀及樣片字幕殘留。iPhone 13 Pro Max 的實際速度、雜亂背景與髮邊觀感待驗。E0 保持進行中，E1 以後尚未啟動。

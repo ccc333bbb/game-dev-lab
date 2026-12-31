@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob:; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>望雲村 · 即時換景</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg width="42" height="34" viewBox="0 0 42 34" aria-hidden="true"><circle cx="28" cy="10" r="7" fill="#eeb477"/><path d="M1 29 15 7 30 29H1ZM21 29 31 15 41 29Z" stroke="#a8ddd1" fill="#132222" stroke-width="2"/></svg>望雲村<span>MR VIDEO LAB</span></div>
+  <small>本機處理 · 無上傳</small>
+</div></header>
+<main class="wrap">
+  <div class="bar intro"><h1><span>E0</span> 即時換景</h1><small>1280 × 720　/　WebGL 2</small></div>
+  <div class="layout">
+    <section aria-label="預覽和效能">
+      <div class="stage">
+        <video id="source" muted playsinline disablepictureinpicture></video>
+        <canvas id="view" width="1280" height="720" aria-label="換景畫布"></canvas>
+        <div id="tag">晨霧村景</div>
+        <div id="progress"></div>
+      </div>
+      <div class="bar mode">
+        <div id="modes" role="group" aria-label="預覽模式">
+          <button data-mode="0" aria-pressed="true">合成</button>
+          <button data-mode="1" aria-pressed="false">原片</button>
+          <button data-mode="2" aria-pressed="false">遮罩</button>
+        </div>
+        <div class="filters">
+          <label><input type="checkbox" id="single" checked> 單人過濾</label>
+          <label><input type="checkbox" id="ema" checked> 時序平滑</label>
+        </div>
+      </div>
+      <div class="metrics">
+        <div>合成幀率<strong id="fps">—</strong> FPS</div>
+        <div>分割中位數<strong id="infer">—</strong> ms</div>
+        <div>合成提交中位數<strong id="draw">—</strong> ms</div>
+      </div>
+    </section>
+    <aside>
+      <h2>影像來源</h2>
+      <input type="file" id="file" accept="video/*" hidden>
+      <button class="primary" id="camera" disabled>開啟前鏡頭</button>
+      <button id="open" disabled>選取本機影片</button>
+      <button id="stop" disabled>停止並清除預覽</button>
+      <p id="status" role="status">正在載入本機模型與村景…</p>
+      <hr>
+      <h2>10 秒測試</h2>
+      <p>橫向固定手機，在室內先靜止，再轉頭、揮手，最後回到靜止。錄製期間保持頁面開啟。</p>
+      <button id="record" disabled>錄製合成畫面</button>
+      <p id="result" aria-live="polite">暖機後可開始，錄影不含聲音。</p>
+      <div class="downloads">
+        <a id="movie" hidden>儲存影片</a><a id="report" hidden>匯出 JSON</a>
+      </div>
+      <button id="discard" hidden>清除上次錄影與報告</button>
+    </aside>
+  </div>
+  <footer>真機目標　iPhone 13 Pro Max · 720p · ≥20 FPS　<span>請回看片段檢查髮際與指尖閃爍。桌面重播只作預驗。</span></footer>
+</main>
+<script type="module" src="lab.js"></script>
+</body></html>
