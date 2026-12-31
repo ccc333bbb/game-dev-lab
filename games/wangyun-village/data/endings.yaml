@@ -40,7 +40,7 @@ common:
     - { scene: trail, when: { and: [{ var: npc.shigan, value: spared }, { quest: thief, stage: reported }] }, cast: [{ who: shigan, at: [0.4, 55.0], face: 3.14, go: [0, -0.8] }, { who: shiliu, at: [1.3, 55.2], face: 3.14, go: [0, -0.8] }], text: 石敢沿著山道找了很久。後來有人看見，他領著一個孩子，往南去了。 }
     - { scene: hut, when: { var: npc.shigan, value: slain }, cast: [], text: 村西空屋的窗紙，一直沒有補。有人說夜裡聽見裡頭在刻石頭。刻了一個冬天，就沒聲音了。 }
     - { scene: kite_sky, when: { quest: kite, stage: remade }, props: [{ k: kite, x: 19.6, z: -4.4, y: 5.3, rot: 0.9, s: 1.5, go: [0.5, 0.1] }], cast: [{ who: scholar, at: [18.2, -1.4], face: 1.571, go: [2.9, 0.1] }], text: 有一隻紙鳶越過屋脊，肚皮上寫著半句詩。書生追著它跑出了村口，那年他考上了。 }
-    - { scene: chess, when: { quest: chess, stage: solved }, cast: [{ who: chess, at: [-6.7, -2.1], face: 1.571, act: sit }], text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
+    - { scene: chess, when: { quest: chess, stage: solved }, cast: [{ who: chess, at: [-7.0, -1.65], face: 1.571, act: sit }], text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
     - { scene: counter, when: { quest: tea, stage: swindled }, props: [{ k: bowl_water, x: -3.95, z: -2.55, y: 1.02 }], cast: [{ who: innkeeper, at: [-4.3, -3.55], face: 0.35, act: idle }], text: 許掌櫃始終沒提那包粗茶的事。只是後來每回給你倒的，都是白水。 }
     - { scene: mason_lion, clear: true, when: { and: [{ var: global.ending, value: broken }, { quest: lion, stage: unopened }, { not: { var: npc.shigan, value: home } }] }, cast: [], text: 霧散那天，有人回來了。老石頭摸上架子，替獅子開了眼。牠頭一眼看見的，是走在最前頭的那個人。 }
     - { scene: mason_street, clear: true, when: { and: [{ var: global.ending, value: broken }, &eyes { or: [{ quest: lion, stage: opened }, { and: [{ quest: lion, stage: unopened }, { var: npc.shigan, value: home }] }] }] }, cast: [], text: 霧散那天，有人回來了。還在山梁上，就看見三十二道煙，和一頭睜著眼的石獅子。 }

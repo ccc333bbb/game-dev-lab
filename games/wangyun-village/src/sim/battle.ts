@@ -271,7 +271,7 @@ export class Battle {
     this.events.push({ type: 'start', id: a.id, move: moveId, startup: a.startup });
   }
   translate(a: Actor, dx: number, dz: number, walk = false): boolean {
-    const r = walk ? this.space.glide(a.x, a.z, dx, dz, a.radius) : this.space.move(a.x, a.z, dx, dz, a.radius);
+    const r = walk ? this.space.glide(a.x, a.z, dx, dz, a.radius, a === this.player) : this.space.move(a.x, a.z, dx, dz, a.radius);
     a.vx += (r.x - a.x) / DT; a.vz += (r.z - a.z) / DT; a.x = r.x; a.z = r.z; return r.hit;
   }
   private stepActor(a: Actor): void {

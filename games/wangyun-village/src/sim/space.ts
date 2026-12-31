@@ -13,6 +13,8 @@ const ROUND = { box: 0.62, circle: 1.0, ahead: 0.5 };
 
 export class Space {
   readonly boxes: Obb[] = []; readonly circles: Circle[] = [];
+  /** 站著、走動的村民：只擋玩家走路，不擋翻滾與敵人。每一格由遊戲更新。 */
+  people: readonly { x: number; z: number; r: number }[] = []; private among = false;
   readonly height: (x: number, z: number) => number;
   readonly walkable: (x: number, z: number) => boolean;
   private grid = new Map<number, { b: Obb[]; c: Circle[] }>();
@@ -50,8 +52,9 @@ export class Space {
     }
     return { x, z, hit };
   }
-  /** 玩家的腳步：除了沿面滑行，正面頂到柱子、樹幹、牆角這些繞得過去的東西時，順勢從較近的一側滑過去，不必自己退開重走。 */
-  glide(x: number, z: number, dx: number, dz: number, r: number): MoveResult {
+  /** 走路的腳步：除了沿面滑行，正面頂到柱子、樹幹、牆角這些繞得過去的東西時，順勢從較近的一側滑過去，不必自己退開重走。among：村民也算在內（玩家用）。 */
+  glide(x: number, z: number, dx: number, dz: number, r: number, among = false): MoveResult { this.among = among && this.people.length > 0; const m = this.around(x, z, dx, dz, r); this.among = false; return m; }
+  private around(x: number, z: number, dx: number, dz: number, r: number): MoveResult {
     const m = this.move(x, z, dx, dz, r), want = Math.hypot(dx, dz); if (!m.hit || want < 1e-5 || Math.hypot(m.x - x, m.z - z) > want * 0.5) return m;
     const ux = dx / want, uz = dz / want, side = (m.x - x) * uz - (m.z - z) * ux, first = side < -1e-6 ? -1 : 1, max = this.touched === 'circle' ? ROUND.circle : ROUND.box;
     for (let o = 0.1; o <= max; o += 0.1) for (const s of [first, -first]) {
@@ -66,8 +69,8 @@ export class Space {
   private push(x: number, z: number, r: number): MoveResult {
     let hit = false;
     for (let pass = 0; pass < 4; pass++) {
-      const g = this.near(x, z); if (!g) break; let moved = false;
-      for (const b of g.b) {
+      const g = this.near(x, z), cs = this.among ? [...(g?.c ?? []), ...this.people] : g?.c; if (!cs) break; let moved = false;
+      for (const b of g?.b ?? []) {
         const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c;
         const qx = Math.max(-b.hw, Math.min(b.hw, lx)), qz = Math.max(-b.hd, Math.min(b.hd, lz));
         let ox = lx - qx, oz = lz - qz; const d = Math.hypot(ox, oz);
@@ -80,7 +83,7 @@ export class Space {
         }
         x += ox * b.c + oz * b.s; z += -ox * b.s + oz * b.c;
       }
-      for (const c of g.c) {
+      for (const c of cs) {
         const ox = x - c.x, oz = z - c.z, d = Math.hypot(ox, oz), m = c.r + r;
         if (d >= m - 1e-9) continue; moved = true; this.touched = 'circle';
         if (d < 1e-6) { x += m; continue; }
@@ -122,7 +125,7 @@ export class Space {
   }
   /** 這個圓是否壓在障礙上（容許貼著）。 */
   private solid(x: number, z: number, r: number): boolean {
-    const g = this.near(x, z); if (!g) return false; const m = r - 0.02;
+    const m = r - 0.02; if (this.among) for (const c of this.people) if (Math.hypot(x - c.x, z - c.z) < c.r + m) return true; const g = this.near(x, z); if (!g) return false;
     for (const c of g.c) if (Math.hypot(x - c.x, z - c.z) < c.r + m) return true;
     for (const b of g.b) { const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c; if (Math.hypot(lx - Math.max(-b.hw, Math.min(b.hw, lx)), lz - Math.max(-b.hd, Math.min(b.hd, lz))) < m) return true; }
     return false;

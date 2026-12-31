@@ -9,7 +9,7 @@ import { BRIDGE, riverC, STEPS } from '../src/sim/terrain.ts';
 import { DATA } from './helpers.ts';
 
 const R = 0.36, V = 4.7 / 60, spaces = Object.fromEntries(Object.entries(DATA.zones).map(([k, z]) => [k, spaceOf(k, z)]));
-const push = (s: Space, x: number, z: number, dx: number, dz: number, n: number) => { const l = Math.hypot(dx, dz); for (let i = 0; i < n; i++) { const m = s.glide(x, z, dx / l * V, dz / l * V, R); x = m.x; z = m.z; } return { x, z }; };
+const push = (s: Space, x: number, z: number, dx: number, dz: number, n: number) => { const l = Math.hypot(dx, dz); for (let i = 0; i < n; i++) { const m = s.glide(x, z, dx / l * V, dz / l * V, R, true); x = m.x; z = m.z; } return { x, z }; };
 const free = (s: Space, x: number, z: number) => { if (!s.walkable(x, z)) return false; const m = s.move(x, z, 0, 0, R); return Math.hypot(m.x - x, m.z - z) < 0.02; };
 const lab = (c: ConstructorParameters<typeof Space>[0], walk: (x: number, z: number) => boolean = () => true) => new Space(c, () => 0, walk);
 
@@ -28,6 +28,11 @@ describe('正面頂到東西', () => {
         const at = (u: number, v: number) => [b.x + u * b.c + v * b.s, b.z - u * b.s + v * b.c] as const, [x, z] = at(sx * (b.hw + R - 0.3), sz * (b.hd + R + 0.4)), [fx, fz] = at(sx * (b.hw + R + 0.1), sz * (b.hd + R - 0.8)); if (!free(s, x, z) || !free(s, fx, fz)) continue; n++; if (round(s, x, z, -sz * b.s, -sz * b.c, 1.2)) ok++; }
     }
     expect(n).toBeGreaterThan(800); expect(ok / n).toBeGreaterThan(0.9);
+  });
+  it('村民站在正前方，也會從旁邊繞過去；一側是牆就走另一側', () => {
+    const one = lab([]); one.people = [{ x: 0, z: 0, r: 0.26 }]; expect(push(one, 0, -1.2, 0, 1, 90).z).toBeGreaterThan(2); expect(one.move(0, -1.2, 0, 2.4, R).z).toBeGreaterThan(1.1); // 翻滾與敵人不受影響
+    const side = lab([{ box: [1.2, 0, 1.2, 6] }]); side.people = [{ x: 0, z: 0, r: 0.26 }]; const p = push(side, 0.2, -1.2, 0, 1, 90); expect(p.z).toBeGreaterThan(2); expect(p.x).toBeLessThan(0);
+    const s = spaces.village!, w = DATA.zones.village!.places.well_side!.pos; s.people = [{ x: w[0], z: w[1], r: 0.26 }]; const q = push(s, w[0] + 6, w[1] - 0.1, -1, 0.02, 200); s.people = []; expect(q.x).toBeLessThan(w[0] - 4); // 村口往客棧的直路上，挑水嫂一早就站在井邊
   });
   it('走斜斜的步子上橋，不會被橋頭欄杆卡住', () => { const p = push(spaces.village!, BRIDGE.x - 1.5, BRIDGE.z - BRIDGE.len / 2 - 2.5, 0.16, 1, 240); expect(p.z).toBeGreaterThan(BRIDGE.z + BRIDGE.len / 2); });
 });

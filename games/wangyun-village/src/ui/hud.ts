@@ -8,13 +8,14 @@ import { type Act, HINT } from '../input.ts';
 import { shichen } from '../sim/clock.ts';
 import { exitOf } from '../sim/door.ts';
 import { goalsOn } from '../sim/goals.ts';
+import { Guide } from '../sim/guide.ts';
 import { xpToNext } from '../sim/stats.ts';
 import { bar, setBar, txt } from './bars.ts';
 import { h, icon, key } from './dom.ts';
 
 export class Hud {
   el: HTMLElement; vit: HTMLElement; quest: HTMLElement; private hp = bar('.hp'); private mp = bar('.mp'); private lv = h('div.lv.shadow'); private hour = h('span'); private exArrow = h('i.arw'); private exText = h('span'); /** 屋裡：出口在哪個方向、幾步遠 */ private exit = h('div.exit', null, this.exArrow, this.exText); private clock = h('div.clock.shadow', null, this.hour, this.exit);
-  private qName = h('b'); private qText = h('span'); private qArrow = h('i.arw'); private qDist = h('span'); private qWay = h('div.way.hide', null, this.qArrow, this.qDist); private qid = 'main'; private qKey = ''; private goal: { x: number; z: number } | null = null; private goalT = 0; /** 剛更新的牽掛亮一陣子 */ private fresh = 0;
+  private qName = h('b'); private qText = h('span'); private qArrow = h('i.arw'); private qDist = h('span'); private qWay = h('div.way.hide', null, this.qArrow, this.qDist); private qid = 'main'; private qKey = ''; private goal: { x: number; z: number } | null = null; private goalT = 0; /** 箭頭沿走得通的路指，不直直指向牆或河 */ private guide: Guide | null = null; /** 剛更新的牽掛亮一陣子 */ private fresh = 0;
   private skill: HTMLElement; private skRing = h('div.ring.msk.m-ring'); private skIc = h('span'); private skCd = h('b.cd2.shadow'); private skCap = h('div.cap.shadow'); private tonic: HTMLElement; private tnIc = h('span'); private tnCap = h('div.cap.shadow'); private kitKey = '';
   prompt = h('button.prompt.hide'); mark = h('i.tgt.hide'); private promptKey = '';
   private stickEl: HTMLElement; private stickK = h('div.k.msk.m-blot'); private tbSkill: HTMLElement; private tbTonic: HTMLElement; private tbSwap: HTMLElement; private tbLock: HTMLElement; private tbIc = h('span'); private tbCd = h('i.cd'); private tbName = h('small'); private tbCount = h('small');
@@ -60,8 +61,9 @@ export class Hud {
     this.quest.classList.toggle('hide', !cur || hush); this.fresh = Math.max(0, this.fresh - dt); this.quest.classList.toggle('calm', this.fresh <= 0); if (!cur) return;
     const k = this.qid + s.quests[this.qid]; if (k !== this.qKey) { this.qKey = k; this.goalT = 0; this.qName.replaceChildren(h('i'), cur.q.name); this.qText.textContent = cur.st.text; }
     const p = g.dir.heroAt; if ((this.goalT -= dt) <= 0) { this.goalT = 0.4; const l = goalsOn(this.data, s, s.zone).filter(q => q.quest === this.qid); this.goal = l.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null; }
+    const sp = g.battle!.space; if (this.guide?.space !== sp) this.guide = new Guide(sp, g.zone.bounds);
     const t = this.goal, d = t ? Math.hypot(t.x - p.x, t.z - p.z) : 0; this.qWay.classList.toggle('hide', !t || d < 2.4); if (!t || d < 2.4) return;
-    this.point(this.qArrow, t.x, t.z); txt(this.qDist, `${Math.round(d)} 步`);
+    const w = this.guide.step(p.x, p.z, t.x, t.z, dt); this.point(this.qArrow, w.x, w.z); txt(this.qDist, `${Math.round(w.d)} 步`);
   }
   // ---------- 劍意與傷藥 ----------
   private drawKit(g: Game) {

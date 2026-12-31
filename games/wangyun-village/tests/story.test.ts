@@ -4,8 +4,9 @@ import { goalsOn } from '../src/sim/goals.ts';
 import { describe, expect, it } from 'vitest';
 import { GameCore } from '../src/sim/core.ts';
 import { stateHash } from '../src/sim/state.ts';
-import { rainWindow } from '../src/sim/clock.ts';
+import { rainWindow, toMin } from '../src/sim/clock.ts';
 import { npcPose } from '../src/sim/schedule.ts';
+import { evalCondition } from '../src/sim/dsl.ts';
 import { baseStats } from '../src/sim/stats.ts';
 import { DATA, newGame, talk } from './helpers.ts';
 
@@ -92,7 +93,13 @@ describe('支線：每條至少兩種結果', () => {
 describe('地圖朱印', () => {
   const at = (stage: string, map: string, more: Record<string, string> = {}) => { const c = newGame(); c.state.quests = { main: stage, ...more }; return goalsOn(DATA, c.state, map); };
   it('每個進行中的階段，寫了去處的都找得到位置', () => { for (const [q, d] of Object.entries(DATA.quests)) for (const [s, v] of Object.entries(d.stages)) if (!v.end && v.at.length) { const c = newGame(); c.state.quests = { [q]: s }; expect(goalsOn(DATA, c.state, 'village').length, `${q}.${s}`).toBeGreaterThan(0); } });
-  it('去處在別張圖時，指向通往那裡的門；在這張圖就指本人', () => { const door = DATA.zones.village!.portals.find(p => p.id === 'd_inn1')!; expect(at('arrive', 'village')[0]).toMatchObject({ x: door.pos[0], z: door.pos[1], main: true }); const up = DATA.zones.village!.portals.find(p => p.id === 'd_trail')!; expect(at('tomb', 'village')[0]).toMatchObject({ x: up.pos[0], z: up.pos[1] }); });
+  it('第一個目標跟著掌櫃本人走：清早他在門口掃地，七點後在櫃台', () => {
+    const c = newGame(), go = (map: string) => goalsOn(DATA, c.state, map).find(g => g.quest === 'main')!, z = DATA.zones, near = (g: { x: number; z: number }, p: readonly [number, number], d = 0.1) => expect(Math.hypot(g.x - p[0], g.z - p[1])).toBeLessThan(d), door = z.village!.portals.find(p => p.id === 'd_inn1')!;
+    near(go('village'), z.village!.places.inn_front!.pos); near(go('village'), door.pos, 4); near(go('inn1'), z.inn1!.portals.find(p => p.to[0] === 'village')!.pos); // 太早進門：箭頭指回門口，屋裡的人也會說一聲
+    const told = () => ['chess', 'gu'].filter(id => DATA.npcs[id]!.barks.find(b => b.must && evalCondition(b.when, c.state))?.text.includes('掌櫃')); expect(told()).toEqual(['chess', 'gu']);
+    c.dispatch({ type: 'time', m: toMin('07:30') - c.state.clock }); near(go('village'), door.pos); near(go('inn1'), z.inn1!.places.counter!.pos); expect(told()).toEqual([]);
+  });
+  it('去處在別張圖時，指向通往那裡的門', () => { const up = DATA.zones.village!.portals.find(p => p.id === 'd_trail')!; expect(at('tomb', 'village')[0]).toMatchObject({ x: up.pos[0], z: up.pos[1] }); });
   it('問過的人不再標', () => { const c = newGame(); c.state.quests = { main: 'ask' }; const n = goalsOn(DATA, c.state, 'village').length; c.state.vars.npc.water_fog = true; expect(goalsOn(DATA, c.state, 'village').length).toBe(n - 1); });
 });
 

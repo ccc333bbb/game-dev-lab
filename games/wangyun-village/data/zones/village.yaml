@@ -55,8 +55,8 @@ places:
   door_farmer: { pos: [13.1, 29], face: -1.571 }
   door_shrine: { pos: [0.95, -19.15], face: 0 }
   well_side: { pos: [3.2, -1.5], face: 3.0 }
-  chess_a: { pos: [-6.7, -2.1], face: 1.571, seat: true }
-  chess_b: { pos: [-4.5, -2.1], face: -1.6, seat: true }
+  chess_a: { pos: [-7.0, -1.65], face: 1.571, seat: true }
+  chess_b: { pos: [-4.8, -1.65], face: -1.6, seat: true }
   stall_side: { pos: [6.6, 4.5], face: -2.5 }
   stall_front: { pos: [4.4, 2.7], face: 0.7 }
   herb_rack: { pos: [14.6, -4.0], face: 3.14 }
@@ -158,9 +158,9 @@ layout:
     - { k: bamboo_pole, x: 9.8, z: -2.0, h: 4.4 }
     - { k: bamboo_pole, x: -8.0, z: 3.6, h: 4.4 }
     - { k: well, x: 3.6, z: -3.2 }
-    - { k: stone_table, x: -5.6, z: -2.1 }
-    - { k: stone_stool, x: -6.7, z: -2.1 }
-    - { k: stone_stool, x: -4.5, z: -2.1 }
+    - { k: stone_table, x: -5.9, z: -1.65 } # 東邊的石凳離老樹至少一公尺，大路上直直走過來才不會卡在中間
+    - { k: stone_stool, x: -7.0, z: -1.65 }
+    - { k: stone_stool, x: -4.8, z: -1.65 }
     - { k: stall, x: 5.6, z: 3.9, rot: -2.4 }
     - { k: paifang, x: 30, z: 0.15, rot: 1.5708 }
     - { k: paifang_post, x: 30, z: 2.75 }
@@ -175,7 +175,7 @@ layout:
     - { k: stone_lantern, x: 4.8, z: 11.6 }
     - { k: stone_lantern, x: -3.4, z: -19.6 }
     - { k: stone_lantern, x: 3.4, z: -19.6 }
-    - { k: bench, x: 8.6, z: -5.1, rot: 0 }
+    - { k: bench, x: 8.6, z: -5.45, rot: 0 }
     - { k: stone_bench, x: 5.4, z: 15.1, rot: 0.35 }
     - { k: rack, x: 14.8, z: -5.0, rot: 0 }
     - { k: rack, x: 6.3, z: -7.4, rot: 1.45 }
@@ -196,7 +196,7 @@ layout:
     - { k: laundry, x: -16.6, z: 9.6, rot: 0.1 }
     - { k: laundry, x: -16.4, z: 11.0, rot: -0.06 }
     - { k: jars, x: -18.9, z: -6.2, rot: 0 }
-    - { k: bench, x: -7.0, z: -4.7, rot: 0 }
+    - { k: bench, x: -7.0, z: -5.2, rot: 0 }
     - { k: crate, x: -17.2, z: -4.5, rot: 0.3 }
     - { k: crate, x: -18.1, z: -4.8, rot: -0.2 }
     - { k: fence, x: -14.9, z: 12.4, rot: 0.05 }
@@ -243,7 +243,7 @@ inspects:
   - { id: pier_jar, pos: [31.6, 16.2], r: 1.5, label: 漂來的酒罈, dialogue: obj_pier }
   - { id: grave, pos: [8.6, -30.6], r: 1.8, label: 老梅樹下, dialogue: obj_grave }
   - { id: slide, pos: [46.4, -1.0], r: 2.2, label: 塌方, dialogue: obj_slide }
-  - { id: rest_inn, pos: [-7.0, -4.1], r: 1.2, label: 簷下長凳, verb: 歇腳, dialogue: obj_rest }
+  - { id: rest_inn, pos: [-7.0, -4.6], r: 1.2, label: 簷下長凳, verb: 歇腳, dialogue: obj_rest }
   - { id: rest_river, pos: [5.4, 14.5], r: 1.3, label: 河邊石凳, verb: 歇腳, dialogue: obj_rest }
 enemies:
   - { id: gu1, kind: gu, pos: [2.28, 19.2], face: 3.14, when: { var: global.gu_duel, value: true } }

@@ -74,12 +74,21 @@ async function mason() {
   await npc('zaopo', ['村裡的人', '我去點'], 'mason'); await quest('stove', 'light'); for (const k of ['stove_a', 'stove_c', 'stove_b']) await look(k); await quest('stove', 'report'); await npc('zaopo', ['張家老二']); await npc('shitou', ['早就知道', '不告訴她']); await quest('stove', 'tell');
   await npc('zaopo', ['早就知道', '頭一天', '狗學得最像']); await quest('stove', 'shared'); await npc('shitou', ['沒有眼睛', '看煙']); await quest('lion', 'chisel'); await pick('eye_chisel'); await quest('lion', 'return'); await npc('shitou', ['直的']); await quest('lion', 'opened'); await snap('mason_eyes'); say('石匠村兩條支線了結');
 }
+/** 第一個目標只看畫面：照著目標箭頭走，看到掌櫃或客棧的提示才按互動鍵，跟第一次玩的人一樣；不用內部的路線圖與村民位置。 */
+async function byEye() {
+  let prev = null, side = 0, t = 0; const see = () => ev(() => { const g = window.__wy.game, on = e => !!e && e.getClientRects().length > 0 && !e.closest('.hide'), w = document.querySelector('.quest .way'), q = document.querySelector('.prompt'), p = g.battle.player; return { mode: g.mode, deg: on(w) ? +(/-?\d+/.exec(w.querySelector('.arw').style.transform)?.[0] ?? 0) : null, prompt: on(q) ? q.textContent : '', x: p.x, z: p.z }; });
+  for (; t < 300; t += 0.2) { const q = await see(); if (q.mode === 'talk') { await talk(['我師父'], 'innkeeper'); await quest('main', 'ask'); say(`第一個目標完成：只看箭頭與提示，遊戲內 ${t.toFixed(0)} 秒走到掌櫃面前`); return; } if (q.mode !== 'play') { await step(3); continue; }
+    if (/許掌櫃|望雲客棧/.test(q.prompt) && !/離開/.test(q.prompt)) { await walk(null); await act('interact'); await step(6); continue; } if (q.deg === null) { await walk(null); await step(6); continue; }
+    if (prev && Math.hypot(prev[0] - q.x, prev[1] - q.z) < 0.05) side = side ? side - 1 : 6; else if (side) side--; prev = [q.x, q.z]; const a = (q.deg + (side ? 70 : 0)) / 57.3; await walk([Math.sin(a), Math.cos(a)]); await step(6); }
+  throw new Error('只看畫面的指引，五分鐘內沒有走到掌櫃面前');
+}
 // ---------- 流程 ----------
 try {
   say(`開始：${tall ? '直式觸控' : touch ? '觸控' : joy ? '手把' : '鍵盤'}，結局 ${ending}`); await sleep(300); await snap('title'); if (touch) await page.locator('.title .btn').first().tap(); else if (joy) await btn('dodge'); else await page.keyboard.press('Enter'); for (let i = 0; i < 80 && (await state()).mode !== 'play'; i++) { await sleep(200); await step(2); if ((await state()).mode === 'pages') { if (i === 6) await snap('opening'); if (touch) await page.touchscreen.tap(W / 2, H / 2); else if (joy) await btn('dodge'); else await page.keyboard.press('Space'); await step(1); } } await settle(); await step(30); await snap('village'); await quest('main', 'arrive');
   const from = arg('from'); if (!from) {
+  await byEye();
   if (sides) { await npc('achui', ['看看我', '試試'], 'village'); await travel('village'); const d = await ev(() => { const f = window.__wy.game.battle.foes.find(q => q.def?.brain === 'dummy'); return [f.x, f.z]; }); await go(d[0], d[1], 1.35); const face = async () => { const r = await ev(([x, z]) => window.__bot.nav(x, z, 0.2), d); await walk(r.dir); await step(2); await walk(null); }; await face(); for (let i = 0; i < 40 && (await state()).quests.trial === 'active'; i++) { if (i % 9 === 0) await face(); await act(i % 9 === 7 ? 'heavy' : i % 9 === 8 ? 'skill' : 'light'); await step(i % 9 >= 6 ? 26 : 9); } await quest('trial', 'report'); await npc('achui', ['以舊換新']); await quest('trial', 'forged'); }
-  await npc('innkeeper', ['我師父'], 'inn1'); await quest('main', 'ask'); if (sides) { await npc('innkeeper', ['店裡缺', '我去弄']); await npc('peddler', ['擔子'], 'village'); await snap('shop'); await press('.shop .row:has-text("雲霧茶")'); await press('.shop .btn.red'); await closeMenu(); await npc('innkeeper', ['貨郎的'], 'inn1'); await quest('tea', 'bought'); }
+  if (sides) { await npc('innkeeper', ['店裡缺', '我去弄']); await npc('peddler', ['擔子'], 'village'); await snap('shop'); await press('.shop .row:has-text("雲霧茶")'); await press('.shop .btn.red'); await closeMenu(); await npc('innkeeper', ['貨郎的'], 'inn1'); await quest('tea', 'bought'); }
   await npc('water', ['霧'], 'village'); await npc('chess', ['霧'], 'village'); await npc('farmer', ['霧'], 'village'); await quest('main', 'night');
   await look('bed', ['歇到入夜'], 'inn2'); await settle(20000); await npc('gu', ['解下', '請'], 'village'); await step(10); await snap('duel'); await combat(); for (let i = 0; i < 60 && (await state()).mode !== 'talk'; i++) await step(6); await talk(['請前輩'], 'gu').catch(async e => { if (!/沒用到/.test(e.message)) throw e; }); await quest('main', 'climb'); say('橋上比試結束');
   // 存檔 → 往前走 → 讀回來

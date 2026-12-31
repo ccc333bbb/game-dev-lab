@@ -154,6 +154,7 @@ chess:
   look: { base: m, hair: beard, outfit: robe, color: '#8b8573', trim: '#544d3f', pants: '#635c4f', skin: '#d6a985', hairColor: '#d9d6cf', hand: staff, scale: 0.94 }
   barks:
     - { when: { quest: chess, stage: solved }, text: 四十年……原來在這裡。 }
+    - { when: &dawn { and: [{ quest: main, stage: arrive }, { time: ['05:00', '07:00'] }] }, must: true, text: 找掌櫃？在客棧門口掃地呢。 } # 掌櫃七點才進櫃台，先進門的人要知道去哪找
     - { text: 落子如登山。 }
   schedule:
     - { at: '06:00', place: chess_a, act: sit }
@@ -200,6 +201,7 @@ gu:
   when: { and: [{ not: { var: global.gu_duel, value: true } }, { not: { quest: main, stage: complete } }] }
   barks:
     - { when: { time: ['19:15', '05:00'] }, text: …… }
+    - { when: *dawn, must: true, text: 掌櫃在外頭掃地。 }
     - { text: 山裡的霧，比往年重。 }
   schedule:
     - { at: '05:30', place: inn1__seat_w, act: sit }

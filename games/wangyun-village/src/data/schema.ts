@@ -205,7 +205,8 @@ export const Npc = z.strictObject({
   dialogue: id.optional(),
   look: z.record(z.string(), z.any()),
   speed: z.number(),
-  barks: z.array(z.strictObject({ when: Condition.optional(), text: z.string() })).default([]),
+  /** 路過時說的一句；must 是有事要告訴玩家，先說這句。 */
+  barks: z.array(z.strictObject({ when: Condition.optional(), must: z.boolean().optional(), text: z.string() })).default([]),
   schedule: z.array(z.strictObject({ at: hhmm, place: id, act: z.string() })).min(1),
   rain: z.strictObject({ place: id, act: z.string() }).optional(),   // 下雨時改去哪
   when: Condition.optional(),                                       // 不成立則不在場
