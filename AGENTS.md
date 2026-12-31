@@ -19,7 +19,7 @@ clone 直接開村莊會是空村（植被 0/24、無主角村民）——
    網路受限需放行 static.poly.pizza、quaternius.itch.io。）
 3. **起 server**：`python3 -m http.server 8000`（repo 根目錄；
    不能用 file://，ES module 與資產 fetch 會被擋）。
-4. **驗證**：開 `http://localhost:8000/experiments/shushan-village/village-v17.html`（目前最新版：v15 直式修復、v16 NPC 配音、v17 封套利），
+4. **驗證**：開 `http://localhost:8000/experiments/shushan-village/village-v18.html`（單 HTML 原型凍結參考；正式版在 games/wangyun-village/ 大改版合併中，勿動），
    狀態列應顯示植被 24/24、村民 9、主角出現；按 Tab
    開人物面板、空格揮劍、E 對話。對照
    `benchmark-dawn.webp`（重建見 ASSETS.md）看氛圍。
@@ -79,7 +79,8 @@ clone 直接開村莊會是空村（植被 0/24、無主角村民）——
 ## 目錄速覽
 - `framework/` 知識樹、拆解案例（cases/）、WBS
 - `skills/` 遊戲開發技能
-- `experiments/` 原型與試稿台；望雲村在
-  `experiments/shushan-village/`（最新 v17；v11–v16 保留，舊版在 archive/）；放置原型在 `experiments/idle/`
-- `games/` 遊戲正式版位置說明（見 games/README.md）
+- `experiments/` 只留試稿台；望雲村原型在
+  `experiments/shushan-village/`（v18 凍結參考，v2–v17 在 archive/）
+- `games/` 所有遊戲一款一資料夾（見 games/README.md 與
+  framework/repo-layout.md）；放置原型在 `games/wangyun-idle/`
 - `templates/` 共用模板

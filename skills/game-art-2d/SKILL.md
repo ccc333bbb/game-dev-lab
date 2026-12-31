@@ -69,6 +69,21 @@ description: Build 2D and HD-2D browser game visuals to a real art standard — 
 
 - Regenerate the preview after visual fixes and send the newest build once, rather than successive partial versions.
 
+## Pixel VFX and scene discipline (from VfxSmith, 2026-12-31)
+
+Source case: `framework/cases/vfxsmith.md` in game-dev-lab. These rules are tool-independent; apply them whether or not VfxSmith itself is used.
+
+- **Parts-first**: a move or scene is a set of named parts (arc, sparks, cracks, afterimage, shock ring), each a pure function of time, palette and parameters, independently toggleable, recolourable and reusable in another move. Write the part list before drawing; verify by toggling parts off one at a time. All parts off must render zero pixels.
+- **Trajectory-first**: define the weapon-tip / effect-head path first; derive character displacement, facing, blade angle and hit-stop timing from that path (IK), never animate the character and paste the slash on afterwards. One driving source per alignment pair (slash/hand, voice/mouth, shadow/feet) — the other side is derived, not hand-tuned.
+- **Export semantics, not just images**: a move ships as sprite sheet + per-frame timing + socket coordinates (hand, weapon grip, weapon tip) + hit-stop/shake moments, with a versioned schema. The host triggers damage from the same timeline that draws the effect.
+- **No dither fade**: pixel effects never dissolve by lowering alpha into a Bayer checkerboard. Dissolve physically — sparks flake off, the trail tail chases the head and shrinks, cracks cool, darken and narrow. Any fade needs a material reason: decide what the thing becomes before touching opacity.
+- **Anti-sticker checklist**: anticipation pose, blade angle tangent to trajectory, mid-air facing flip, hit-stop freeze frame, socket data for the judgement frame. Missing any one reads as a sticker pasted on the character.
+- **Short palette**: one move, one 4-colour palette (main, highlight, shadow, accent), flat hex, no gradient mush. Element variants share structure and swap values only; keep 2D and 3D element colours registered to the same values.
+- **Apex and rhythm**: every move has at least one screenshot-worthy apex frame and one hit-stop frame; inspect those two frames alone at acceptance. Constant-speed playback has no memorable beat.
+- **Static/dynamic split**: scenes ship as a static base (terrain, buildings) plus individually looping dynamic parts (waterwheel, water, lanterns, trees), each toggleable, with a walkmask produced in the same batch — never guessed from the picture. Accompanying elements get their own part status and acceptance, at the subject's standard; cut layers must leave no holes (hole_ratio == 0).
+- **Derive, don't redraw**: later moves import the flagship move's drawing functions and vary trajectory, palette and rhythm parameters. Style consistency comes from shared code, not discipline. Ask "can this be a parameter variant of an existing part?" before creating anything new.
+- **Quality gates are executable**: every art rule above should have a check that runs — palette colour count, all-off zero pixels, socket-frame completeness, apex/hit-stop frame presence, IK reach shortfall within tolerance. A rule in a document gets forgotten; a rule in a check gets executed.
+
 ## Visual QA checklist
 
 - Style: map, sprites, props and UI share one palette and one rendering style; nothing looks imported from another game.

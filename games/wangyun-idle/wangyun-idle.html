@@ -1,0 +1,120 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>望雲村放置版 · 單機原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;background:#1c1917;color:#f5f0e8;background-image:radial-gradient(#292524 1px,transparent 1px);background-size:22px 22px}
+.wrap{max-width:1080px;margin:auto;padding:18px 14px 60px}
+h1{font-size:26px;margin:4px 0}.sub{color:#a8a29e;font-size:13px}
+.card{background:#292524;border:1px solid #44403c;border-radius:20px;padding:16px;margin:14px 0;box-shadow:0 10px 30px #0006;position:relative}
+.head{display:flex;gap:12px;align-items:center}.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#4338ca}
+.head b{font-size:17px}.head small{display:block;color:#a8a29e}.pill{margin-left:auto;background:#1c1917;border:1px solid #44403c;border-radius:99px;padding:4px 10px;font-size:12px;color:#d6d3d1}
+.inner{background:#1c1917;border-radius:14px;padding:14px;margin-top:12px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.big{font-family:ui-monospace,monospace;font-size:64px;font-weight:800;line-height:1}
+.delta{color:#4ade80;font-size:13px}.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:#292524;border-radius:12px;padding:10px}.kpi b{font-size:24px;font-family:ui-monospace,monospace}.kpi small{display:block;color:#a8a29e}
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+button{background:#44403c;color:#f5f0e8;border:1px solid #57534e;border-radius:12px;padding:10px;cursor:pointer;text-align:left;font-size:14px}
+button:hover{border-color:#818cf8}button.on{background:#4338ca;border-color:#818cf8}button:disabled{opacity:.45;cursor:default}
+button small{display:block;color:#d6d3d1;font-size:12px;margin-top:3px}
+.bar{height:10px;background:#44403c;border-radius:99px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:#818cf8;transition:width .3s}
+.res{display:flex;flex-wrap:wrap;gap:8px}.res span{background:#292524;border-radius:99px;padding:5px 11px;font-size:13px}
+.pips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pip{width:34px;height:34px;border-radius:50%;border:2px solid #57534e;display:grid;place-items:center;font-size:15px}
+.pip.done{background:#4338ca;border-color:#818cf8}.pip.now{border-color:#f87171;color:#f87171}
+.log{font-size:13px;color:#d6d3d1;max-height:150px;overflow:auto;line-height:1.7}
+.dog{position:absolute;right:10px;bottom:-14px;font-size:44px;transform:rotate(-6deg)}
+.red{color:#f87171}.green{color:#4ade80}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style></head><body><div class="wrap">
+<h1>望雲村放置版</h1><div class="sub">單機原型 · 一角色一工 · 離線 80% 結算（上限 24 小時）· 無轉生 · 30 天一季</div>
+<div id="app"></div>
+</div>
+<script>
+const JOBS=[
+{id:'chop',n:'伐木',ico:'🪓',chain:'木鏈',out:s=>({log:6*s.axe}),xp:['wood',10],desc:s=>'原木 +'+6*s.axe},
+{id:'carpentry',n:'木工',ico:'🪚',chain:'木鏈',cost:{log:8},out:()=>({plank:4}),xp:['wood',8],desc:()=>'8原木→4木板'},
+{id:'mine',n:'挖礦',ico:'⛏️',chain:'礦鏈',out:s=>({ore:6*s.pick}),xp:['mine',10],desc:s=>'鐵礦 +'+6*s.pick},
+{id:'smelt',n:'冶煉',ico:'🔥',chain:'礦鏈',cost:{ore:6,log:2},out:()=>({ingot:3}),xp:['mine',8],desc:()=>'6礦+2木→3鐵錠'},
+{id:'fish',n:'釣魚',ico:'🎣',chain:'食鏈',out:s=>({fish:6*s.rod}),xp:['fish',10],desc:s=>'鮮魚 +'+6*s.rod},
+{id:'cook',n:'烹飪',ico:'🍚',chain:'食鏈',cost:{fish:6},out:()=>({meal:4}),xp:['fish',8],desc:()=>'6魚→4魚飯'},
+{id:'herb',n:'採藥',ico:'🌿',chain:'藥鏈',out:s=>({herb:6*s.sickle}),xp:['herb',10],desc:s=>'藥草 +'+6*s.sickle},
+{id:'alchemy',n:'煉藥',ico:'💊',chain:'藥鏈',cost:{herb:6},out:()=>({pill:3}),xp:['herb',8],desc:()=>'6藥草→3回氣丹'},
+{id:'patrol',n:'東山道巡邏',ico:'⚔️',chain:'戰鬥',cost:{qi:25},out:s=>({silver:14*s.sword,renown:1}),desc:s=>'銀錢 +'+14*s.sword+' · 聲望+1 · 耗真氣25'}];
+const RES={silver:'銀錢',log:'原木',plank:'木板',ore:'鐵礦',ingot:'鐵錠',fish:'鮮魚',meal:'魚飯',herb:'藥草',pill:'回氣丹',renown:'聲望'};
+const SELL={log:1.5,ore:2,fish:2,herb:2,plank:12,ingot:11,meal:9,pill:10};
+const STAGES=[['修橋',6,5,300],['藥堂',9,7,450],['鐵匠鋪',12,9,650],['客棧',15,11,850],['星燈祭壇',18,13,1000]];
+let S=JSON.parse(localStorage.getItem('wangyun-idle')||'null')||{silver:20,log:0,plank:0,ore:0,ingot:0,fish:0,meal:0,herb:0,pill:0,renown:0,hp:200,qi:80,axe:1,pick:1,rod:1,sickle:1,sword:1,robe:1,village:0,boss:0,job:'chop',prog:0,day:1,ts:Date.now(),speed:1,log:[],hist:[20]};
+let welcome='';
+function save(){S.ts=Date.now();localStorage.setItem('wangyun-idle',JSON.stringify(S))}
+function add(o,mult=1){let parts=[];for(let k in o){let v=Math.floor(o[k]*mult);if(v){S[k]=(S[k]||0)+v;parts.push((RES[k]||k)+' +'+v)}}return parts}
+function canPay(c){return !c||Object.entries(c).every(([k,v])=>S[k]>=v)}
+function pay(c){if(c)for(let k in c)S[k]-=c[k]}
+function block(mult=1){ // one 2h block
+ const j=JOBS.find(x=>x.id===S.job);
+ if(!canPay(j.cost)){S.log.unshift('材料不足，'+j.n+'停工');return false}
+ pay(j.cost);let p=add(j.out(S),mult);
+ if(j.xp)S[j.xp[0]+'xp']=(S[j.xp[0]+'xp']||0)+Math.round(j.xp[1]*mult);
+ if(j.id==='patrol'&&Math.random()<.5)S.hp=Math.max(20,S.hp-16);
+ S.log.unshift(j.n+'：'+(p.join('、')||'—'));S.log=S.log.slice(0,30);return true}
+// offline settlement: real elapsed, cap 24h, 80%
+(function(){let hrs=Math.min(24,(Date.now()-S.ts)/3600000);
+ if(hrs>=0.05){let blocks=Math.floor(hrs/2);let done=0;
+  for(let i=0;i<blocks;i++){if(block(0.8))done++;else break}
+  if(done)welcome='離線 '+hrs.toFixed(1)+' 小時（80% 結算，上限24h），完成 '+done+' 個工時區塊。';
+  // upkeep per full day away
+  let days=Math.floor(hrs/24);if(days&&S.silver>=25*days){S.silver-=25*days;welcome+=' 住店伙食 -'+25*days+'文。'}
+ }})();
+// online tick: 1s real = speed game-minutes; block=120 game-min
+setInterval(()=>{S.prog+=S.speed; // speed: 1=real-ish demo 1min/s? label below
+ if(S.prog>=120){S.prog-=120;block(1);S.hist.push(S.silver);S.hist=S.hist.slice(-40)}
+ save();render()},1000);
+function act(a){
+ if(a==='eat'&&S.meal>0){S.meal--;S.qi=Math.min(120,S.qi+25);S.hp=Math.min(200,S.hp+30);S.log.unshift('吃魚飯：真氣+25 體力+30')}
+ if(a==='pill'&&S.pill>0){S.pill--;S.qi=Math.min(120,S.qi+40);S.log.unshift('服回氣丹：真氣+40')}
+ if(a.startsWith('sell:')){let k=a.slice(5);let n=S[k];if(n>0){let v=Math.floor(n*SELL[k]);S[k]=0;S.silver+=v;S.log.unshift('賣'+RES[k]+'×'+n+'：銀錢 +'+v)}}
+ if(a==='sword'&&S.sword<2&&S.ingot>=6&&S.plank>=4&&S.silver>=220){S.ingot-=6;S.plank-=4;S.silver-=220;S.sword=2;S.log.unshift('鍛造鐵線劍！巡邏收入翻倍')}
+ if(a==='robe'&&S.robe<2&&S.plank>=8&&S.silver>=160){S.plank-=8;S.silver-=160;S.robe=2;S.log.unshift('置辦棉袍！')}
+ const tools={axe:['ingot',2,'woodxp','鐵斧'],pick:['ingot',2,'minexp','鐵鎬'],rod:['plank',2,'fishxp','精釣竿'],sickle:['plank',2,'herbxp','精藥鐮']};
+ if(tools[a]&&S[a]<2){let[m,n,xp,name]=tools[a];if(S.silver>=120&&S[m]>=n&&(S[xp]||0)>=300){S.silver-=120;S[m]-=n;S[a]=2;S.log.unshift('換'+name+'！產速翻倍')}else S.log.unshift(name+'需 120文+2'+RES[m]+'+經驗300（現 '+(S[xp]||0)+'）')}
+ if(a==='build'&&S.village<5){let[name,p,i,v]=STAGES[S.village];if(S.plank>=p&&S.ingot>=i&&S.silver>=v){S.plank-=p;S.ingot-=i;S.silver-=v;S.village++;S.log.unshift('村莊建設：'+name+'完成！('+S.village+'/5)')}else S.log.unshift(name+'需 木板'+p+' 鐵錠'+i+' 銀錢'+v)}
+ if(a==='boss'&&!S.boss){if(S.sword>=2&&S.robe>=2&&S.renown>=20&&S.qi>=40){S.qi-=40;S.boss=1;S.silver+=300;S.log.unshift('討伐世界首領成功！銀錢 +300')}else S.log.unshift('首領門檻：鐵線劍+棉袍+聲望20+真氣40')}
+ if(a==='speed')S.speed=S.speed>=60?1:S.speed*6;
+ if(a==='reset'&&confirm('重置存檔？')){localStorage.removeItem('wangyun-idle');location.reload()}
+ save();render()}
+function spark(){let h=S.hist,mx=Math.max(...h,1);return '<svg width="220" height="44">'+h.map((v,i)=>'<circle cx="'+(i*220/Math.max(h.length-1,1))+'" cy="'+(40-v/mx*36)+'" r="2.5" fill="#818cf8"/>').join('')+'</svg>'}
+function render(){
+ const j=JOBS.find(x=>x.id===S.job);
+ document.getElementById('app').innerHTML=`
+ ${welcome?'<div class="card"><div class="head"><div class="ico">🌅</div><div><b>歡迎回來</b><small>'+welcome+'</small></div></div></div>':''}
+ <div class="card"><div class="head"><div class="ico">🏮</div><div><b>望雲村</b><small>季節目標：五階段建設 · 首領為里程碑</small></div><span class="pill">建設 ${S.village}/5</span></div>
+ <div class="inner grid"><div><div class="big">${S.silver}<span style="font-size:20px"> 文</span></div><div class="delta">▲ 銀錢 · 市場只買不賣，無套利</div>${spark()}<div class="sub">峰值 ${Math.max(...S.hist)} 文</div></div>
+ <div class="kpis"><div class="kpi"><b>${S.qi}</b><small>真氣 /120</small></div><div class="kpi"><b>${S.hp}</b><small>體力 /200</small></div>
+ <div class="kpi"><b>${S.renown}</b><small>聲望（首領需20）</small></div><div class="kpi"><b>${S.boss?'✓':'—'}</b><small>世界首領</small></div></div></div>
+ <div class="dog">🐕</div></div>
+
+ <div class="card"><div class="head"><div class="ico">${j.ico}</div><div><b>派工：${j.n}</b><small>一角色一工 · 每區塊 2 小時 · 在線100% / 離線80%</small></div><span class="pill">${j.chain}</span></div>
+ <div class="inner"><div class="bar"><i style="width:${S.prog/120*100}%"></i></div>
+ <div class="jobs">${JOBS.map(x=>'<button class="'+(x.id===S.job?'on':'')+'" onclick="S.job=\''+x.id+'\';S.prog=0;save();render()">'+x.ico+' '+x.n+'<small>'+x.desc(S)+'</small></button>').join('')}</div>
+ <div class="row"><button onclick="act('speed')">⏩ 試玩加速 ×${S.speed}（1秒=${S.speed}遊戲分鐘）</button>
+ <button onclick="act('eat')">🍚 吃魚飯（${S.meal}）</button><button onclick="act('pill')">💊 服回氣丹（${S.pill}）</button></div></div></div>
+
+ <div class="card"><div class="head"><div class="ico">📦</div><div><b>倉庫與市場</b><small>賣盈餘換銀錢；材料買不回來</small></div></div>
+ <div class="inner"><div class="res">${Object.keys(SELL).map(k=>'<span>'+RES[k]+' '+S[k]+' <a href="#" onclick="act(\'sell:'+k+'\');return false" style="color:#4ade80">賣'+SELL[k]+'文/件</a></span>').join('')}</div>
+ <div class="sub" style="margin-top:8px">經驗 伐木${S.woodxp||0} · 挖礦${S.minexp||0} · 釣魚${S.fishxp||0} · 採藥${S.herbxp||0}（工具升級需300）</div></div></div>
+
+ <div class="card"><div class="head"><div class="ico">🏗️</div><div><b>村莊建設</b><small>五階段 · 吃木板/鐵錠/銀錢</small></div><span class="pill">${S.village}/5</span></div>
+ <div class="inner"><div class="pips">${STAGES.map((s,i)=>'<div class="pip '+(i<S.village?'done':i===S.village?'now':'')+'">'+(i<S.village?'✓':i+1)+'</div><span class="sub">'+s[0]+'</span>').join('')}</div>
+ ${S.village<5?'<div class="row"><button onclick="act(\'build\')">建設「'+STAGES[S.village][0]+'」：木板'+STAGES[S.village][1]+' 鐵錠'+STAGES[S.village][2]+' 銀錢'+STAGES[S.village][3]+'</button></div>':'<p class="green">五階段完成，季節目標達成！</p>'}
+ <div class="row">
+ <button onclick="act('sword')" ${S.sword>=2?'disabled':''}>⚔️ 鐵線劍（6鐵錠+4木板+220文）${S.sword>=2?' ✓':''}</button>
+ <button onclick="act('robe')" ${S.robe>=2?'disabled':''}>🧥 棉袍（8木板+160文）${S.robe>=2?' ✓':''}</button>
+ <button onclick="act('axe')" ${S.axe>=2?'disabled':''}>🪓 鐵斧${S.axe>=2?' ✓':''}</button>
+ <button onclick="act('pick')" ${S.pick>=2?'disabled':''}>⛏️ 鐵鎬${S.pick>=2?' ✓':''}</button>
+ <button onclick="act('rod')" ${S.rod>=2?'disabled':''}>🎣 精釣竿${S.rod>=2?' ✓':''}</button>
+ <button onclick="act('sickle')" ${S.sickle>=2?'disabled':''}>🌿 精藥鐮${S.sickle>=2?' ✓':''}</button>
+ <button onclick="act('boss')" ${S.boss?'disabled':''}><span class="red">●</span> 討伐世界首領${S.boss?' ✓':''}</button>
+ </div></div></div>
+
+ <div class="card"><div class="head"><div class="ico">📜</div><div><b>村誌</b><small>最近動態</small></div><span class="pill"><a href="#" onclick="act('reset');return false" style="color:#a8a29e">重置</a></span></div>
+ <div class="inner log">${S.log.map(l=>'<div>'+l+'</div>').join('')||'派工開始，村民的一天展開了。'}</div></div>`;
+}
+render();
+</script></body></html>
