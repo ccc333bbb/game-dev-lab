@@ -255,7 +255,7 @@ export const Zone = z.strictObject({
   spawns: z.record(id, z.strictObject({ pos: vec2, face: z.number() })),
   places: z.record(id, z.strictObject({ pos: vec2, face: z.number().default(0), y: z.number().optional(), seat: z.boolean().optional() })).default({}),
   links: z.array(z.tuple([id, id])).default([]),            // 路網（給村民走）
-  portals: z.array(z.strictObject({ id, pos: vec2, r: z.number(), /** 提示寫成「動詞　去處」 */ verb: z.string().default('進入'), label: z.string(), to: z.tuple([id, id]), auto: z.boolean().default(false), /** 門洞或樓梯：朝這個方向（弧度，0 為南）走進去就過去，不必按鍵 */ into: z.number().optional(), when: Condition.optional(), locked: z.string().optional(), /** 還過不去時擋在路上的霧牆：中心 x、z 與寬 */ veil: z.tuple([z.number(), z.number(), z.number()]).optional() })).default([]),
+  portals: z.array(z.strictObject({ id, pos: vec2, r: z.number(), /** 提示寫成「動詞　去處」 */ verb: z.string().default('進入'), label: z.string(), to: z.tuple([id, id]), auto: z.boolean().default(false), /** 橫在路上的出入口：從 pos 往兩邊各伸這麼多，走近這條線就算到了，貼著路邊也繞不過去 */ span: vec2.optional(), /** 門洞或樓梯：朝這個方向（弧度，0 為南）走進去就過去，不必按鍵 */ into: z.number().optional(), when: Condition.optional(), locked: z.string().optional(), /** 還過不去時擋在路上的霧牆：中心 x、z、寬，以及路往哪個方向去（弧度，0 為南） */ veil: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional() })).default([]),
   colliders: z.array(Collider).default([]),
   enemies: z.array(z.strictObject({ id, kind: id, pos: vec2, face: z.number().default(0), when: Condition.optional(), respawn: z.number().optional(), group: z.string().optional() })).default([]),
   pickups: z.array(z.strictObject({ id, pos: vec2, label: z.string(), look: z.string(), effects: z.array(Effect), when: Condition.optional(), respawnHours: z.number().optional() })).default([]),

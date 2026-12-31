@@ -28,7 +28,7 @@ const LEGS: Record<string, [number, number, number][]> = { laundry: [[-1.6, 0, 0
 /** 由好幾塊方形湊成的道具：各自的 [x, z, 寬, 深]。車是車斗加前面兩根車轅。 */
 const PARTS: Record<string, [number, number, number, number][]> = { cart: [[0, 0.1, 1.6, 1.76], [0, 1.62, 0.86, 1.34]], great_hearth: [[0, 0, 3.0, 1.0], [-2.35, 0.1, 0.72, 0.62]], derrick: [[0, 0, 1.0, 0.7]], paifang_stone: [[-2.75, 0, 0.86, 1.14], [2.75, 0, 0.86, 1.14]] };
 /** 樹幹離地 0.3–1.2 米的位置與粗細 [x, z, 半徑]，量自 plants.glb，單位大小是 1。樹會斜，圓心不在種下去的那一點；斜得厲害的用兩個圓。 */
-const TRUNK: Record<string, [number, number, number][]> = { tree_a: [[-0.07, -0.11, 0.37]], tree_b: [[-0.11, -0.03, 0.32]], pine_a: [[0.13, 0.03, 0.33]], pine_b: [[0.23, -0.04, 0.29]], plum: [[0.28, -0.09, 0.23]], willow: [[0.2, 0.24, 0.46]], dead_pine: [[0.32, -0.08, 0.22], [0.62, -0.18, 0.2]], maple: [[0.05, -0.15, 0.3], [0.12, -0.5, 0.28]] };
+const TRUNK: Record<string, [number, number, number][]> = { tree_a: [[-0.07, -0.11, 0.37]], tree_b: [[-0.11, -0.03, 0.32]], pine_a: [[0.13, 0.03, 0.33]], pine_b: [[0.23, -0.04, 0.29]], plum: [[0.28, -0.09, 0.23]], willow: [[0.2, 0.24, 0.46]], dead_pine: [[0.32, -0.08, 0.22], [0.62, -0.18, 0.2]], maple: [[0.05, -0.15, 0.3], [0.12, -0.5, 0.28], [0.5, -0.5, 0.2]] };
 /** 六種石頭離地兩成高處的外框：中心、半徑、沿哪個軸拉長多少，以及全高；尺寸量自 rocks.glb，單位大小是 1。 */
 const STONES: { c: [number, number]; r: number; along: [number, number]; y: number }[] = [
   { c: [-0.01, -0.04], r: 0.24, along: [0, 0.2], y: 0.44 }, { c: [-0.03, 0.1], r: 0.12, along: [0, 0.1], y: 0.23 }, { c: [-0.02, 0.04], r: 0.33, along: [0, 0.11], y: 0.56 },
@@ -113,12 +113,12 @@ export function layoutOf(zoneId: string, zone: Zone): ZoneLayout {
     const M = MASON; clear = (x, z, m) => {
       if (x > -18 && x < 46 && Math.abs(z - streetZ(x)) < 2.7 + m) return false;
       if (x > -6.6 - m && x < 4.8 + m && z > M.up.z - 1 && z < PLAZA) return false; // 灶前的小廣場與望谷的平臺
-      if (x < -16.4 + m && z > M.pit.z0 - 9 && z < M.pit.z1 + m) return false; // 採石場
+      if (x < -16.4 + m && x > M.pit.x - 7.5 && z > M.pit.z0 - 9 && z < M.pit.z1 + m) return false; // 採石場
       if (x > M.up.x0 - m && x < M.up.x1 + m && z > M.up.back + 2.4 - m && z < M.up.z + m) return false; // 上頭三戶的院子
       if (WALLS.some(w => Math.abs(x - w.x) < w.w / 2 + 0.3 + m && Math.abs(z - w.z) < w.d / 2 + 0.3 + m)) return false;
       return !hitB(x, z, 0.9 + m) && !hitP(x, z, 0.4 + m) && !Object.values(zone.places).some(p => Math.hypot(p.pos[0] - x, p.pos[1] - z) < 0.9 + m);
     };
-    for (const [x, z] of scatter(53, [-58, -74, 62, 46], 6400, 3.1, (x, z) => { const up = hillFoot(x) - z, dn = z - brinkZ(x); return (up > 2 || dn > 4) && steep(x, z) < 1.12 && clear(x, z, 1.1) ? Math.min(1, fbm(x * 0.13 + 5, z * 0.13) * 1.9 - 0.52) : 0; }))
+    for (const [x, z] of scatter(53, [-58, -74, 62, 46], 6400, 3.1, (x, z) => { const up = hillFoot(x) - z, dn = z - brinkZ(x); return (up > 2 || dn > 4 || (x < M.pit.x - 8 && dn < -1)) && steep(x, z) < 1.12 && clear(x, z, 1.1) ? Math.min(1, fbm(x * 0.13 + 5, z * 0.13) * 1.9 - 0.52) : 0; }))
       trees.push(plant(z > 0 ? (h(x, z) < 0.6 ? 'pine_b' : 'tree_b') : h(x, z) < 0.5 ? 'pine_a' : h(x, z) < 0.88 ? 'pine_b' : 'maple', x, z, x + z, 0.85, 0.5));
     // 出村的山路：臨谷一側擺一排路石，山腳散著滾下來的石頭
     for (let x = 21.8; x < M.east + 12; x += 1.12) { const v = h(x, 3), z = brinkZ(x) - 0.2 + (v - 0.5) * 0.3; stones.push({ x: x + (v - 0.5) * 0.3, z, i: [0, 2, 4, 5][Math.floor(v * 4)]!, s: 1.5 + 0.8 * h(3, x), rot: v * 40, sink: 0.16 }); }

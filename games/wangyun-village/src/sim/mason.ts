@@ -25,7 +25,9 @@ export const stairCurbs = (): Wall[] => [-1, 1].map(s => seg(st.x + s * (st.w / 
 /** 崖上那尊獅子：壁面、胸口與兩隻前爪，尺寸量自 statues.glb。 */
 export function lionFeet(): Collider[] {
   const { x, z, s } = M.lion, at = (u: number, v: number): [number, number] => [x + v * s, z - u * s]; // 面朝東（+x）
-  return [{ box: [x - 0.21 * s, z, 0.26 * s, 1.46 * s], h: 1.2 * s, wall: true }, { box: [x + 0.02 * s, z, 0.24 * s, 0.42 * s], h: 0.95 * s, wall: true }, ...[-0.14, 0.14].map((u): Collider => ({ circle: [...at(u, 0.2), 0.115 * s], h: 0.12 * s })), ...SCAFFOLD.slice(0, 2).map(([u, v]): Collider => ({ circle: [...at(u, v), 0.09], h: s }))];
+  return [{ box: [x - 0.21 * s, z, 0.26 * s, 1.46 * s], h: 1.2 * s, wall: true }, { box: [x + 0.02 * s, z, 0.24 * s, 0.42 * s], h: 0.95 * s, wall: true }, ...[-0.14, 0.14].map((u): Collider => ({ circle: [...at(u, 0.2), 0.115 * s], h: 0.12 * s })), ...SCAFFOLD.map(([u, v]): Collider => ({ circle: [...at(u, v), 0.09], h: s })),
+    // 兩側的斜撐與長梯，只算到胸口高
+    { box: [x + 0.86, z - 0.33 * s, 0.8, 0.12], h: 1.5 }, { box: [x + 3.1, z + 0.33 * s, 0.8, 0.12], h: 1.5 }, { box: [x + 4.64, z - 0.33 * s - 0.2, 0.42, 0.5], h: 1.7 }];
 }
 /** 獅子臉前竹架的四根立竹（獅子座標，乘上雕像大小）。 */
 export const SCAFFOLD: readonly (readonly [number, number])[] = [[-0.33, 0.4], [0.33, 0.4], [-0.33, 0.06], [0.33, 0.06]];

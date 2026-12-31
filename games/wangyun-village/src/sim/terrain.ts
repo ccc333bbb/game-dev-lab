@@ -162,8 +162,8 @@ export const hillFoot = (x: number) => { const a = MASON.up.back + (-10.8 - MASO
 export const brinkZ = (x: number) => 10.9 + (streetZ(x) + 3.6 - 10.9) * smooth(20.6, 25.5, x);
 /** 街面高：石階範圍內是斜的，兩旁是一道石坎。 */
 const levels = (x: number, z: number) => { const way = 1 - smooth(MASON.half - 0.02, MASON.half + 0.1, Math.abs(z)); let y = 0; for (const f of FLIGHTS) { const t = (f.x0 - x) / (f.x0 - f.x1); y += MASON.rise * (cl(t) * way + smooth(0.42, 0.58, t) * (1 - way)); } return y - Math.max(0, x - 23) * 0.06; };
-/** 採石壁：一階一階往上退，每階留一條窄臺。 */
-const bench = (d: number) => (d <= 0 ? 0 : 2.5 * smooth(0, 0.3, d) + 2.7 * smooth(1.7, 2.0, d) + 3.0 * smooth(3.6, 3.9, d) + 2.6 * smooth(6.2, 6.5, d) + Math.max(0, d - 6.5) * 0.62);
+/** 採石壁：一階一階往上退，每階留一條窄臺；再往上是原來的山坡，越靠近山谷越低，稜線才不會像刀切的。 */
+const bench = (d: number, x: number, z: number) => (d <= 0 ? 0 : 2.5 * smooth(0, 0.3, d) + 2.7 * smooth(1.7, 2.0, d) + 3.0 * smooth(3.6, 3.9, d) + 2.6 * smooth(6.2, 6.5, d) + Math.max(0, d - 6.5) * 0.66 * (1 - 0.82 * smooth(-16, 13, z)) + (fbm(x * 0.055 + 2, z * 0.055 + 6) - 0.42) * 9 * smooth(7, 22, d));
 function masonGround(x: number, z: number): number {
   const M = MASON, n = fbm(x * 0.4, z * 0.4) - 0.5, way = 1 - smooth(2.2, 3.4, Math.abs(z - streetZ(x)));
   let y = levels(x, z) + n * 0.16 * (1 - way);
@@ -171,7 +171,7 @@ function masonGround(x: number, z: number): number {
   { const k = smooth(M.up.z + 0.16, M.up.z - 0.16, z) * smooth(M.up.x0 + 0.16, M.up.x0 - 0.16, x); y += (M.pit.y - y) * k; } // 臺地西緣外面就是採石場
   const slope = (d: number) => (d > 0 ? 1.55 * smooth(0, 1.0, d) + d * 0.74 + (fbm(x * 0.075 + 4, z * 0.075) - 0.42) * 9 * smooth(3, 13, d) : 0), west = 1 - smooth(-19.5, -15.7, x);
   const h = slope(hillFoot(x) - z), pd = Math.max(M.pit.x - x, x < -15.7 ? M.pit.z0 - z : 0);
-  y += h * (1 - west) + (bench(pd) + Math.max(0, pd - 8) * 0.2 * n) * west;
+  y += h * (1 - west) + bench(pd, x, z) * west;
   for (const [px, pz, py] of PADS) { const d = Math.max(Math.abs(x - px) - 3.9, Math.abs(z - pz - 0.3) - 3.6); if (d < 2.4) y += (py - y) * (1 - smooth(0, 2.4, d)); }
   const e = z - brinkZ(x) + (fbm(x * 0.3 + 9, z * 0.2) - 0.5) * 0.7; if (e > 0) y -= Math.min(30, 3.8 * smooth(0, 1.5, e) + Math.max(0, e - 1) * (0.72 + 0.5 * fbm(x * 0.12, z * 0.12 + 5)));
   return y;

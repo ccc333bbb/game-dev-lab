@@ -4,7 +4,7 @@ import { Condition } from '../src/data/schema.ts';
 import { Battle } from '../src/sim/battle.ts';
 import { GameCore } from '../src/sim/core.ts';
 import { evalCondition } from '../src/sim/dsl.ts';
-import { goalsOn } from '../src/sim/goals.ts';
+import { goalsOn, portalGap } from '../src/sim/goals.ts';
 import { spaceOf } from '../src/sim/layout.ts';
 import { npcPose } from '../src/sim/schedule.ts';
 import { stateHash } from '../src/sim/state.ts';
@@ -24,6 +24,13 @@ const eyes = (c: GameCore) => evalCondition((Z.layout.props as { k: string; when
 
 describe('石匠村', () => {
   it('剛進村霧還厚，見過掌櫃才翻得過山梁', () => { const c = newGame(), p = DATA.zones.village!.portals.find(q => q.id === 'd_mason')!; expect(evalCondition(p.when, c.state)).toBe(false); talk(c, 'innkeeper', ['我師父'], 'innkeeper'); expect(evalCondition(p.when, c.state)).toBe(true); });
+  it('兩頭的路口橫跨整條路，貼著路邊走也繞不過去；出生點不在路口裡', () => {
+    for (const [zone, id, past] of [['village', 'd_mason', (x: number) => x < -47.6], ['mason', 'd_ms_village', (x: number) => x > 37]] as const) {
+      const z = DATA.zones[zone]!, p = z.portals.find(q => q.id === id)!, sp = spaceOf(zone, z), C = 0.3, key = (i: number, j: number) => i * 4096 + j, seen = new Set<number>(), [back] = Object.values(DATA.zones).flatMap(q => q.portals).filter(q => q.to[0] === zone && q.auto), at = z.spawns[back!.to[1]]!.pos; expect(portalGap(p, ...at), id).toBeGreaterThan(p.r + 0.8);
+      const open: [number, number][] = [[Math.round(at[0] / C), Math.round(at[1] / C)]]; let out = 0; while (open.length) { const [i, j] = open.pop()!, k = key(i + 1024, j + 1024), x = i * C, w = j * C, m = sp.move(x, w, 0, 0, 0.36); if (seen.has(k) || !sp.walkable(x, w) || Math.hypot(m.x - x, m.z - w) > 0.02 || portalGap(p, x, w) < p.r) continue; seen.add(k); if (past(x)) out++; open.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+      expect(seen.size, id).toBeGreaterThan(500); expect(out, id).toBe(0);
+    }
+  });
   it('灶是溫的：瞞著她，或告訴她', () => {
     const a = toTell(); talk(a, 'zaopo', ['信。'], 'zaopo'); expect(quest(a, 'stove')).toBe('kept'); expect(where(a, 'zaopo')).toMatchObject({ zone: 'mason' }); replayOk(a);
     const b = toTell(); talk(b, 'zaopo', ['早就知道', '頭一天', '狗學得最像'], 'zaopo'); expect(quest(b, 'stove')).toBe('shared'); expect(talk(b, 'obj_sign_w').join()).toContain('只剩一個「來」'); talk(b, 'peddler', ['有人點的'], 'peddler'); expect(b.state.vars.npc.peddler_rice).toBe(true); replayOk(b);

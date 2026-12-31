@@ -11,6 +11,7 @@ import { type Command, GameCore } from './sim/core.ts';
 import { DialogueRunner } from './sim/dialogue.ts';
 import { through } from './sim/door.ts';
 import { evalCondition, type Signal } from './sim/dsl.ts';
+import { portalGap } from './sim/goals.ts';
 import type { Ui } from './ui/ui.ts';
 
 export type Mode = 'load' | 'title' | 'play' | 'talk' | 'menu' | 'pages' | 'dead' | 'fade';
@@ -78,7 +79,7 @@ export class Game {
     const ev = b.drain(); if (ev.length) { this.dir.events(ev, b); this.audio.battle(ev, b); this.battleEvents(ev); this.ui.battle(ev, this); }
     this.secs += dt; for (;;) { const c = this.core.state.clock, k = secondsBetween(c, c + TIME_STEP); if (this.secs < k) break; this.secs -= k; this.core.dispatch({ type: 'time', m: TIME_STEP, sec: Math.round(k) }); for (const e of this.zone.enemies) if (e.respawn && Math.hypot(e.pos[0] - b.player.x, e.pos[1] - b.player.z) > 26) b.trySpawn(e); }
     if (this.lock) { const t = b.find(this.lock); if (t && Math.hypot(t.x - b.player.x, t.z - b.player.z) > 20) this.lock = null; } if ((this.scan -= dt) <= 0) { this.scan = 0.08; this.findTarget(); } this.barks(dt); if (this.yieldT > 0 && (this.yieldT -= dt) <= 0) this.afterDuel(); void s;
-    this.nag -= dt; for (const p of this.zone.portals) if (p.auto && !this.busy && Math.hypot(p.pos[0] - b.player.x, p.pos[1] - b.player.z) < p.r) { if (this.barred(p)) { if (this.nag <= 0) { this.nag = 9; this.ui.toast(p.locked!); this.audio.ui('locked'); } } else if (evalCondition(p.when, this.core.state)) { void this.go(p.to[0], p.to[1]); break; } }
+    this.nag -= dt; for (const p of this.zone.portals) if (p.auto && !this.busy && portalGap(p, b.player.x, b.player.z) < p.r) { if (this.barred(p)) { if (this.nag <= 0) { this.nag = 9; this.ui.toast(p.locked!); this.audio.ui('locked'); } } else if (evalCondition(p.when, this.core.state)) { void this.go(p.to[0], p.to[1]); break; } }
     const q = this.busy || b.player.state !== 'free' ? undefined : this.zone.portals.find(k => through(k, b.player.x, b.player.z, mx, mz) && !this.barred(k)); this.push = q ? this.push + dt : 0; if (q && this.push > 0.1) { this.push = 0; this.audio.ui('door'); void this.go(q.to[0], q.to[1]); }
   }
   /** 村民有身體：玩家不能穿過去。 */

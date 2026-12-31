@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { open, serve, stage } from './browser.mjs';
 
 const av = process.argv.slice(2), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; };
-const ZONES = opt('zones', 'village,trail,arena,inn1,inn2,smithy,clinic,grocery,shrine,wang,farmer').split(','), N = Number(opt('n', '14')), YAWS = Number(opt('yaws', '8')), tier = opt('tier', 'mid'), shots = opt('shots', '');
+const ZONES = opt('zones', 'village,trail,mason,arena,inn1,inn2,smithy,clinic,grocery,shrine,wang,farmer').split(','), N = Number(opt('n', '14')), YAWS = Number(opt('yaws', '8')), tier = opt('tier', 'mid'), shots = opt('shots', '');
 if (shots) mkdirSync(shots, { recursive: true });
 const srv = await serve(), { browser, page, errors } = await open({ width: 640, height: 360 }), S = await stage(page, srv.url, tier); await S.fresh(); let bad = 0;
 await S.ev(() => {

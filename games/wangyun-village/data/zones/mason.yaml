@@ -39,7 +39,7 @@ links:
   - [c0, rope_side]
   - [e2, n2_yard]
 portals:
-  - { id: d_ms_village, pos: [35.2, -6.86], r: 2.4, label: 望雲村, to: [village, mason], auto: true }
+  - { id: d_ms_village, pos: [35.4, -7.1], r: 1.5, span: [0, 4], label: 望雲村, to: [village, mason], auto: true }
 enemies: # 霧怕火：坎子上點著了兩口灶，剩下的霧才急著找衣裳穿
   - { id: ms_w1, kind: wraith, pos: [-5.2, -14.6], face: 3.1, group: terrace, when: &two { and: [{ quest: stove, stage: light }, { or: [{ and: [&a { var: npc.stove_a, value: true }, &b { var: npc.stove_b, value: true }] }, { and: [*a, &c { var: npc.stove_c, value: true }] }, { and: [*b, *c] }] }] } }
   - { id: ms_w2, kind: wraith, pos: [3.0, -14.4], face: 3.2, group: terrace, when: *two }
