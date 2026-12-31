@@ -30,7 +30,7 @@ const state = () => ev(() => { const g = window.__wy.game, s = g.core.state; ret
 await page.goto(srv.url + '/?test&tier=low'); await page.waitForFunction(() => window.__wy?.game.mode === 'title');
 await ev(() => {
   const w = window.__wy; w.manual(true); const C = 0.4, bot = (window.__bot = {});
-  const rel = (wx, wz) => { const y = w.dir.rig.moveYaw, s = Math.sin(y), c = Math.cos(y), l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l; return [-c * wx + s * wz, -s * wx - c * wz]; };
+  const rel = (wx, wz) => { const y = w.dir.rig.moveYaw, s = Math.sin(y), c = Math.cos(y), l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l; return [c * wx - s * wz, -s * wx - c * wz]; };
   const free = (S, x, z) => { if (!S.walkable(x, z)) return false; const r = S.move(x, z, 0, 0, 0.36); return Math.hypot(r.x - x, r.z - z) < 0.02; };
   let esc = null, path = null, goal = '', stuck = 0, last = [0, 0], tick = 0;
   const plan = (S, ax, az, bx, bz) => { // A*：格點 0.4 公尺，終點取最近可站的格子

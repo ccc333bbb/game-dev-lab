@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Zone } from '../data/schema.ts';
 import type { Space } from '../sim/space.ts';
+import { steer } from '../sim/steer.ts';
 
 export type Mode = 'follow' | 'talk' | 'shot' | 'doll';
 const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
@@ -18,7 +19,7 @@ export class Rig {
   cut() { this.snap = true; }
   /** 搖桿「前」所指的方向：平時是鏡頭朝向，鎖定時是正對手。 */ get moveYaw() { return this.facing ?? this.yaw; } private facing: number | null = null; private ls = 1; private lift = 0; private wide = false; private stuck = 0; private hold = 0;
   /** 面向移動方向的水平角：相機空間輸入 → 世界方向。 */
-  move(x: number, y: number): [number, number] { const s = Math.sin(this.moveYaw), c = Math.cos(this.moveYaw); return [-x * c - y * s, x * s - y * c]; }
+  move(x: number, y: number): [number, number] { return steer(this.moveYaw, x, y); }
   /** 布招、晾布等只擋視線的東西。 */
   veils: { x: number; y: number; z: number; rot: number; w: number; h: number }[] = []; get talkSide() { return this.side; } private back = 0.30; private off = 0.68;
   private frameOf(onB: boolean, side: number, back: number, off: number, a: THREE.Vector3, b: THREE.Vector3): [THREE.Vector3, THREE.Vector3] { const tall = back > 2; const p = onB ? a : b, q = onB ? b : a, d = b.clone().sub(a).setY(0).normalize(), n = new THREE.Vector3(d.z, 0, -d.x).multiplyScalar(side), n2 = 1.55; if (tall) { const m = a.clone().lerp(b, onB ? 0.62 : 0.38), e = m.clone().addScaledVector(n, n2).addScaledVector(d, onB ? -off * 0.7 : off * 0.7), lo = Math.min(a.y, b.y); e.y = lo + 0.34; m.y = (lo + q.y) / 2 - 0.27; return [e, m]; } const eye = p.clone().addScaledVector(d, onB ? -back : back).addScaledVector(n, off); eye.y = p.y * 0.35 + q.y * 0.65 + 0.05; const look = q.clone().addScaledVector(n, -0.12); look.y = q.y - 0.17; return [eye, look]; }
