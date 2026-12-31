@@ -1,0 +1,59 @@
+// 輸入層：用最小的假瀏覽器事件驅動真正的 Input，驗證裝置判定、方向鍵、死區與失焦歸零。
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Input, LOOK, shape } from '../src/input.ts';
+
+let win: EventTarget, doc: EventTarget & { hidden?: boolean }, el: EventTarget, input: Input, seen: string[];
+const fire = (t: EventTarget, type: string, p: object = {}) => { const e = Object.assign(new Event(type, { cancelable: true }), p); t.dispatchEvent(e); return e; };
+const key = (code: string, down = true) => fire(win, down ? 'keydown' : 'keyup', { code });
+const finger = (type: string, id: number, x: number, y: number) => fire(el, type, { changedTouches: [{ identifier: id, clientX: x, clientY: y }] });
+beforeEach(() => {
+  win = new EventTarget(); doc = new EventTarget(); el = new EventTarget(); for (const [k, v] of Object.entries({ addEventListener: win.addEventListener.bind(win), document: doc, innerWidth: 1000, innerHeight: 500, navigator: {} })) vi.stubGlobal(k, v);
+  input = new Input(el as HTMLElement); input.active = true; seen = []; input.onDevice = d => seen.push(d);
+});
+const axes = () => { input.poll(1 / 60); return [input.mx, input.my]; };
+
+describe('方向', () => {
+  it('WASD 與方向鍵完全一致', () => {
+    for (const [a, b, want] of [['KeyW', 'ArrowUp', [0, 1]], ['KeyS', 'ArrowDown', [0, -1]], ['KeyA', 'ArrowLeft', [-1, 0]], ['KeyD', 'ArrowRight', [1, 0]]] as const) for (const k of [a, b]) { key(k); expect(axes(), k).toEqual(want); key(k, false); expect(axes().map(Math.abs)).toEqual([0, 0]); }
+  });
+  it('斜走不會比直走快', () => { key('KeyW'); key('KeyD'); expect(Math.hypot(...axes() as [number, number])).toBeCloseTo(1, 6); });
+  it('觸控搖桿：往右推就是右，往上推就是前，輕推保留力道', () => {
+    finger('touchstart', 1, 200, 300); finger('touchmove', 1, 254, 300); expect(axes()[0]).toBeCloseTo(1, 1); finger('touchmove', 1, 200, 246); expect(input.poll(1 / 60), '').toBeUndefined(); expect(input.my).toBeGreaterThan(0.5);
+    finger('touchend', 1, 200, 246); expect(axes().map(Math.abs)).toEqual([0, 0]); finger('touchstart', 2, 200, 300); finger('touchmove', 2, 227, 300); const half = axes()[0]!; expect(half).toBeGreaterThan(0.3); expect(half).toBeLessThan(0.6);
+  });
+});
+describe('死區', () => {
+  it('死區內歸零，出死區從零連續爬升，方向不變', () => {
+    expect(shape(0.1, 0.05, 0.14)).toEqual([0, 0]); let last = 0; for (let m = 0.15; m <= 1; m += 0.01) { const [x, y] = shape(m * 0.6, m * 0.8, 0.14), l = Math.hypot(x, y); expect(l - last).toBeLessThan(0.03); expect(l - last).toBeGreaterThan(-1e-9); if (l) expect(x / l).toBeCloseTo(0.6, 6); last = l; } expect(last).toBeCloseTo(1, 6);
+  });
+});
+describe('裝置只看最近一次真實輸入', () => {
+  it('滑鼠怎麼點都不會變成觸控', () => { for (let i = 0; i < 5; i++) { fire(win, 'pointerdown', { pointerType: 'mouse' }); fire(win, 'pointermove', { pointerType: 'mouse', movementX: 40, movementY: 3 }); } expect(input.device).toBe('keys'); expect(seen).toEqual([]); });
+  it('手指碰到螢幕才是觸控；之後滑鼠真的在動、或按了鍵盤，就換回來', () => {
+    fire(win, 'pointerdown', { pointerType: 'touch' }); expect(input.device).toBe('touch');
+    fire(win, 'pointermove', { pointerType: 'mouse', movementX: 3, movementY: 1 }); expect(input.device, '碰到桌子的抖動不算').toBe('touch');
+    for (let i = 0; i < 10; i++) fire(win, 'pointermove', { pointerType: 'mouse', movementX: 6, movementY: 0 }); expect(input.device).toBe('keys');
+    fire(win, 'pointerdown', { pointerType: 'touch' }); key('KeyW'); expect(input.device).toBe('keys'); expect(seen).toEqual(['touch', 'keys', 'touch', 'keys']);
+  });
+  it('手把有動作才切換，靜置的手把不搶', () => {
+    const pad = { connected: true, axes: [0.05, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) }; vi.stubGlobal('navigator', { getGamepads: () => [pad] }); axes(); expect(input.device).toBe('keys');
+    pad.axes[0] = 0.9; expect(axes()[0]).toBeGreaterThan(0.8); expect(input.device).toBe('pad');
+  });
+});
+describe('離開視窗', () => {
+  for (const how of ['blur', 'hidden'] as const) it(`${how === 'blur' ? '失焦' : '切到背景'}時全部放開，回來不會自己走`, () => {
+    key('KeyW'); fire(el, 'mousedown', { button: 2 }); input.press('light'); expect(axes()[1]).toBe(1); expect(input.guard).toBe(true);
+    if (how === 'blur') fire(win, 'blur'); else { doc.hidden = true; fire(doc, 'visibilitychange'); } expect(axes().map(Math.abs)).toEqual([0, 0]); expect(input.guard).toBe(false); expect(input.take()).toEqual([]);
+  });
+});
+describe('視角', () => {
+  it('一次長拖（半個畫面高）轉不到俯視；俯仰比水平慢', () => { expect(LOOK.mouse[1] * 360).toBeLessThan(0.5); expect(LOOK.touch[1] * 200).toBeLessThan(0.5); for (const k of ['mouse', 'touch', 'pad'] as const) expect(LOOK[k][1]).toBeLessThan(LOOK[k][0] * 0.62); });
+  it('手把看四周與幀率無關', () => {
+    const pad = { connected: true, axes: [0, 0, 1, 0], buttons: [] }; vi.stubGlobal('navigator', { getGamepads: () => [pad] }); const turn = (fps: number) => { input.takeLook(); for (let i = 0; i < fps; i++) input.poll(1 / fps); return input.takeLook()[0]; }; expect(turn(30)).toBeCloseTo(turn(144), 6);
+  });
+  it('瀏覽器不給鎖游標時：拖曳看四周，原地點一下算出劍', () => {
+    (el as unknown as { requestPointerLock: () => Promise<void> }).requestPointerLock = () => Promise.reject(new Error('sandbox')); fire(doc, 'pointerlockerror');
+    fire(el, 'mousedown', { button: 0, clientX: 5, clientY: 5 }); fire(win, 'mousemove', { movementX: 100, movementY: 0 }); fire(win, 'mouseup', { button: 0 }); expect(input.takeLook()[0]).toBeCloseTo(100 * LOOK.mouse[0], 6); expect(input.take()).toEqual([]);
+    fire(el, 'mousedown', { button: 0, clientX: 5, clientY: 5 }); fire(win, 'mouseup', { button: 0 }); expect(input.take()).toEqual(['light']);
+  });
+});

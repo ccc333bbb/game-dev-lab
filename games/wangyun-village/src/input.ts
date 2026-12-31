@@ -1,29 +1,100 @@
 // 輸入：鍵鼠、觸控、手把收斂成同一份狀態。邊緣觸發的動作排進佇列，模擬幀取用一次。
+// 目前是哪一種裝置，只看「最近一次真的動到什麼」：手指碰到螢幕才算觸控，滑鼠與鍵盤不會喚出觸控介面。
 export type Act = 'light' | 'heavy' | 'dodge' | 'skill' | 'drink' | 'lock' | 'interact' | 'menu' | 'back' | 'tabL' | 'tabR' | 'up' | 'down' | 'left' | 'right' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'map' | 'journal' | 'bag';
 export type Device = 'keys' | 'touch' | 'pad';
 const KEYS: Record<string, Act> = { KeyJ: 'light', KeyK: 'heavy', KeyF: 'heavy', Space: 'dodge', KeyU: 'skill', KeyQ: 'skill', KeyH: 'drink', KeyR: 'drink', Tab: 'lock', KeyT: 'lock', KeyE: 'interact', Enter: 'interact', Escape: 'back', KeyI: 'bag', KeyC: 'bag', KeyM: 'map', KeyN: 'journal', Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', BracketLeft: 'tabL', BracketRight: 'tabR' };
 /** 手把標準配置：A 閃避 B 飲藥 X 輕擊 Y 重擊 LB 格擋 RB 劍意 LT 奔跑 RT 互動 右搖桿鎖定。 */
 const PAD: Record<number, Act> = { 0: 'dodge', 1: 'drink', 2: 'light', 3: 'heavy', 5: 'skill', 7: 'interact', 8: 'map', 9: 'menu', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+
+/** 視角靈敏度 [水平, 俯仰]。滑鼠與觸控是弧度／像素，手把與鍵盤是弧度／秒。俯仰刻意慢一截：一次長拖不該把鏡頭翻到頭頂。 */
+export const LOOK = { mouse: [0.0021, 0.0012], touch: [0.0054, 0.0024], pad: [3.1, 1.3], keys: 2.1 } as const;
+const DEAD = { touch: 0.14, pad: 0.16 }, /** 觸控搖桿推到底的半徑（像素） */ R = 54, /** 畫面左邊多寬歸搖桿 */ LEFT = 0.42;
+/** 死區外重新映到 0..1：方向不變、力道連續，輕推就是慢走，推到九成六算到底。 */
+export function shape(x: number, y: number, dead: number): [number, number] {
+  const l = Math.hypot(x, y); if (l <= dead) return [0, 0];
+  const k = Math.min(1, (l - dead) / (0.96 - dead)) / l; return [x * k, y * k];
+}
+interface Stick { id: number; x: number; y: number; dx: number; dy: number }
+
 export class Input {
-  mx = 0; my = 0; run = false; guard = false; device: Device = 'keys'; private keys = new Set<string>(); private q: Act[] = []; private look: [number, number] = [0, 0]; private wheel = 0; private padPrev: boolean[] = []; private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null; private cam: { id: number; x: number; y: number; m: number } | null = null; private mguard = false; private tguard = false; private drag = false; sens = 1; invert = false; locked = false; /** 遊玩中才擷取滑鼠與觸控 */ active = false; onDevice: ((d: Device) => void) | null = null; onStick: ((s: { x: number; y: number; dx: number; dy: number } | null) => void) | null = null; onTap: (() => void) | null = null; autoRun = true; private walk = false;
-  constructor(private el: HTMLElement) {
-    addEventListener('keydown', e => { if ((e.target as HTMLElement)?.tagName === 'INPUT') return; this.dev('keys'); if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); const a = KEYS[e.code]; if (a) this.q.push(a); if (e.code === 'CapsLock') this.walk = !this.walk; });
-    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mguard = this.tguard = false; this.stick = null; this.onStick?.(null); });
-    el.addEventListener('mousedown', e => { if (!this.active) return; this.dev('keys'); if (!this.locked && e.button === 0) { this.drag = true; const p = el.requestPointerLock?.() as Promise<void> | undefined; p?.catch?.(() => undefined); return; } if (e.button === 0) this.q.push('light'); else if (e.button === 1) { this.q.push('lock'); e.preventDefault(); } else if (e.button === 2) this.mguard = true; });
-    addEventListener('mouseup', e => { if (e.button === 2) this.mguard = false; this.drag = false; }); el.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('mousemove', e => { if (this.locked || (this.drag && this.active)) { this.look[0] += e.movementX * 0.0024; this.look[1] += e.movementY * 0.0020; } });
-    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; this.drag = false; if (was && !this.locked && this.active) this.q.push('menu'); }); el.addEventListener('wheel', e => { this.wheel += Math.sign(e.deltaY) * 0.1; e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchstart', e => { e.preventDefault(); this.dev('touch'); if (!this.active) { this.onTap?.(); return; } for (const t of Array.from(e.changedTouches)) if (t.clientX < innerWidth * 0.42 && !this.stick) { this.stick = { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }; this.onStick?.(this.stick); } else if (!this.cam) this.cam = { id: t.identifier, x: t.clientX, y: t.clientY, m: 0 }; }, { passive: false });
-    const mv = (e: TouchEvent) => { for (const t of Array.from(e.changedTouches)) { const s = this.stick, c = this.cam; if (s && t.identifier === s.id) { let dx = t.clientX - s.x, dy = t.clientY - s.y; const R = 54, l = Math.hypot(dx, dy); if (l > R) { s.x += dx * (1 - R / l) * 0.6; s.y += dy * (1 - R / l) * 0.6; dx *= R / l; dy *= R / l; } s.dx = dx / R; s.dy = dy / R; this.onStick?.(s); } else if (c && t.identifier === c.id) { this.look[0] += (t.clientX - c.x) * 0.0062; this.look[1] += (t.clientY - c.y) * 0.0048; c.m += Math.abs(t.clientX - c.x) + Math.abs(t.clientY - c.y); c.x = t.clientX; c.y = t.clientY; } } e.preventDefault(); };
-    el.addEventListener('touchmove', mv, { passive: false }); const end = (e: TouchEvent) => { for (const t of Array.from(e.changedTouches)) { if (this.stick?.id === t.identifier) { this.stick = null; this.onStick?.(null); } if (this.cam?.id === t.identifier) this.cam = null; } }; el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  mx = 0; my = 0; run = false; guard = false; device: Device = 'keys'; sens = 1; invert = false; autoRun = true;
+  /** 遊玩中才擷取滑鼠與觸控。 */ active = false;
+  onDevice: ((d: Device) => void) | null = null; onStick: ((s: Stick | null) => void) | null = null;
+  private keys = new Set<string>(); private q: Act[] = []; private look: [number, number] = [0, 0]; private wheel = 0; private walk = false;
+  private stick: Stick | null = null; private cam: { id: number; x: number; y: number } | null = null; private tguard = false;
+  private locked = false; private noLock = false; private drag: { x: number; y: number; t: number; far: number } | null = null; private mguard = false;
+  private padPrev: boolean[] = [];
+
+  constructor(private el: HTMLElement) { this.device_(); this.keyboard(); this.mouse(); this.touch(); }
+
+  // ---------- 裝置判定 ----------
+  /** 換成這種裝置的提示與介面。 */
+  use(d: Device) { if (d !== this.device) { this.device = d; this.onDevice?.(d); } }
+  /** 用 pointerType 分辨：觸控後瀏覽器補發的 mousemove／click 沒有對應的滑鼠 pointer 事件，不會誤判。 */
+  private device_() {
+    let nudge = 0; const o = { capture: true, passive: true };
+    addEventListener('pointerdown', e => { nudge = 0; this.use(e.pointerType === 'mouse' ? 'keys' : 'touch'); }, o);
+    addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || this.device === 'keys') return; nudge += Math.abs(e.movementX) + Math.abs(e.movementY); /* 桌子震一下不算 */ if (nudge > 24) { nudge = 0; this.use('keys'); } }, o);
   }
-  private dev(d: Device) { if (d !== this.device) { this.device = d; this.onDevice?.(d); } }
+  // ---------- 鍵盤 ----------
+  private keyboard() {
+    addEventListener('keydown', e => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return; this.use('keys');
+      if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return;
+      this.keys.add(e.code); const a = KEYS[e.code]; if (a) this.q.push(a); if (e.code === 'CapsLock') this.walk = !this.walk;
+    });
+    addEventListener('keyup', e => this.keys.delete(e.code));
+    addEventListener('blur', () => this.reset()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
+  }
+  // ---------- 滑鼠 ----------
+  private mouse() {
+    const el = this.el;
+    el.addEventListener('mousedown', e => {
+      if (!this.active) return;
+      if (e.button === 1) { this.q.push('lock'); e.preventDefault(); } else if (e.button === 2) this.mguard = true;
+      else if (e.button === 0) { if (this.locked) { this.q.push('light'); return; } this.drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0 }; if (this.noLock) return; try { const p = el.requestPointerLock?.() as Promise<void> | undefined; if (!el.requestPointerLock) this.noLock = true; p?.catch?.(() => { this.noLock = true; }); } catch { this.noLock = true; } }
+    });
+    /* 有些內嵌瀏覽器不給鎖游標：那就拖曳看四周，原地點一下算出劍 */
+    addEventListener('mouseup', e => { if (e.button === 2) this.mguard = false; if (e.button !== 0) return; const d = this.drag; this.drag = null; if (d && this.noLock && this.active && d.far < 6 && e.timeStamp - d.t < 300) this.q.push('light'); });
+    addEventListener('mousemove', e => { const d = this.drag; if (!this.locked && !(d && this.active)) return; if (d) d.far += Math.abs(e.movementX) + Math.abs(e.movementY); this.look[0] += e.movementX * LOOK.mouse[0]; this.look[1] += e.movementY * LOOK.mouse[1]; });
+    el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('wheel', e => { this.wheel += Math.sign(e.deltaY) * 0.1; e.preventDefault(); }, { passive: false });
+    document.addEventListener('pointerlockerror', () => { this.noLock = true; });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; this.drag = null; if (was && !this.locked && this.active) this.q.push('menu'); });
+  }
+  // ---------- 觸控 ----------
+  private touch() {
+    const el = this.el, each = (e: TouchEvent, f: (t: Touch) => void) => Array.from(e.changedTouches).forEach(f);
+    el.addEventListener('touchstart', e => { e.preventDefault(); if (!this.active) return; each(e, t => { if (t.clientX < innerWidth * LEFT && !this.stick) { this.stick = { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }; this.onStick?.(this.stick); } else if (!this.cam) this.cam = { id: t.identifier, x: t.clientX, y: t.clientY }; }); }, { passive: false });
+    el.addEventListener('touchmove', e => { e.preventDefault(); each(e, t => {
+      const s = this.stick, c = this.cam;
+      if (s && t.identifier === s.id) { let dx = t.clientX - s.x, dy = t.clientY - s.y; const l = Math.hypot(dx, dy); /* 拖過頭時底盤跟著手指走，反向時才不用先拖回來 */ if (l > R) { s.x += dx * (1 - R / l) * 0.6; s.y += dy * (1 - R / l) * 0.6; dx *= R / l; dy *= R / l; } s.dx = dx / R; s.dy = dy / R; this.onStick?.(s); }
+      else if (c && t.identifier === c.id) { this.look[0] += (t.clientX - c.x) * LOOK.touch[0]; this.look[1] += (t.clientY - c.y) * LOOK.touch[1]; c.x = t.clientX; c.y = t.clientY; }
+    }); }, { passive: false });
+    const end = (e: TouchEvent) => each(e, t => { if (this.stick?.id === t.identifier) { this.stick = null; this.onStick?.(null); } if (this.cam?.id === t.identifier) this.cam = null; });
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  }
+
   /** 觸控按鈕與自動化測試從這裡進。 */
   press(a: Act) { this.q.push(a); }
   hold(g: boolean) { this.tguard = g; }
-  release() { if (document.pointerLockElement) document.exitPointerLock(); this.stick = null; this.cam = null; this.onStick?.(null); this.tguard = false; this.mguard = false; }
-  poll() {
-    let x = 0, y = 0; const k = this.keys, on = (...c: string[]) => c.some(q => k.has(q)); const arrows = this.active; if (on('KeyD') || (arrows && on('ArrowRight'))) x++; if (on('KeyA') || (arrows && on('ArrowLeft'))) x--; if (on('KeyW') || (arrows && on('ArrowUp'))) y++; if (on('KeyS') || (arrows && on('ArrowDown'))) y--; let run = this.autoRun !== (on('ShiftLeft', 'ShiftRight') || this.walk), guard = on('KeyL', 'AltLeft') || this.mguard || this.tguard; if (!run && x * x + y * y > 0) { const n = 0.65 / Math.hypot(x, y); x *= n; y *= n; } if (on('KeyZ')) this.look[0] -= 0.035; if (on('KeyX')) this.look[0] += 0.035;
-    if (this.stick) { x = this.stick.dx; y = -this.stick.dy; run = Math.hypot(x, y) > 0.72; } const pad = navigator.getGamepads?.()?.find(p => p?.connected); if (pad) { const dz = (v: number) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84), ax = dz(pad.axes[0] ?? 0), ay = dz(pad.axes[1] ?? 0), rx = dz(pad.axes[2] ?? 0), ry = dz(pad.axes[3] ?? 0); if (ax || ay) { x = ax; y = -ay; run = Math.hypot(ax, ay) > 0.75 || !!pad.buttons[6]?.pressed; this.dev('pad'); } this.look[0] += rx * Math.abs(rx) * 0.055; this.look[1] += ry * Math.abs(ry) * 0.035; if (pad.buttons[4]?.pressed) guard = true; pad.buttons.forEach((b, i) => { if (b.pressed && !this.padPrev[i]) { this.dev('pad'); const a = PAD[i]; if (a) this.q.push(a); if (i === 1) this.q.push('back'); if (i === 0) this.q.push('interact'); if (i === 4) this.q.push('tabL'); if (i === 5) this.q.push('tabR'); } this.padPrev[i] = b.pressed; }); }
+  /** 交出滑鼠與搖桿（開選單、進對話）；還按著的方向鍵保留，關掉選單接著走。 */
+  release() { if (document.pointerLockElement) document.exitPointerLock(); this.stick = null; this.cam = null; this.drag = null; this.onStick?.(null); this.tguard = false; this.mguard = false; }
+  /** 視窗失焦或切到背景：放開的事件收不到，全部當作放開，回來才不會自己一直走。 */
+  reset() { this.keys.clear(); this.q = []; this.look = [0, 0]; this.wheel = 0; this.release(); }
+
+  poll(dt: number) {
+    const k = this.keys, on = (...c: string[]) => c.some(q => k.has(q)), ar = this.active;
+    let x = +(on('KeyD') || (ar && on('ArrowRight'))) - +(on('KeyA') || (ar && on('ArrowLeft'))), y = +(on('KeyW') || (ar && on('ArrowUp'))) - +(on('KeyS') || (ar && on('ArrowDown')));
+    let run = this.autoRun !== (on('ShiftLeft', 'ShiftRight') || this.walk), guard = on('KeyL', 'AltLeft') || this.mguard || this.tguard;
+    if (on('KeyZ')) this.look[0] -= LOOK.keys * dt; if (on('KeyX')) this.look[0] += LOOK.keys * dt;
+    if (this.stick) { [x, y] = shape(this.stick.dx, -this.stick.dy, DEAD.touch); run = true; }
+    const pad = navigator.getGamepads?.()?.find(p => p?.connected);
+    if (pad) {
+      const [ax, ay] = shape(pad.axes[0] ?? 0, pad.axes[1] ?? 0, DEAD.pad), [rx, ry] = shape(pad.axes[2] ?? 0, pad.axes[3] ?? 0, DEAD.pad);
+      if (ax || ay) { x = ax; y = -ay; run = true; if (pad.buttons[6]?.pressed) { const l = Math.hypot(x, y); x /= l; y /= l; } this.use('pad'); }
+      if (rx || ry) this.use('pad'); const e = Math.hypot(rx, ry); this.look[0] += rx * e * LOOK.pad[0] * dt; this.look[1] += ry * e * LOOK.pad[1] * dt; if (pad.buttons[4]?.pressed) guard = true;
+      pad.buttons.forEach((b, i) => { if (b.pressed && !this.padPrev[i]) { this.use('pad'); const a = PAD[i]; if (a) this.q.push(a); if (i === 1) this.q.push('back'); if (i === 0) this.q.push('interact'); if (i === 4) this.q.push('tabL'); if (i === 5) this.q.push('tabR'); } this.padPrev[i] = b.pressed; });
+    }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.mx = x; this.my = y; this.run = run; this.guard = guard;
   }
   takeLook(): [number, number, number] { const r: [number, number, number] = [this.look[0] * this.sens, this.look[1] * this.sens * (this.invert ? -1 : 1), this.wheel]; this.look = [0, 0]; this.wheel = 0; return r; }

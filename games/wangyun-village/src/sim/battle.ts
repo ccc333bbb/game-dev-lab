@@ -14,6 +14,10 @@ export const PARRY_FRAMES = 9;             // 精準格擋窗 150ms
 const DODGE = { frames: 27, i0: 2, i1: 15, dist: 3.5, cancelAt: 17 };
 const STAGGER = 130, STAGGER_BONUS = 1.5;
 const RUN = 4.7, WALK = 1.6, STRAFE = 3.4;
+/** 起步、煞車、回頭的加速度（公尺／秒²）：跑起來約 0.15 秒，放手約 0.11 秒停住，回頭先重煞再起步，全程約 0.22 秒。 */
+const ACCEL = 32, BRAKE = 42, REVERSE = 64;
+/** 推桿力道（0..1）→ 速度：半桿以內是走，往上連續加到跑，中間沒有跳階。 */
+export const paceOf = (mag: number, run: boolean, top = RUN): number => !run ? WALK * mag : Math.min(top, mag <= 0.5 ? WALK * mag * 2 : WALK + (RUN - WALK) * (mag - 0.5) * 2);
 
 export type ActorState = 'free' | 'attack' | 'dodge' | 'guard' | 'hurt' | 'stagger' | 'drink' | 'dead' | 'yield';
 export interface PlayerInput {
@@ -73,6 +77,8 @@ export class Battle {
   private buffer: { act: 'light' | 'heavy' | 'dodge' | 'skill' | 'drink' | 'guard'; at: number } | null = null;
   private guardAt = -999; private lastParryTry = -999; private riposteUntil = -1; private critUntil = -1;
   private nextId = 1;
+  /** 主角腳下的速度，跨幀保留；離開移動狀態就歸零。 */
+  private pace: [number, number] = [0, 0];
   /** 攻擊權杖：同時只有一名近戰、一名遠程在出手，其餘的繞圈等候。 */
   tokens = { melee: null as string | null, ranged: null as string | null, gapUntil: 0 };
 
@@ -154,18 +160,17 @@ export class Battle {
     if (p.state === 'dead') { p.t++; return; }
     this.regen(p);
     this.playerActions(input);
-    const mag = Math.min(1, Math.hypot(input.mx, input.mz)); p.vx = p.vz = 0;
+    const mag = Math.min(1, Math.hypot(input.mx, input.mz)), was = p.state, V = this.pace; p.vx = p.vz = 0;
     if (p.state === 'free' || p.state === 'guard' || p.state === 'drink') {
-      const foe = this.lock ? this.find(this.lock) : null, near = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 7.5;
-      const spd = (p.state === 'free' ? (input.run && mag > 0.5 ? (near ? STRAFE : RUN) : WALK + (RUN - WALK) * 0.55 * Math.max(0, mag - 0.5) * 2) : 1.3) * (1 + (st.spd - 10) * 0.012);
-      if (mag > 0.05) {
-        const dir = Math.atan2(input.mx, input.mz);
-        const want = foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir; // 鎖定時面向對手側移，拉開距離才轉身跑
-        p.face += angDiff(p.face, want) * Math.min(1, 14 * DT);
-        this.translate(p, Math.sin(dir) * spd * mag * DT, Math.cos(dir) * spd * mag * DT);
-      } else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }
-    }
+      const foe = this.lock ? this.find(this.lock) : null, near = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 7.5, moving = mag > 0.03, dir = moving ? Math.atan2(input.mx, input.mz) : p.face;
+      const spd = moving ? (p.state === 'free' ? paceOf(mag, input.run, near ? STRAFE : RUN) : 1.3 * mag) * (1 + (st.spd - 10) * 0.012) : 0, wx = Math.sin(dir) * spd, wz = Math.cos(dir) * spd;
+      const dx = wx - V[0], dz = wz - V[1], d = Math.hypot(dx, dz), a = (!moving ? BRAKE : wx * V[0] + wz * V[1] < 0 ? REVERSE : ACCEL) * DT; if (d <= a) { V[0] = wx; V[1] = wz; } else { V[0] += dx / d * a; V[1] += dz / d * a; }
+      if (moving) p.face += angDiff(p.face, foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir) * Math.min(1, 14 * DT); // 鎖定時面向對手側移，拉開距離才轉身跑
+      else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }
+      if (V[0] || V[1]) { const top = Math.hypot(V[0], V[1]); if (this.translate(p, V[0] * DT, V[1] * DT)) { /* 撞上東西：只留下沿著牆面的那一份 */ const l = Math.hypot(p.vx, p.vz), k = l > top ? top / l : 1; V[0] = p.vx * k; V[1] = p.vz * k; } }
+    } else V[0] = V[1] = 0;
     this.stepActor(p);
+    if (was === 'dodge' && p.state === 'free' && mag > 0.3 && input.mx * p.dodgeDir[0] + input.mz * p.dodgeDir[1] > 0) { V[0] = p.dodgeDir[0] * STRAFE; V[1] = p.dodgeDir[1] * STRAFE; } // 閃完接著跑，不從零起步
   }
   private playerActions(input: PlayerInput): void {
     const p = this.player, s = p.state;

@@ -86,6 +86,15 @@ export class Space {
     if (this.raycast(ax, az, bx, bz) < 1) return false; const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
     for (let i = 1; i < n; i++) if (!this.walkable(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; return true;
   }
+  /** 朝 (tx,tz) 走到相距 dist 為止；桌子、欄杆擋著就停在前面。已經夠近就不動。 */
+  approach(x: number, z: number, tx: number, tz: number, dist: number, r: number): { x: number; z: number } {
+    for (let i = 0; i < 40; i++) {
+      const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz), s = Math.min(0.12, d - dist); if (s < 0.005) break;
+      const m = this.move(x, z, dx / d * s, dz / d * s, r); if (Math.hypot(tx - m.x, tz - m.z) > d - s * 0.3) break;
+      x = m.x; z = m.z;
+    }
+    return { x, z };
+  }
   /** 視線：給弓手瞄準、鎖定與相機遮擋用。回傳 0..1 的可達比例。minH 以下的矮物不擋。 */
   raycast(ax: number, az: number, bx: number, bz: number, pad = 0, minH = 0): number {
     let best = 1; const dx = bx - ax, dz = bz - az;
