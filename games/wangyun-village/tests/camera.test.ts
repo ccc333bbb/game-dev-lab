@@ -1,9 +1,10 @@
 // 相機規矩（試玩報告 P1-6）：俯仰夾在合理範圍且不改變距離、實牆才推近鏡頭而且有底線、柱子與樹幹不推、室內不貼臉、鎖定時兩人都在畫面裡。
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { DIST, PITCH, Rig, WALL, type View } from '../src/render/camera.ts';
+import { DIST, keepers, PITCH, Rig, WALL, type View } from '../src/render/camera.ts';
 import { crosses } from '../src/render/see.ts';
-import { spaceOf } from '../src/sim/layout.ts';
+import { poseOf, SHOTS } from '../src/render/shots.ts';
+import { layoutOf, spaceOf } from '../src/sim/layout.ts';
 import { Space } from '../src/sim/space.ts';
 import { DATA } from './helpers.ts';
 
@@ -107,4 +108,20 @@ describe('對話', () => {
     }
     expect(n).toBeGreaterThan(1500); expect(stay / n).toBeLessThan(0.05);
   });
+});
+
+describe('結局頁', () => {
+  const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]), pages = Object.entries(DATA.endings).flatMap(([id, e]) => e.pages.map((q, i) => ({ q, name: `${id} 第 ${i + 1} 頁` }))).filter(p => p.q.cast?.length);
+  /** 這一頁在開頭（k=0）與鏡頭推到底（k=1）時，畫面上每個人的橫向位置（±1 是左右邊）。 */
+  const place = (q: (typeof pages)[number]['q'], aspect: number, k: number) => { const s = SHOTS[q.scene]!, r = rig(aspect); r.mode = 'shot'; r.shot = { ...poseOf(s), ...(s.tall && { tall: poseOf(s.tall) }), dur: 16, t: 16 * k, keep: keepers(q) }; r.cut(); r.update(1e-6, still, still, view()); return { x: q.cast!.map(f => new THREE.Vector3(f.at[0], (s.eye[1] + s.look[1]) / 2, f.at[1]).project(r.cam).x), r, s }; };
+  it('直拿手機時，這一頁寫到的人都在畫面裡', () => {
+    expect(pages.length).toBeGreaterThan(20);
+    for (const { q, name } of pages) for (const aspect of [390 / 844, 0.75]) for (const k of [0, 1]) for (const x of place(q, aspect, k).x) expect(Math.abs(x), `${name}（${aspect.toFixed(2)}，${k}）`).toBeLessThan(0.93);
+  });
+  it('標題、開場、結局的鏡頭一路推過去，近處都沒有樹擋著', () => {
+    const woods = new Map<string, ReturnType<typeof layoutOf>['trees']>(); // 一個區域只算一次，佈局不便宜
+    for (const [name, s] of Object.entries(SHOTS)) { const z = DATA.zones[s.zone]!; if (z.kind === 'interior') continue; const trees = woods.get(s.zone) ?? layoutOf(s.zone, z).trees; woods.set(s.zone, trees);
+      for (const p of [s, ...(s.tall ? [s.tall] : [])]) for (let k = 0; k <= 1; k += 0.05) { const x = p.eye[0] + (p.eye2[0] - p.eye[0]) * k, y = p.eye[2] + (p.eye2[2] - p.eye[2]) * k, fx = p.look[0] - x, fz = p.look[2] - y, l = Math.hypot(fx, fz); for (const t of trees) { const dx = t.x - x, dz = t.z - y; if ((dx * fx + dz * fz) / l > -1) expect(Math.hypot(dx, dz), `${name}：${t.k} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`).toBeGreaterThan(2.6); } } }
+  });
+  it('橫式照原本的機位，不受影響', () => { for (const { q } of pages) { const { r, s } = place(q, 16 / 9, 0), d = v3(s.look).sub(v3(s.eye)).normalize(); expect(r.cam.getWorldDirection(new THREE.Vector3()).dot(d)).toBeGreaterThan(0.99999); expect(r.cam.fov).toBeCloseTo(s.fov, 3); } });
 });

@@ -30,12 +30,27 @@ const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, smooth = THREE.Ma
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** 機位是照橫式定的；直式照搬會切掉兩側的人物，把視野放寬到至少看得見原本一半的寬度。 */
 const wider = (fov: number, aspect: number) => 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.max(1, 0.72 / aspect)) * 180 / Math.PI;
+/** 一個鏡位：從 eye 看向 look，慢慢移到 eye2／look2。 */
+export interface Pose { eye: THREE.Vector3; look: THREE.Vector3; fov: number; eye2?: THREE.Vector3; look2?: THREE.Vector3 }
+/** 演出頁裡要看得見的人或物：位置與半徑。 */
+export interface Keep { x: number; z: number; r: number }
+/** 一頁裡的人物與道具。慢慢走的人取走了兩秒的位置；跑過去的只求開頭看得到。 */
+export function keepers(q: { cast?: readonly { at: readonly [number, number]; go?: readonly [number, number] | undefined }[] | undefined; props?: readonly { x: number; z: number }[] | undefined }): Keep[] {
+  return [...(q.cast ?? []).map(f => { const [u, v] = f.go ?? [0, 0], t = Math.hypot(u, v) > 1.2 ? 0 : 2; return { x: f.at[0] + u * t, z: f.at[1] + v * t, r: 0.42 }; }), ...(q.props ?? []).map(p => ({ x: p.x, z: p.z, r: 0.3 }))];
+}
+/** 直式畫面窄，照橫式的機位拍會把人切掉：先轉向他們，還裝不下才放寬視野（最多 GATHER 度）。原本對準的東西也算在內。回傳要轉多少弧度、視野幾度。 */
+const GATHER = 80;
+export function gather(eye: THREE.Vector3, look: THREE.Vector3, fov: number, aspect: number, keep: readonly Keep[]): [number, number] {
+  const yaw = Math.atan2(look.x - eye.x, look.z - eye.z), half = Math.atan(Math.tan(fov * Math.PI / 360) * aspect); let lo = 0, hi = 0;
+  for (const k of keep) { const d = Math.hypot(k.x - eye.x, k.z - eye.z), a = angDiff(yaw, Math.atan2(k.x - eye.x, k.z - eye.z)), m = Math.min(0.16, k.r / Math.max(d, 0.1)); if (Math.abs(a) < 1.2) { lo = Math.min(lo, a - m); hi = Math.max(hi, a + m); } }
+  const need = (hi - lo) / 2; return need <= half ? [cl(0, hi - half, lo + half), fov] : [(lo + hi) / 2, Math.min(GATHER, Math.atan(Math.tan(need) / aspect) * 360 / Math.PI)];
+}
 export interface View { lock: THREE.Vector3 | null; space: Space | null; ground: (x: number, z: number) => number; zone: Pick<Zone, 'kind' | 'bounds'>; fight: boolean; auto: boolean; height?: number }
 /** 從主角指向鏡頭的方向。 */
 const aim = (yaw: number, pitch: number) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 export class Rig {
   yaw = Math.PI / 2; pitch = 0.16; /** 玩家用滾輪選的距離。 */ wantDist = DIST.start; mode: Mode = 'follow'; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private sh = 0; private seed = 0; private kick = new THREE.Vector3(); fov = 50; private fovK = 0; private snap = true; private near = 1; private room = 9; shake01 = 1; private range = PITCH.out;
-  shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number; eye2?: THREE.Vector3; look2?: THREE.Vector3; dur: number; t: number } | null = null; talk: { a: THREE.Vector3; b: THREE.Vector3; speaker: 'a' | 'b' } | null = null; private side = 1; private idle = 9;
+  shot: Pose & { dur: number; t: number; /** 直式另取的機位 */ tall?: Pose; /** 直式時也要看得見的人與物 */ keep?: Keep[] } | null = null; talk: { a: THREE.Vector3; b: THREE.Vector3; speaker: 'a' | 'b' } | null = null; private side = 1; private idle = 9;
   constructor(public cam: THREE.PerspectiveCamera) {}
   /** 玩家轉動視角（弧度）。 */
   orbit(dx: number, dy: number) { this.yaw -= dx; this.pitch = cl(this.pitch + dy, this.range[0], this.range[1]); this.idle = 0; }
@@ -95,7 +110,12 @@ export class Rig {
   }
   update(dt: number, hero: THREE.Vector3, vel: THREE.Vector3, o: View) {
     const indoor = o.zone.kind === 'interior'; let eye = new THREE.Vector3(), look = new THREE.Vector3(), fov = this.fov, rate = 14; this.idle += dt;
-    if (this.mode === 'shot' && this.shot) { const s = this.shot; s.t += dt; const k0 = cl(s.t / Math.max(0.01, s.dur), 0, 1), k = k0 * k0 * (3 - 2 * k0); eye.copy(s.eye); look.copy(s.look); if (s.eye2) eye.lerp(s.eye2, k); if (s.look2) look.lerp(s.look2, k); fov = wider(s.fov, this.cam.aspect); this.pos.copy(eye); this.look.copy(look); }
+    if (this.mode === 'shot' && this.shot) {
+      const s = this.shot, tall = this.tallView, p = (tall && s.tall) || s, e2 = p.eye2 ?? p.eye, l2 = p.look2 ?? p.look; s.t += dt; const k0 = cl(s.t / Math.max(0.01, s.dur), 0, 1), k = k0 * k0 * (3 - 2 * k0); eye.lerpVectors(p.eye, e2, k); look.lerpVectors(p.look, l2, k); fov = wider(p.fov, this.cam.aspect);
+      if (tall && s.keep?.length) { // 起訖兩個機位各算一次：轉向跟著走，視野取大的固定住，才不會邊推邊放
+        const A = this.cam.aspect, [t0, f0] = gather(p.eye, p.look, fov, A, s.keep), [t1, f1] = gather(e2, l2, fov, A, s.keep), q = t0 + (t1 - t0) * k, dx = look.x - eye.x, dz = look.z - eye.z; fov = Math.max(f0, f1); look.x = eye.x + dx * Math.cos(q) + dz * Math.sin(q); look.z = eye.z + dz * Math.cos(q) - dx * Math.sin(q);
+      }
+      this.pos.copy(eye); this.look.copy(look); }
     else if (this.mode === 'talk' && this.talk) {
       if (this.upright !== this.tallView) { const w = this.talk.speaker; this.startTalk(this.talk.a, this.talk.b, ...this.where); this.talk.speaker = w; } // 說到一半把手機轉了個方向
       const { a, b } = this.talk, onB = this.face === b, f = this.frame(this.way, onB, a, b, this.upright); this.seat(f, this.way.kind === 'one', this.where); ({ eye, look, fov } = f); rate = 5; const right = this.upright || !onB ? 0.62 : this.way.kind === 'two' ? 0.18 : -0.1; this.headroom(eye, look, onB ? b : a, fov, -0.62, right); this.ease(eye, look, dt, rate);
