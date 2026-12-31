@@ -1,0 +1,24 @@
+entries:
+  - { when: { quest: thief, stage: active }, node: caught }
+  - { when: { quest: thief, stage: found }, node: wait }
+  - { node: friend }
+nodes:
+  caught:
+    lines: [ （窗後蹲著個瘦小的孩子，手裡攥著半個饅頭，另一隻手護著胸口。）, 別、別過來！我有刀！, （那是一把削竹子的小刀。） ]
+    options:
+      - { label: （蹲下來，把劍放到身後）, next: soft }
+      - { label: 東西還來, next: hard }
+  hard: { lines: [ 饅頭吃了，還不了。, 這個不行。這個……這個本來就是我娘的！ ], next: tin }
+  soft: { lines: [ ……你不抓我？, 饅頭我會還的。我記著數，一共欠四個。 ], next: tin }
+  tin:
+    lines:
+      - （胭脂盒底刻著一個「榴」字，筆畫很深，是石匠的刀法。）
+      - 我們村沒了以後，我娘拿它換了一袋米。後來她也沒了。
+      - 我爹在山上。他說等霧散了就來接我。他說話算話的。
+    onEnter: [ { add_item: rouge_tin }, { quest_stage: [thief, found] }, { set_var: npc.shiliu_met, value: true } ]
+    options:
+      - { label: 你爹叫什麼？, next: father }
+      - { label: 在這兒等我 }
+  father: { lines: [ 石敢。他力氣很大，會刻獅子。, 你要是上山碰見他……你跟他說，我沒餓著。 ] }
+  wait: { lines: [ 你跟那個爺爺說了嗎？……他生氣了嗎？ ] }
+  friend: { lines: [ 後門真的沒上栓。鍋裡還有粥，溫的。, 你跟我爹說，獅子我也會刻了。刻得不像，像貓。 ] }

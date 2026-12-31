@@ -1,0 +1,11 @@
+entries:
+  - { when: { var: global.tingyu, value: true }, node: empty }
+  - { when: { raining: true }, node: ring }
+  - { node: quiet }
+nodes:
+  quiet: { speaker: —, lines: [ 柳枝垂到水面。樹根底下的土鬆過，又長實了。, 靜得很。大概不是時候。 ] }
+  ring:
+    speaker: —
+    lines: [ 雨打在樹根上，叮，叮。聲音是從土裡來的。, 你撥開土，摸到一截冰涼的東西。劍身很薄，雨一落上去，它就自己響。, 劍鐔上刻著兩個小字：聽雨。旁邊還有一行更小的——「給不愛喝薑湯的人。雪。」 ]
+    onEnter: [ { set_var: global.tingyu, value: true }, { add_item: tingyu }, { xp: 25 }, { chronicle: 雨天，柳樹下挖出一把會響的劍。 } ]
+  empty: { speaker: —, lines: [ 雨再下，樹下也不響了。它現在在你手裡。 ] }

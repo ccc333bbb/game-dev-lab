@@ -1,0 +1,50 @@
+name: 鐵匠鋪
+kind: interior
+size: [10, 8]
+bounds: [-5, -4, 5, 4]
+music: village
+ambience: forge
+surface: stone
+spawns:
+  door: { pos: [0, 2], face: 3.14 }
+places:
+  exit: { pos: [0, 3.0] }
+  mid: { pos: [0.4, 0.8] }
+  sm1: { pos: [-2.3, 0.4] }
+  forge: { pos: [-2.6, -1.6], face: 3.14 }
+  bench: { pos: [2.6, -1.4], face: 3.14 }
+links:
+  - [exit, mid]
+  - [mid, sm1]
+  - [sm1, forge]
+  - [mid, bench]
+portals:
+  - { id: out, pos: [0, 3.9], r: 1.2, label: 出門, to: [village, smithy] }
+layout:
+  style: smithy
+  props:
+    - { k: forge, x: -3.0, z: -3.0, rot: 0 }
+    - { k: anvil, x: -1.2, z: -1.0, rot: 0.3 }
+    - { k: weapon_rack, x: 1.4, z: -3.6, rot: 0 }
+    - { k: weapon_rack, x: 3.6, z: -3.6, rot: 0 }
+    - { k: table_s, x: 3.0, z: -2.3, rot: 0 }
+    - { k: grindstone, x: 4.0, z: 0.8, rot: 1.2 }
+    - { k: jar, x: -4.4, z: -0.6 }
+    - { k: woodpile, x: -4.3, z: 1.6, rot: 1.5708 }
+    - { k: crate, x: 4.2, z: 2.6, rot: 0.3 }
+    # 陳設（不擋路，或腳印另見 sim/layout.ts）
+    - { k: tools_wall, x: -5.24, y: 1.95, z: 0.05, rot: 1.5708 }
+    - { k: tools_wall, x: 5.24, y: 1.95, z: -1.5, rot: -1.5708 }
+    - { k: tools_lean, x: 4.95, z: 1.9, rot: -1.5708 }
+    - { k: jar, x: -4.45, z: 0.35, s: 0.7 }
+    - { k: basket, x: -1.75, z: -3.6, r: 0.34, h: 0.36, c: '#2c2826' }
+    - { k: basket, x: -1.2, z: -3.75, r: 0.26, h: 0.28, c: '#5a4c44' }
+    - { k: candle, x: 3.3, y: 0.74, z: -2.35, i: 2.6 }
+    - { k: stool, x: 0.3, z: -1.6 }
+    - { k: weapon_rack, x: 4.75, z: -0.7, rot: -1.5708 }
+    - { k: basket, x: -3.6, z: 3.1, r: 0.32, h: 0.34, c: '#2c2826' }
+    - { k: jars, x: -2.6, z: 3.5, rot: 0.1 }
+    - { k: crate, x: 3.3, z: 3.2, rot: -0.2 }
+    - { k: coat, x: 5.24, y: 2.3, z: 3.2, rot: -1.5708 }
+shots:
+  room: { eye: [4.2, 2.9, 3.6], look: [-2.2, 1.0, -2.6], fov: 56 }

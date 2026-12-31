@@ -1,0 +1,42 @@
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { raining: true }, node: rain }
+  - { when: { time: ['19:30', '05:00'] }, node: night }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 雲霧茶，望雲村頭一茬！針頭線腦，山外的消息，樣樣都有。 ]
+    options: &hub
+      - { label: 看看擔子上的貨, effects: [{ signal: shop, arg: peddler }] }
+      - { label: 雲霧茶便宜些？, when: { and: [{ quest: tea, stage: active }, { not: { var: npc.haggled, value: true } }, { not: { has_item: cloud_tea } }] }, next: haggle }
+      - { label: 你這扁擔，是老竹的吧, when: { and: [{ quest: tea, stage: active }, { quest: tea, stage: active }, { not: { var: npc.haggled, value: true } }, { not: { has_item: cloud_tea } }] }, next: praise }
+      - { label: 山外頭有什麼消息, next: news }
+      - { label: 再看看 }
+  rain:
+    lines: [ 這雨下的。茶葉要是潮了，我這半個月就白走了。 ]
+    options: *hub
+  night:
+    lines: [ 收攤了，不過你要買，我把擔子再解開。 ]
+    options: *hub
+  haggle:
+    lines: [ 小本買賣，十五文就是十五文。, ……要不，猜個拳？你贏了，十文拿走；你輸了，請我喝碗兩文的茶。 ]
+    onEnter: [ { set_var: npc.haggled, value: true } ]
+    options:
+      - { label: 猜, when: { gold_gte: 12 }, gamble: { chance: 50, win: [{ gold: -10 }, { add_item: cloud_tea }], lose: [{ gold: -2 }], winNext: won, loseNext: lost } }
+      - { label: 算了 }
+  won: { lines: [ 嘿，你這手快。十文，拿走拿走。 ] }
+  lost: { lines: [ 承讓承讓。兩文茶錢，謝了。十五文那包，還在這兒。 ] }
+  praise:
+    lines: [ （他把扁擔轉了半圈，讓你看那層包漿。）, 識貨！我爹傳下來的，挑過三個縣。就衝你這句，十文。 ]
+    onEnter: [ { set_var: npc.haggled, value: true } ]
+    options:
+      - { label: 買一包（十文）, when: { gold_gte: 10 }, effects: [{ gold: -10 }, { add_item: cloud_tea }, { xp: 10 }], next: bye }
+      - { label: 手頭緊, next: bye }
+  bye: { lines: [ 慢走，山路小心。別往霧裡搭話。 ] }
+  news:
+    lines:
+      - 山那頭原本有個石匠村，三十來戶。去年霧下去了，今年我繞路過去看——
+      - 灶是溫的，人沒了。
+      - 你別這麼看我。我只賣貨，不編故事。
+    onEnter: [ { set_var: npc.heard_stonetown, value: true } ]
+  after: { lines: [ 山路通了！往北能走三個縣。我這扁擔，總算有新地方去了。 ], options: [ { label: 看看擔子上的貨, effects: [{ signal: shop, arg: peddler }] }, { label: 一路順風 } ] }

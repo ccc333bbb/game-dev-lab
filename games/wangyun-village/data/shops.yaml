@@ -1,0 +1,30 @@
+grocery:
+  name: 福記雜貨
+  keeper: fubo
+  stock:
+    - { item: herb, count: 8 }
+    - { item: coarse_tea, count: 10 }
+    - { item: mantou, count: 6 }
+    - { item: douli, count: 1 }
+    - { item: suoyi, count: 1 }
+    - { item: buxue, count: 1 }
+    - { item: iron_ore, count: 2 }
+peddler:
+  name: 貨郎的擔子
+  keeper: peddler
+  stock:
+    - { item: cloud_tea, count: 5 }
+    - { item: xuanyi, count: 1 }
+    - { item: herb, count: 3 }
+clinic:
+  name: 回春堂
+  keeper: doctor
+  stock:
+    - { item: herb, count: 6 }
+    - { item: ginger_soup, count: 4 }
+smithy:
+  name: 鐵匠鋪
+  keeper: achui
+  stock:
+    - { item: tiexian, count: 1, when: { quest: trial, stage: [edged] } }
+    - { item: iron_ore, count: 3 }

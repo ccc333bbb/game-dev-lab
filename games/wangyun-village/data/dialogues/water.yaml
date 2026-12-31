@@ -1,0 +1,21 @@
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { raining: true }, node: rain }
+  - { when: { time: ['18:30', '05:00'] }, node: night }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 井水清甜，村裡人都靠這口井。你要喝，自己舀。 ]
+    options: &hub
+      - { label: 山上的霧……, when: { and: [{ quest: main, stage: ask }, { not: { var: npc.water_fog, value: true } }] }, next: fog }
+      - { label: 舀一瓢喝, effects: [{ hp: 20 }, { mp: 15 }], next: drink }
+      - { label: 夜裡有什麼怪事嗎？, next: willow }
+      - { label: 告辭 }
+  drink: { lines: [ 甜吧？別喝急了，涼。 ] }
+  rain: { lines: [ 躲會兒雨。你聽——柳樹那頭又響了，叮、叮的。一下雨就響，誰也沒找著是什麼。 ], options: *hub }
+  night: { lines: [ 天黑了還往外跑？橋頭那位要是在練劍，你繞著走。他不看人。 ], options: *hub }
+  fog:
+    lines: [ 我一天過橋四趟，最清楚。霧每天夜裡往橋上爬，爬到第三塊石板，就停了。, 為什麼停？橋上有人站著呀。, 那個人要是哪天病了……我不敢想。 ]
+    onEnter: [ { set_var: npc.water_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
+  willow: { lines: [ 南岸那棵大柳樹，下雨天會自己響，叮叮的，像有人敲碗。, 我婆婆說，那是有人把劍埋在那兒，忘了收鞘。 ] }
+  after: { lines: [ 今早我過橋，走到第三塊石板，停了一下。, 沒霧了，我倒不知道該在哪兒歇腳了。 ] }

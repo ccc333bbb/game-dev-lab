@@ -1,0 +1,39 @@
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { quest: thief, stage: found }, node: verdict }
+  - { when: { time: ['20:30', '05:30'] }, node: night }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 客官要點什麼？止血草八文，粗茶五文，斗笠蓑衣都是我自己編的。 ]
+    options: &hub
+      - { label: 買賣, effects: [{ signal: shop, arg: grocery }] }
+      - { label: 您臉色不大好, when: { quest: thief, stage: inactive }, next: thief_offer }
+      - { label: 胭脂盒的事, when: { quest: thief, stage: active }, next: thief_hint }
+      - { label: 貨郎說您這兒的茶……, when: { quest: tea, stage: active }, next: tea }
+      - { label: 先逛逛 }
+  night:
+    lines: [ 我睡得淺。你要什麼，自己看，錢放碗裡。 ]
+    options: *hub
+  tea: { lines: [ 他那是賣故事，我這是賣茶。, ……好吧，他那個確實香一點。一點。 ] }
+  thief_offer:
+    lines:
+      - 丟了東西。一盒胭脂，兩個饅頭。值不了幾個錢。
+      - 怪的是，那盒胭脂旁邊就是錢匣子，沒動。
+      - 村裡人我個個認得，誰家缺鹽我都知道。這個人，我不認得。
+    options:
+      - { label: 我替您找找, effects: [{ quest_stage: [thief, active] }], next: thief_hint }
+      - { label: 也許是黃鼠狼, next: weasel }
+  weasel: { lines: [ 黃鼠狼塗胭脂？……倒也是，這年頭霧裡什麼都有。 ] }
+  thief_hint: { lines: [ 村西頭那間空屋，窗紙新破了一個洞。白天我去看過，沒人。, 夜裡我不敢去。老了，膽子跟頭髮一塊掉的。 ] }
+  verdict:
+    lines: [ 找著了？ ]
+    options:
+      - { label: 是山那頭逃來的孩子，躲在空屋裡, ink: red, effects: [{ remove_item: rouge_tin }, { quest_stage: [thief, reported] }, { gold: 25 }, { xp: 25 }, { set_var: npc.shiliu, value: gone }], next: reported }
+      - { label: 沒找著人。這盒胭脂，我買下了（二十文）, ink: red, when: { gold_gte: 20 }, effects: [{ gold: -18 }, { quest_stage: [thief, covered] }, { add_item: mantou, count: 2 }, { xp: 40 }, { set_var: npc.shiliu, value: friend }], next: covered }
+      - { label: 還沒有 }
+  reported:
+    lines: [ 孩子？……你怎麼不早說。, （他抓了一包饅頭追出門去。過了很久才回來，饅頭還在手裡。）, 走了。鞋印往山上去的。 ]
+  covered:
+    lines: [ （他看看你，又看看那盒胭脂，慢慢數了兩文退給你。）, 買胭脂的，送兩個饅頭。小店規矩，今天剛立的。, 夜裡涼。你要是碰上誰，跟他說，後門不上栓。 ]
+  after: { lines: [ 門口那條凳子，如今坐得見山了。你也來坐，不收錢。 ], options: [ { label: 買賣, effects: [{ signal: shop, arg: grocery }] }, { label: 坐一會兒, effects: [{ pass_minutes: 30 }, { full_restore: true }] }, { label: 告辭 } ] }

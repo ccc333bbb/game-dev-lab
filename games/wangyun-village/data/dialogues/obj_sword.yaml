@@ -1,0 +1,10 @@
+entries:
+  - { when: { var: global.ending, value: broken }, node: broken }
+  - { when: { var: global.ending, value: guard }, node: guard }
+  - { when: { var: global.ending, value: oath }, node: oath }
+  - { node: sword }
+nodes:
+  sword: { speaker: —, lines: [ 望雲劍。插得很深，劍身有霧在走，像水，又像呼吸。 ] }
+  broken: { speaker: —, lines: [ 只剩半截劍身，和一個不再冒霧的石眼。, 石縫裡長了一棵草。 ] }
+  guard: { speaker: —, lines: [ 手一搭上去，整座山的霧都安靜下來。, 它認得你了。 ] }
+  oath: { speaker: —, lines: [ 劍柄上繫著一整條劍穗。兩截絲線顏色不同，結打得很醜，一看就是顧長亭的手藝。 ] }

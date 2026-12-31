@@ -1,0 +1,36 @@
+# ── 消耗品 ──
+herb: { name: 止血草, kind: consumable, heal: 55, price: 8, sell: 4, icon: herb, desc: 竹林邊採的，嚼起來發苦。 }
+coarse_tea: { name: 粗茶, kind: consumable, heal: 18, mp: 14, price: 5, sell: 2, icon: tea, desc: 福伯鋪子裡最便宜的茶，管解渴。 }
+cloud_tea: { name: 雲霧茶, kind: consumable, heal: 30, mp: 45, price: 15, sell: 12, icon: cloud_tea, desc: 望雲村頭一茬。霧越重，茶越香。 }
+mantou: { name: 熱饅頭, kind: consumable, heal: 30, price: 4, sell: 1, icon: mantou, desc: 客棧灶上剛起鍋的。 }
+ginger_soup: { name: 薑湯, kind: consumable, heal: 90, mp: 20, price: 18, sell: 8, icon: soup, desc: 沈大夫的方子，驅山裡的濕氣。 }
+# ── 材料 ──
+iron_ore: { name: 帶紋鐵石, kind: material, price: 22, sell: 9, icon: ore, desc: 村南河裡偶爾撿得到，淬鍊兵器用。 }
+wolf_fang: { name: 霧狼牙, kind: material, sell: 7, icon: fang, desc: 握在手裡是涼的。 }
+mist_essence: { name: 凝霧, kind: material, sell: 14, icon: mist, desc: 收在瓶裡也不散，湊近了像有人在說話。 }
+# ── 任務物 ──
+fresh_herb: { name: 鮮藥草, kind: quest, icon: fresh_herb, desc: 晨霧未散時採的，沈大夫配藥用。 }
+medicine: { name: 藥包, kind: quest, icon: medicine, desc: 回春堂配好的藥，要送去給王大娘。 }
+wild_tea: { name: 新採茶青, kind: quest, icon: tea_leaf, desc: 自己從南岸茶壟摘的，還帶著露水。 }
+kite: { name: 紙鳶, kind: quest, icon: kite, desc: 燕子樣，尾巴缺了一截。 }
+new_kite: { name: 新紙鳶, kind: quest, icon: kite, desc: 書生糊的。燕子肚皮上題了半句詩。 }
+bamboo_strip: { name: 竹篾, kind: quest, icon: bamboo, desc: 削得很薄，彎得過來。 }
+rouge_tin: { name: 胭脂盒, kind: quest, icon: tin, desc: 福伯鋪子裡丟的那盒。盒底刻著「榴」字。 }
+tassel: { name: 半截劍穗, kind: quest, icon: tassel, desc: 師父臨終交到我手上的。另外半截，他說在望雲村。 }
+oath_scroll: { name: 三劍誓書, kind: quest, icon: scroll, desc: 祠堂匾後藏的。三個名字，三種筆跡。 }
+# ── 兵器 ──
+qingfeng: { name: 青鋒劍, kind: equip, slot: hand, stats: { atk: 12 }, sell: 10, tier: fan, icon: sword_green, desc: 村裡鐵匠早年的作品，後來賣到了外地，又跟著我回來了。 }
+tiexian: { name: 鐵線劍, kind: equip, slot: hand, stats: { atk: 21, poise: 6 }, price: 140, sell: 60, tier: liang, icon: sword_iron, desc: 阿錘淬火聽聲之作。劍脊有一道細線，像水紋。 }
+tingyu: { name: 聽雨劍, kind: equip, slot: hand, stats: { atk: 18, ling: 14 }, sell: 80, tier: zhen, icon: sword_rain, desc: 劍身薄，下雨時會自己響。 }
+# ── 衣飾 ──
+zhuzan: { name: 竹簪, kind: equip, slot: head, stats: { def: 1 }, sell: 2, tier: fan, icon: hairpin, desc: 削得不太直。 }
+douli: { name: 斗笠, kind: equip, slot: head, stats: { def: 4 }, price: 30, sell: 12, tier: fan, icon: douli, desc: 遮雨，也遮眼神。 }
+suoyi: { name: 蓑衣, kind: equip, slot: back, stats: { def: 4 }, price: 36, sell: 14, tier: fan, icon: suoyi, desc: 棕毛編的，雨天走山路少不了。 }
+qinglv: { name: 青綠長袍, kind: equip, slot: body, stats: { def: 5 }, sell: 8, tier: fan, icon: robe_green, desc: 走了一路，下襬沾著泥。 }
+mianpao: { name: 棉袍, kind: equip, slot: body, stats: { def: 10, hp: 20 }, sell: 24, tier: liang, icon: robe_cotton, desc: 王大娘絮的棉。針腳很密。 }
+xuanyi: { name: 玄色勁裝, kind: equip, slot: body, stats: { def: 14, poise: 14 }, price: 160, sell: 70, tier: liang, icon: robe_black, desc: 貨郎說是從鏢局收來的，袖口補過一刀。 }
+mangxie: { name: 舊布靴, kind: equip, slot: feet, stats: { spd: 1 }, sell: 1, tier: fan, icon: shoes, desc: 走了十九天，這是第三雙。 }
+buxue: { name: 千層底, kind: equip, slot: feet, stats: { spd: 4, def: 2 }, price: 45, sell: 18, tier: liang, icon: shoes, desc: 底子納了九百針，走山路不硌腳。 }
+yupei: { name: 雲紋玉佩, kind: equip, slot: acc, stats: { luck: 9 }, sell: 50, tier: liang, icon: jade, desc: 棋翁說是贏來的，沒說贏了誰。 }
+wolf_charm: { name: 狼牙墜, kind: equip, slot: acc, stats: { atk: 5, luck: 4 }, sell: 30, tier: liang, icon: charm, desc: 小豆子拿紅繩串的，說能避邪。 }
+half_jade: { name: 守劍玉牌, kind: equip, slot: acc, stats: { ling: 12, mp: 15 }, sell: 0, tier: zhen, icon: token, desc: 刻著「望雲」二字，背面被磨平了。 }

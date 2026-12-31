@@ -1,0 +1,6 @@
+entries:
+  - { when: { and: [{ quest: kite, stage: active }, { not: { looted: kite_t } }] }, node: kite }
+  - { node: view }
+nodes:
+  kite: { speaker: —, lines: [ 枯松伸在崖外，枝上掛著一只燕子樣的紙鳶。, 風大的時候，它還在用力地飛。 ] }
+  view: { speaker: —, lines: [ 從這裡看得見整個村子。炊煙、祠堂、橋，都小得能放進手心。 ] }

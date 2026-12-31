@@ -1,0 +1,12 @@
+entries:
+  - { when: { quest: main, stage: tomb }, node: tomb }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 爐火正旺。打劍要好鐵，做好劍，要耐心。村南河裡，偶爾撿得到帶鐵紋的石頭。 ]
+    options: &hub
+      - { label: 淬鍊兵器, effects: [{ signal: refine }] }
+      - { label: 望雲劍是您打的？, when: { var: global.saw_tablets, value: true }, next: sword }
+      - { label: 告辭 }
+  tomb: { lines: [ 要上劍塚了？劍給我看看。……鋒口還行。, 上頭那位，出劍前會停一停。她從小就這樣，拔劍前先聽雪。你聽見她停，就別站在她前面。 ], options: *hub }
+  sword: { lines: [ 我爺爺打的。打成那天，山頂的霧自己沉了下去。, 他說這把劍不是殺人的，是個塞子。塞子不能拔，也不能老靠一個人按著。 ] }

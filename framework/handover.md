@@ -1,4 +1,4 @@
-# 交接文件 — 望雲村 / game-dev-lab（2026-12-29）
+# 交接文件 — 望雲村 / game-dev-lab（2026-12-30）
 
 給接手的 LLM Agent：先讀這份，再動手。大目標與驗收標準
 見 [`goal-charter.md`](goal-charter.md)（用戶拍板，不可自行
@@ -10,6 +10,25 @@
 室內可進且標準同室外；主角能開人物/物品/裝備/技能欄
 並使用技能；拼裝成一個遊戲的形狀。驗收四組（世界/主角/
 系統/協作）全過才算結束，細項在 goal-charter.md。
+
+## 正式版（2026-12-29 起）
+`games/wangyun-village/` 是把 v13 重寫成的正式版：Vite + TypeScript +
+three.js，模擬層不依賴 three.js、資料驅動、命令日誌可重播。接手先讀
+該目錄的 `PROGRESS.md`。`experiments/` 保留原樣，只當參考。
+
+- 開發紀錄：fallrising/game-dev-lab 的 [PR #1](https://github.com/fallrising/game-dev-lab/pull/1)（地基）與 [PR #2](https://github.com/fallrising/game-dev-lab/pull/2)（其餘五階段），都已合併。
+- 給玩家看的說明在該目錄的 `README.md` 與 `docs/MANUAL.md`；改了按鍵、數值或存檔規則，手冊要一起改。
+- 看得到的東西改完一定要截圖看：`npm run build && npm run shoot`；戰鬥與走動用 `npm run clip` 逐格錄。容器只有軟體算圖，幀率不算數。
+- 人物、動物、植被的離線產線在 `tools/assets/`；輸出已壓縮入庫，來源檔不入庫。
+- 狼與村狗沿骨架放樣、野豬用隱式曲面融成一張皮（`tools/assets/animals.mjs`）；室內逐間格局在 `src/render/rooms.ts`；換了出招動作要用 `tools/strike.mjs` 重量命中格。
+- 改到走路、碰撞、任務或對話，跑三種輸入的 `npm run play` 才算完。
+- 改人物：`tools/assets/chars/`（臉在 `head.py`、衣袍在 `parts.py`、配方在 `build.py`），重建後用 `pack.mjs chars` 壓縮；改完拍對話特寫看臉。
+- 近處人物的衣襬在 `src/render/robe.ts` 求解（遠處用著色器近似）；改體型或動作後，用鏡頭擺拍 `act: '@片段:比例'` 看大跨步、低身、坐三種姿勢。
+- 擋鏡頭的東西由 `src/render/see.ts` 淡掉；新加的旗幟、屋簷要登記範圍，否則會擋住戰況。
+- 貼身戰的人物間距分兩層：判定位置在 `battle.ts`，畫面上的模型由 `director.ts` 的 `yieldBody` 再往外讓，改招式距離時兩邊都要看。
+- 夜裡看得清對手靠三件事：場景的燈（`out.lamps`）、`uRim` 輪廓光、水面燈影（`ground.ts` 的 `waterLamps`）。加燈時優先加真的燈籠，不要只調亮度。
+- 結局一頁要什麼臨時道具、誰站哪裡，都寫在 `data/endings.yaml`；機位在 `src/game.ts`。改完用 `npm run shoot -- ending_` 逐頁看。
+- 品質標準逐條的證據與未達標項目在 `ACCEPTANCE.md`；踩過的坑在 `PROGRESS.md`「試過但不行的做法」。
 
 ## 架構地圖
 ### 村莊版本演進（experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）

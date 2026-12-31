@@ -5,6 +5,11 @@
 原型，單 HTML + Three.js）。動手前先讀完下面順序，不要
 跳過驗收標準自行放寬。
 
+正式版在 `games/wangyun-village/`（Vite + TypeScript），素材已
+壓縮入庫，`npm start` 就能跑，不必做下面的抓資產步驟；接手先讀
+該目錄的 `PROGRESS.md`。以下「環境與啟動」只針對
+`experiments/` 的單檔原型。
+
 ## 環境與啟動（clone 後先做，否則是空村）
 
 二進位資產（GLB/gltf/bin/png/webp）不進 git。fresh

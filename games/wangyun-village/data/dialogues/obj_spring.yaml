@@ -1,0 +1,8 @@
+entries: [ { node: spring } ]
+nodes:
+  spring:
+    speaker: —
+    lines: [ 泉從石縫裡出來，不急。石壁上有人刻過字：「霧是山的呼吸。堵不得，養得。」 ]
+    options:
+      - { label: 掬一捧喝, effects: [{ full_restore: true }, { signal: tutorial, arg: spring }] }
+      - { label: 走吧 }

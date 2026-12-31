@@ -1,0 +1,38 @@
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { quest: chess, stage: active }, node: board }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 年輕人，坐。棋盤如山勢，落子如登山。 ]
+    options: &hub
+      - { label: 山上的霧……, when: { and: [{ quest: main, stage: ask }, { not: { var: npc.chess_fog, value: true } }] }, next: fog }
+      - { label: 這盤棋，下到哪兒了？, when: { quest: chess, stage: inactive }, next: offer }
+      - { label: 三塊牌位，有一塊沒名字, when: { and: [{ var: global.saw_tablets, value: true }, { not: { var: npc.chess_tablet, value: true } }] }, next: tablet }
+      - { label: 告辭 }
+  fog:
+    lines: [ 老夫在這樹下坐了四十年，山還是那座山。, 霧不是。霧是十年前才認得路的。, 十年前，三個人上山，一個人下山，一個人留在橋上。你算算，少了誰？ ]
+    onEnter: [ { set_var: npc.chess_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
+  offer:
+    lines: [ 停在四十年前。對家姓沈，他爺爺輩的。輪他走，他說回去想想。, 後來他孫子也來想過。也沒想出來，倒跟我學會了賴帳。 ]
+    options:
+      - { label: 我替他想想, effects: [{ quest_stage: [chess, active] }], next: board }
+      - { label: 改日 }
+  board:
+    lines: [ 黑棋圍了三面，白棋一條大龍，眼看要死。該白走。 ]
+    options:
+      - { label: 長驅直入，斷黑棋的氣, ink: red, effects: [{ quest_stage: [chess, lost] }], next: lost }
+      - { label: 棄大龍，退一步，占住邊上的空, ink: red, effects: [{ quest_stage: [chess, solved] }, { add_item: yupei }, { xp: 45 }], next: solved }
+      - { label: 不下了。我陪您把茶喝完, ink: red, effects: [{ quest_stage: [chess, yielded] }, { add_item: cloud_tea, count: 2 }, { xp: 30 }, { pass_minutes: 40 }, { full_restore: true }], next: yielded }
+      - { label: 再想想, next: think }
+  think: { lines: [ 想吧。祠堂那副對聯，是下棋的人寫的。他寫得出，走不出。 ] }
+  lost: { lines: [ 氣勢好。三步之後，全死。, 落子無悔。……你師父當年也是這麼下的。 ] }
+  solved:
+    lines: [ （他的手停在半空，停了很久。）, 退一步。……退一步，滿盤都活了。, 四十年，兩個姓沈的，沒有一個肯退。這塊玉是贏來的，如今該還了。, 山上那位也一樣。你記著：有些東西，不是一個人守得住的。 ]
+    onEnter: [ { set_var: global.hint_together, value: true } ]
+  yielded:
+    lines: [ 好。喝茶。, （日頭從樹的這邊，走到了那邊。）, 四十年了，頭一個肯陪我喝完的。茶你帶上。 ]
+  tablet:
+    lines: [ 望雲三劍。沈孤鴻、顧長亭，還有一個，陸聽雪。, 名字是她自己磨掉的。她說，守劍的人，不必叫什麼。 ]
+    onEnter: [ { set_var: npc.chess_tablet, value: true }, { xp: 10 } ]
+  after: { lines: [ 山亮了，棋盤也亮了。, 來，這回我讓你先走。 ] }

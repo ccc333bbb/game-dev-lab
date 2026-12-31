@@ -1,0 +1,33 @@
+entries:
+  - { when: { and: [{ quest: kite, stage: [active, strips] }, { or: [{ has_item: kite }, { has_item: new_kite }] }] }, node: give }
+  - { when: { quest: kite, stage: [returned, remade] }, node: happy }
+  - { when: { time: ['18:30', '06:00'] }, node: night }
+  - { node: hub }
+nodes:
+  hub:
+    lines: [ 你從牌坊那邊來的嗎？我跑得比村裡的雞還快，不信你追！ ]
+    options: &hub
+      - { label: 你在看什麼？, when: { quest: kite, stage: inactive }, next: offer }
+      - { label: 你記得霧裡的事嗎？, when: { var: global.fog_talks, op: '>=', value: 1 }, next: fog }
+      - { label: 去玩吧 }
+  night: { lines: [ 大娘說天黑不許出門。我沒出門，我在門口。 ], options: *hub }
+  offer:
+    lines: [ 我的燕子！線斷了，它飛到山上去了。, 上了柴門一直走，過了懸崖有棵死掉的松樹，它就掛在那兒。我看得見，我搆不著。 ]
+    options:
+      - { label: 我去替你拿, effects: [{ quest_stage: [kite, active] }], next: promise }
+      - { label: 重做一隻，好不好？, effects: [{ quest_stage: [kite, active] }], next: remake }
+      - { label: 改天 }
+  promise: { lines: [ 拉勾！騙人的是雞！ ] }
+  remake: { lines: [ 重做的就不是它了呀。, ……不過，要是肚子上能畫畫，也行。書生哥哥有好多好多紙。 ] }
+  give:
+    lines: [ 那是——！ ]
+    options:
+      - { label: 它說山上太冷，想回來, when: { has_item: kite }, effects: [{ remove_item: kite }, { quest_stage: [kite, returned] }, { add_item: wolf_charm }, { xp: 40 }], next: old }
+      - { label: 新的這只，肚子上有詩, when: { has_item: new_kite }, effects: [{ remove_item: new_kite }, { quest_stage: [kite, remade] }, { gold: 12 }, { add_item: wolf_charm }, { xp: 40 }], next: new }
+      - { label: 再等等 }
+  old: { lines: [ 它尾巴缺了一塊！……沒關係，缺了一塊也是它。, 這個給你，狼牙的，我自己串的。避邪！ ] }
+  new: { lines: [ 「霧鎖江樓人不寐」……這幾個字我認得一半！, 十二文是我攢的，還有這個狼牙。不許說不要，不要的是雞！ ] }
+  happy: { lines: [ 你看你看，它飛過祠堂了！, 飛那麼高，會不會看見我爹娘？ ] }
+  fog:
+    lines: [ 記得一點點。有個很高的姐姐，穿白衣服，牽著我走。, 她手好冰。走到橋邊，她說：前面有人，你去吧。, 我回頭，她就沒有了。 ]
+    onEnter: [ { set_var: global.hint_lu, value: true } ]
