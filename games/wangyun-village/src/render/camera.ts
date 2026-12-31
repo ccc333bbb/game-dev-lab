@@ -19,6 +19,13 @@ export const OUTSIDE = 1.7;
 const SINK = 1.5;
 /** 實牆：鏡頭最近推到離主角 keep 公尺；再近就改退到牆後，最多深入 sink 公尺。 */
 export const WALL = { keep: 2.4, sink: 2.1 };
+/** 對話取景。over：靠在一人肩後看另一人（u 往後、v 往旁幾米）；two：從側面把兩人都收進來，一坐一站、台階上下時用；one：只拍說話的人（u 是偏離連線的角度），直式畫面塞不下兩人，或肩後都被擋住時用。 */
+interface Way { kind: 'over' | 'two' | 'one'; side: number; u: number; v: number; /** 沒有東西礙事時的偏好 */ base: number }
+const way = (kind: Way['kind'], u: number, v: number, base: number): Omit<Way, 'side'> => ({ kind, u, v, base });
+const WAYS = [way('over', 0.3, 0.68, 0.9), way('over', 0.05, 0.95, 0.5), way('over', 1.15, 1.02, 0), way('over', 0.7, 1.2, 0), way('over', 1.5, 0.75, 0), way('two', 0, -0.75, -0.6), way('two', 0, 0.2, -0.6), ...[0.55, 0.35, 0.85, 1.2].map(u => way('one', u, 0, -1 - Math.abs(u - 0.55) * 0.6))];
+const TALL_WAYS = [0.55, 0.35, 0.75, 0.95, 1.2, 1.5].map(u => way('one', u, 0, -Math.abs(u - 0.55) * 0.6));
+/** 只拍一人時鏡頭離臉多遠；離地這麼高以下的東西不擋對話的視線。 */
+const ONE = 1.95, EYE = 1.2;
 const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, smooth = THREE.MathUtils.smoothstep;
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** 機位是照橫式定的；直式照搬會切掉兩側的人物，把視野放寬到至少看得見原本一半的寬度。 */
@@ -45,24 +52,53 @@ export class Rig {
   /** 走進另一個地方：鏡頭站到身後。還按著的方向一律當作「往前走」，不會因為鏡頭換了邊就掉頭走回門裡；放開或換個方向才照新鏡頭算。 */
   arrive(face: number) { this.yaw = face + Math.PI; this.pitch = 0.14; this.mode = 'follow'; this.carry = null; this.fresh = true; this.cut(); } private fresh = false; private carry: { x: number; y: number; turn: number } | null = null;
   /** 布招、晾布等只擋視線的東西。 */
-  veils: { x: number; y: number; z: number; rot: number; w: number; h: number }[] = []; get talkSide() { return this.side; } private back = 0.30; private off = 0.68;
-  private frameOf(onB: boolean, side: number, back: number, off: number, a: THREE.Vector3, b: THREE.Vector3): [THREE.Vector3, THREE.Vector3] { const tall = back > 2; const p = onB ? a : b, q = onB ? b : a, d = b.clone().sub(a).setY(0).normalize(), n = new THREE.Vector3(d.z, 0, -d.x).multiplyScalar(side), n2 = 1.55; if (tall) { const m = a.clone().lerp(b, onB ? 0.62 : 0.38), e = m.clone().addScaledVector(n, n2).addScaledVector(d, onB ? -off * 0.7 : off * 0.7), lo = Math.min(a.y, b.y); e.y = lo + 0.34; m.y = (lo + q.y) / 2 - 0.27; return [e, m]; } const eye = p.clone().addScaledVector(d, onB ? -back : back).addScaledVector(n, off); eye.y = p.y * 0.35 + q.y * 0.65 + 0.05; const look = q.clone().addScaledVector(n, -0.12); look.y = q.y - 0.17; return [eye, look]; }
-  /** 直式畫面窄，兩人塞不進同一格：正對說話的人，臉落在上面三分之一，底下留給對話框。 */
-  private upright(q: THREE.Vector3, p: THREE.Vector3, side: number): [THREE.Vector3, THREE.Vector3] { const d = p.clone().sub(q).setY(0).normalize(), c = Math.cos(0.55), s = Math.sin(0.55) * side, eye = new THREE.Vector3(q.x + (d.x * c + d.z * s) * 1.95, q.y + 0.03, q.z + (d.z * c - d.x * s) * 1.95), look = q.clone(); look.y -= 0.30; return [eye, look]; }
-  /** 說話的人頭頂留在畫面裡（站在台階上也一樣）；選項固定排在畫面右側，所以臉最多擺到中央附近（lim：畫面半寬的幾成）。 */
-  private headroom(eye: THREE.Vector3, look: THREE.Vector3, q: THREE.Vector3, fov: number, lim: number) { const l = Math.hypot(look.x - eye.x, look.z - eye.z) || 1, fx = (look.x - eye.x) / l, fz = (look.z - eye.z) / l, dx = q.x - eye.x, dz = q.z - eye.z, t = dx * fx + dz * fz, half = Math.tan(fov * Math.PI / 360) * this.cam.aspect * t; if (t > 0.2 && dx * -fz + dz * fx > lim * half) { look.x = q.x + fz * lim * half; look.z = q.z - fx * lim * half; } const T = Math.max(0.3, Math.hypot(dx, dz)), up = Math.atan2(q.y + 0.16 - eye.y, T) - fov * Math.PI / 450; look.y = Math.max(look.y, eye.y + Math.tan(up) * Math.hypot(look.x - eye.x, look.z - eye.z)); }
+  veils: { x: number; y: number; z: number; rot: number; w: number; h: number }[] = [];
+  private way: Way = { ...WAYS[0]!, side: 1 }; private upright = false; private stay = false; private where: [Space | null, readonly number[] | null] = [null, null];
+  /** 兩人的鏡頭都站在連線的同一側，切換說話的人時視線方向才接得上。回傳機位、注視點、視角，以及鏡頭靠在誰身邊（被擋住時往誰那裡縮）。 */
+  private frame(w: Way, onB: boolean, a: THREE.Vector3, b: THREE.Vector3, tall: boolean): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; from: THREE.Vector3 } {
+    const p = onB ? a : b, q = onB ? b : a, d = b.clone().sub(a).setY(0).normalize(), n = new THREE.Vector3(d.z, 0, -d.x).multiplyScalar(w.side), look = q.clone();
+    if (w.kind === 'one') { look.y -= tall ? 0.30 : 0.17; return { eye: q.clone().addScaledVector(d, Math.cos(w.u) * (onB ? -ONE : ONE)).addScaledVector(n, Math.sin(w.u) * ONE).setY(q.y + 0.03), look, fov: tall ? 44 : 31, from: q }; }
+    if (w.kind === 'two') { const lo = Math.min(a.y, b.y); look.copy(a).lerp(b, onB ? 0.62 : 0.38); const eye = look.clone().addScaledVector(n, 1.55).addScaledVector(d, (onB ? -0.7 : 0.7) * w.v).setY(lo + 0.34); look.y = (lo + q.y) / 2 - 0.27; return { eye, look, fov: 36, from: p }; }
+    look.addScaledVector(n, -0.12); look.y -= 0.17; return { eye: p.clone().addScaledVector(d, onB ? -w.u : w.u).addScaledVector(n, w.v).setY(p.y * 0.35 + q.y * 0.65 + 0.05), look, fov: 31, from: p };
+  }
+  /** 有東西擋著就把機位往 from 那邊收，在屋裡不穿牆；只拍一人時改用視角補回來，臉不會因此變大。回傳收到幾成。 */
+  private seat(f: { eye: THREE.Vector3; fov: number; from: THREE.Vector3 }, one: boolean, [space, room]: [Space | null, readonly number[] | null]): number {
+    const e = f.eye, o = f.from, k = space ? space.raycast(o.x, o.z, e.x, e.z, 0.12, EYE) : 1; e.x = o.x + (e.x - o.x) * k; e.z = o.z + (e.z - o.z) * k; if (room) { e.x = cl(e.x, room[0]! + 0.04, room[2]! - 0.04); e.z = cl(e.z, room[1]! + 0.04, room[3]! + 0.06); e.y = cl(e.y, 0.4, 2.75); }
+    const d = Math.hypot(e.x - o.x, e.z - o.z); if (one && d < ONE - 0.01) f.fov = Math.min(62, Math.atan(Math.tan(f.fov * Math.PI / 360) * ONE / Math.max(0.5, d)) * 360 / Math.PI); return k;
+  }
+  /** 說話的人頭頂留在畫面裡（站在台階上也一樣），左右落在畫面半寬的 lo..hi 之間；選項固定排在右側，臉要讓開。 */
+  private headroom(eye: THREE.Vector3, look: THREE.Vector3, q: THREE.Vector3, fov: number, lo: number, hi: number) {
+    const l = Math.hypot(look.x - eye.x, look.z - eye.z) || 1, fx = (look.x - eye.x) / l, fz = (look.z - eye.z) / l, dx = q.x - eye.x, dz = q.z - eye.z, t = dx * fx + dz * fz, half = Math.tan(fov * Math.PI / 360) * this.cam.aspect * t, r = (dx * -fz + dz * fx) / half, x = cl(r, lo, hi) * half;
+    if (t > 0.2 && (r < lo || r > hi)) { look.x = q.x + fz * x; look.z = q.z - fx * x; } const up = Math.atan2(q.y + 0.16 - eye.y, Math.max(0.3, Math.hypot(dx, dz))) - fov * Math.PI / 450; look.y = Math.max(look.y, eye.y + Math.tan(up) * Math.hypot(look.x - eye.x, look.z - eye.z));
+  }
   private get tallView() { return this.cam.aspect < 0.95; }
   private veiled(a: THREE.Vector3, b: THREE.Vector3): boolean { for (const v of this.veils) { const c = Math.cos(v.rot), s = Math.sin(v.rot), l = (p: THREE.Vector3) => [(p.x - v.x) * c - (p.z - v.z) * s, (p.x - v.x) * s + (p.z - v.z) * c] as const, [ax, az] = l(a), [bx, bz] = l(b); if (Math.abs(az) < 0.3 && Math.abs(ax) < v.w / 2 + 0.25 || Math.abs(bz) < 0.45 && Math.abs(bx) < v.w / 2 + 0.35) return true; if (az * bz > 0) continue; const t = az / (az - bz), x = ax + (bx - ax) * t, y = a.y + (b.y - a.y) * t; if (Math.abs(x) < v.w / 2 + 0.3 && y < v.y + 0.35 && y > v.y - v.h - 0.35) return true; } return false; }
-  /** 兩人之間取側後方：左右、遠近各試一次，挑兩個方向都看得見對方的機位。 */
-  startTalk(a: THREE.Vector3, b: THREE.Vector3, space: Space | null) {
-    if (this.tallView) { let bs = -1e9; for (const s of [1, -1]) { let v = 0; for (const [q, p, w] of [[b, a, 2], [a, b, 1]] as const) { const [e] = this.upright(q, p, s); if (space) v += (space.raycast(q.x, q.z, e.x, e.z, 0.16, 1.2) - 1) * 4 * w; if (this.veiled(e, q)) v -= 3 * w; if (q === b) v -= Math.abs(angDiff(this.yaw, Math.atan2(e.x - b.x, e.z - b.z))) * 0.3; } if (v > bs) { bs = v; this.side = s; } } }
-    else {let bs = -1e9; for (const s of [1, -1]) for (const [back, off] of [[0.30, 0.68], [0.05, 0.95], [1.15, 1.02], [0.7, 1.2], [1.5, 0.75], [3, -0.75], [3, 0.2]] as const) { let v = back === 0.30 ? 0.9 : back === 0.05 ? 0.5 : back > 2 ? (Math.abs(a.y - b.y) > 0.2 ? 1.2 : -0.6) : 0; for (const onB of [true, false]) { const [e] = this.frameOf(onB, s, back, off, a, b), t = onB ? b : a, w = onB ? 2 : 1; if (space) v += (space.raycast(t.x, t.z, e.x, e.z, 0.16, 1.2) - 1) * 4 * w + (space.raycast((a.x + b.x) / 2, (a.z + b.z) / 2, e.x, e.z, 0.1, 1.2) < 1 ? -0.8 * w : 0); /* 兩人中間杵著一根柱子也不好看 */ if (this.veiled(e, t)) v -= 3 * w; if (onB) v -= Math.abs(angDiff(this.yaw, Math.atan2(e.x - b.x, e.z - b.z))) * 0.3; } if (v > bs) { bs = v; this.side = s; this.back = back; this.off = off; } } }
-    this.talk = { a: a.clone(), b: b.clone(), speaker: 'b' }; this.mode = 'talk'; }
+  /** 細柱、竹竿、小樹擋不住鏡頭，卻會剛好豎在臉前面，或貼著鏡頭佔掉半個畫面。 */
+  private posted(e: THREE.Vector3, q: THREE.Vector3, space: Space): boolean {
+    const dx = q.x - e.x, dz = q.z - e.z, l = Math.hypot(dx, dz) || 1; return space.circles.some(c => { if (c.r >= 0.35 || c.h < 1.6) return false; const ux = c.x - e.x, uz = c.z - e.z, t = (ux * dx + uz * dz) / (l * l); return Math.hypot(ux, uz) < c.r + 0.15 || (t > 0 && t < 0.97 && Math.abs(ux * dz - uz * dx) / l < c.r + 0.08 + 0.12 * t); });
+  }
+  /** 畫面上正拍著誰：對焦與補光跟著這張臉。 */
+  get face(): THREE.Vector3 | null { return this.talk && (this.talk.speaker === 'b' || this.stay ? this.talk.b : this.talk.a); }
+  get talkSide() { return this.way.side; }
+  /** 每種取景、左右兩側都試一遍，比的是收過之後實際落腳的機位：看得見臉、不貼臉、兩人中間沒杵著東西的優先。 */
+  startTalk(a: THREE.Vector3, b: THREE.Vector3, space: Space | null, room: readonly number[] | null = null) {
+    this.talk = { a: a.clone(), b: b.clone(), speaker: 'b' }; this.mode = 'talk'; this.where = [space, room]; const tall = this.upright = this.tallView, high = Math.abs(a.y - b.y) > 0.2; let best = -1e9;
+    for (const c of tall ? TALL_WAYS : WAYS) for (const side of [1, -1]) {
+      const w: Way = { ...c, side }; let v = c.kind === 'two' && high ? 1.2 : c.base, back = 0;
+      for (const onB of [true, false]) {
+        const f = this.frame(w, onB, a, b, tall), q = onB ? b : a, k = this.seat(f, c.kind === 'one', this.where), e = f.eye; let bad = 3 * (1 - k) + 1.7 * Math.max(0, 1.5 - Math.hypot(e.x - q.x, e.z - q.z));
+        if (space) { bad += 4 * (1 - space.raycast(q.x, q.z, e.x, e.z, 0.1, EYE)); if (c.kind !== 'one' && space.raycast((a.x + b.x) / 2, (a.z + b.z) / 2, e.x, e.z, 0.1, EYE) < 1) bad += 0.8; } if (this.veiled(e, q) || (space && this.posted(e, q, space))) bad += 3;
+        v -= onB ? bad * 2 : Math.min(1.5, bad); if (!onB) back = bad; else v -= Math.abs(angDiff(this.yaw, Math.atan2(e.x - b.x, e.z - b.z))) * 0.3;
+      }
+      if (v > best) { best = v; this.way = w; this.stay = back > 1.5; } // 拍不到主角就不切過去，留在對方臉上
+    }
+  }
   update(dt: number, hero: THREE.Vector3, vel: THREE.Vector3, o: View) {
     const indoor = o.zone.kind === 'interior'; let eye = new THREE.Vector3(), look = new THREE.Vector3(), fov = this.fov, rate = 14; this.idle += dt;
     if (this.mode === 'shot' && this.shot) { const s = this.shot; s.t += dt; const k0 = cl(s.t / Math.max(0.01, s.dur), 0, 1), k = k0 * k0 * (3 - 2 * k0); eye.copy(s.eye); look.copy(s.look); if (s.eye2) eye.lerp(s.eye2, k); if (s.look2) look.lerp(s.look2, k); fov = wider(s.fov, this.cam.aspect); this.pos.copy(eye); this.look.copy(look); }
     else if (this.mode === 'talk' && this.talk) {
-      const { a, b, speaker } = this.talk, onB = speaker === 'b', tall = this.tallView; [eye, look] = tall ? this.upright(onB ? b : a, onB ? a : b, this.side) : this.frameOf(onB, this.side, this.back, this.off, a, b); fov = tall ? 44 : this.back > 2 ? 36 : 31; rate = 5; this.headroom(eye, look, onB ? b : a, fov, !tall && onB ? (this.back > 2 ? 0.18 : -0.1) : 9); if (o.space) { const from = onB === tall ? b : a, k = o.space.raycast(from.x, from.z, eye.x, eye.z, 0.12, 1.2); if (k < 1) { eye.x = from.x + (eye.x - from.x) * k; eye.z = from.z + (eye.z - from.z) * k; } } this.clampRoom(eye, o, indoor); this.ease(eye, look, dt, rate);
+      if (this.upright !== this.tallView) { const w = this.talk.speaker; this.startTalk(this.talk.a, this.talk.b, ...this.where); this.talk.speaker = w; } // 說到一半把手機轉了個方向
+      const { a, b } = this.talk, onB = this.face === b, f = this.frame(this.way, onB, a, b, this.upright); this.seat(f, this.way.kind === 'one', this.where); ({ eye, look, fov } = f); rate = 5; const right = this.upright || !onB ? 0.62 : this.way.kind === 'two' ? 0.18 : -0.1; this.headroom(eye, look, onB ? b : a, fov, -0.62, right); this.ease(eye, look, dt, rate);
     } else {
       [eye, look] = this.follow(dt, hero, vel, o, indoor); if (indoor) fov += 6;
       /* 從對話切回來：帶著剛才的機位慢慢歸零，平時轉動視角則不拖泥帶水 */ if (this.was !== 'follow' && !this.snap && this.pos.distanceTo(eye) < 14) { this.offP.copy(this.pos).sub(eye); this.offL.copy(this.look).sub(look); } if (this.snap) { this.offP.set(0, 0, 0); this.offL.set(0, 0, 0); }

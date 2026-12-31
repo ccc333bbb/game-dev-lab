@@ -99,7 +99,7 @@ export class Game {
     const b = this.battle!, p = b.player; b.sync(); this.input.active = false; this.input.release(); this.mode = 'talk'; this.lock = null; p.vx = p.vz = 0; this.talkNpc = npc && this.dir.npcAt(npc) ? npc : null; const n = this.talkNpc ? this.dir.npcAt(this.talkNpc) : null;
     if (n) { // 隔著兩三公尺就開口，鏡頭框不住兩個人：先走近再說話；櫃檯、矮桌擋著就停在桌前
       const S = this.dir.view!.space, to = S.approach(p.x, p.z, n.x, n.z, 1.5, p.radius), h = this.dir.hero.head(new THREE.Vector3()), q = n.h.head(new THREE.Vector3()); h.x += to.x - p.x; h.z += to.z - p.z; h.y += S.height(to.x, to.z) - S.height(p.x, p.z);
-      this.core.dispatch({ type: 'sync', pos: [to.x, to.z], face: Math.atan2(n.x - to.x, n.z - to.z) }); p.face = this.core.state.face; this.stride = to; this.dir.rig.startTalk(h, q, S);
+      this.core.dispatch({ type: 'sync', pos: [to.x, to.z], face: Math.atan2(n.x - to.x, n.z - to.z) }); p.face = this.core.state.face; this.stride = to; this.dir.rig.startTalk(h, q, S, this.zone.kind === 'interior' ? this.zone.bounds : null);
     }
     this.runner = new DialogueRunner(this.core, file, npc); this.ui.hud(false); this.runner.start(); this.showLine();
   }

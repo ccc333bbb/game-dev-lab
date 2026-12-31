@@ -22,8 +22,8 @@ export const FOOTPRINT: Record<string, [number, number] | [number]> = {
   sword_giant: [2.2, 1.0], tent: [2.6, 2.4], barricade: [2.4, 0.5], pavilion_post: [0.28], scarecrow: [0.26], winnow: [0.34], cloth_rolls: [0.85, 0.55], campfire: [0.7], crate: [0.8, 0.8], jar_rack: [2.2, 0.55], brazier: [0.42], log: [2.0, 0.45], stump: [0.34], cairn: [0.42], signpost: [0.12], washstand: [0.3], orchid: [0.2], candle_row: [1.5, 0.4], tools_lean: [1.0, 0.42], umbrella_stand: [0.17], bamboo_pole: [0.16], sacks: [1.1, 0.8], weapon_rack: [1.8, 0.45],
   lion: [0.8, 1.0], lion_rough: [0.72, 0.82], lion_cat: [0.28, 0.34], lion_row: [1.9, 0.44], work_lion: [0.62, 0.58], cutstone: [1.4, 1.62], stone_bench_w: [2.0, 0.8], sledge: [1.1, 2.3], stone_well: [1.02],
 };
-/** 由好幾件東西圍成的道具：各自的 [x, z, 半徑]，中間走得過去。 */
-const LEGS: Record<string, [number, number, number][]> = { laundry: [[-1.6, 0, 0.16], [1.6, 0, 0.16]], gate_brush: [[-1.15, 0, 0.13], [1.15, 0, 0.13]], sword_l: [[0.05, 0, 0.24]], boat: [[0, -1.8, 0.36], [0, -0.95, 0.56], [0, 0, 0.6], [0, 0.95, 0.56], [0, 1.8, 0.36]],
+/** 由好幾件東西圍成的道具：各自的 [x, z, 半徑, 高]，中間走得過去。攤子的桌面矮，撐布棚的四根竿子高。 */
+const LEGS: Record<string, [number, number, number, number?][]> = { stall: [[-1.3, -0.68, 0.05, 2.4], [1.3, -0.68, 0.05, 2.4], [-1.3, 0.68, 0.05, 2.05], [1.3, 0.68, 0.05, 2.05]], laundry: [[-1.6, 0, 0.16], [1.6, 0, 0.16]], gate_brush: [[-1.15, 0, 0.13], [1.15, 0, 0.13]], sword_l: [[0.05, 0, 0.24]], boat: [[0, -1.8, 0.36], [0, -0.95, 0.56], [0, 0, 0.6], [0, 0.95, 0.56], [0, 1.8, 0.36]],
   mason_shed: [[-2.35, -1.65, 0.18], [2.35, -1.65, 0.18], [-2.35, 1.65, 0.18], [2.35, 1.65, 0.18]], derrick: [0, 1, 2].map(i => [Math.sin(i * 2.094 + 0.5) * 1.55, Math.cos(i * 2.094 + 0.5) * 1.55, 0.12]), great_hearth: [[-1.95, 1.15, 0.15], [1.95, 1.15, 0.15]], stone_well: [[-1.16, 0, 0.17], [1.16, 0, 0.17]] };
 /** 由好幾塊方形湊成的道具：各自的 [x, z, 寬, 深]。車是車斗加前面兩根車轅。 */
 const PARTS: Record<string, [number, number, number, number][]> = { cart: [[0, 0.1, 1.6, 1.76], [0, 1.62, 0.86, 1.34]], great_hearth: [[0, 0, 3.0, 1.0], [-2.35, 0.1, 0.72, 0.62]], derrick: [[0, 0, 1.0, 0.7]], paifang_stone: [[-2.75, 0, 0.86, 1.14], [2.75, 0, 0.86, 1.14]] };
@@ -43,7 +43,7 @@ const stonesOf = (p: Prop, i: number): Stone[] => { const s = p.s ?? 1, rot = p.
 export const SPRING: Stone[] = Array.from({ length: 6 }, (_, i) => { const a = -1.4 + i * 0.55; return { x: Math.sin(a) * 1.9 - 0.2, z: -Math.cos(a) * 1.5, i: i + 3, s: 1.8 + 0.4 * Math.sin(i * 3), rot: i, sink: 0.12 }; });
 /** 巨劍插著的亂石堆。 */
 export const GIANT: Stone[] = Array.from({ length: 7 }, (_, i) => ({ x: Math.sin(i * 0.9) * 1.5, z: Math.cos(i * 0.9) * 0.9, i, s: 1.9 - 0.12 * i, rot: i * 0.9, sink: 0.12 }));
-const TALL = new Set(['jar_rack', 'stall', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'mason_shed', 'derrick', 'paifang_stone']);
+const TALL = new Set(['jar_rack', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'mason_shed', 'derrick', 'paifang_stone']);
 const MID: Record<string, number> = { rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6, lion: 1.65, lion_cat: 0.5, lion_row: 0.55, work_lion: 0.82, cutstone: 1.1, stone_bench_w: 0.76 };
 /** 亭子四柱離中心的距離。 */
 export const PAVILION = 1.75;
@@ -143,7 +143,7 @@ function feetOf(p: Prop, i: number): Collider[] {
   if ((p.y ?? 0) > 0.5) return []; // 掛在樑上、擱在桌上的
   const f = FOOTPRINT[p.k], h = TALL.has(p.k) ? 3 : (MID[p.k] ?? 1.1), out: Collider[] = stonesOf(p, i).flatMap(stoneFeet); // 矮物不擋鏡頭與視線
   if (p.k === 'basket') out.push({ circle: [p.x, p.z, (typeof p.r === 'number' ? p.r : 0.28) * s], h: 0.4 });
-  for (const [u, v, r] of LEGS[p.k] ?? []) out.push({ circle: [...at(u, v), r * s], h }); for (const [u, v, w, d] of PARTS[p.k] ?? []) out.push({ box: [...at(u, v), w * s, d * s], rot, h });
+  for (const [u, v, r, t] of LEGS[p.k] ?? []) out.push({ circle: [...at(u, v), r * s], h: t ?? h }); for (const [u, v, w, d] of PARTS[p.k] ?? []) out.push({ box: [...at(u, v), w * s, d * s], rot, h });
   for (const [u, v, r] of TRUNK[p.k] ?? []) out.push({ circle: [...at(u, v), r * s] });
   if (f) out.push(f.length === 1 ? { circle: [p.x, p.z, f[0] * s], h } : { box: [p.x, p.z, (p.k === 'log' && typeof p.l === 'number' ? p.l : f[0]) * s, f[1] * s], rot, h }); return out;
 }

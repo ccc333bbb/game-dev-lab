@@ -91,4 +91,20 @@ describe('對話', () => {
       expect(P(0.16).y, at).toBeLessThan(0.97); expect(P(0).y, at).toBeGreaterThan(-0.1); expect(P(0).x, at).toBeGreaterThan(-0.9); expect(P(0).x, at).toBeLessThan(aspect > 1 ? 0.24 : 0.6);
     }
   });
+  it('每位村民的每個站位、從每個走得到的方向搭話：看得見臉、不貼臉、頭不出框，臉前沒有柱子；拍不到主角就留在對方臉上', () => {
+    const seen = new Set<string>(), lay: Record<string, Space> = {}; let n = 0, stay = 0;
+    for (const c of Object.values(DATA.npcs)) for (const q of [...c.schedule, ...(c.rain ? [c.rain] : [])]) {
+      const [id, spot] = (q.place.includes('__') ? q.place : `village__${q.place}`).split('__') as [string, string], key = `${id}/${spot}/${q.act}`; if (seen.has(key)) continue; seen.add(key);
+      const z = DATA.zones[id]!, s = lay[id] ??= spaceOf(id, z), G = s.height, [x, zz] = z.places[spot]!.pos, b = new THREE.Vector3(x, G(x, zz) + (['sit', 'kneel', 'crouch', 'carve'].includes(q.act ?? '') ? 1.15 : 1.5), zz);
+      for (const aspect of [16 / 9, 844 / 390, 390 / 844]) for (let i = 0; i < 8; i++) {
+        const t = i / 4 * Math.PI, px = x + Math.sin(t) * 2.4, pz = zz + Math.cos(t) * 2.4; if (!s.walkable(px, pz) || !s.free(px, pz, 0.36)) continue;
+        const to = s.approach(px, pz, x, zz, 1.5, 0.36), a = new THREE.Vector3(to.x, G(to.x, to.z) + 1.5, to.z), r = rig(aspect); r.yaw = t + 0.3; r.startTalk(a, b, s, z.kind === 'interior' ? z.bounds : null);
+        for (const who of ['b', 'a'] as const) {
+          r.talk!.speaker = who; r.cut(); run(r, a, view({ space: s, ground: G, zone: z }), 1); r.cam.updateMatrixWorld(); const f = r.face!, e = r.cam.position, P = (y: number) => f.clone().setY(f.y + y).project(r.cam), at = `${key} ${aspect.toFixed(2)} 方向 ${i} ${who}`; n++; if (who === 'a' && f === r.talk!.b) stay++;
+          expect(Math.hypot(e.x - f.x, e.z - f.z), `${at} 離臉`).toBeGreaterThan(1.2); expect(s.raycast(f.x, f.z, e.x, e.z, 0, 1.2), `${at} 視線`).toBeGreaterThan(0.95); expect(s.circles.some(c => { const dx = f.x - e.x, dz = f.z - e.z, l = Math.hypot(dx, dz), ux = c.x - e.x, uz = c.z - e.z, k = (ux * dx + uz * dz) / l / l; return c.h > 1.6 && k > 0 && k < 0.97 && Math.abs(ux * dz - uz * dx) / l < c.r + 0.12 * k; }), `${at} 臉前有柱子`).toBe(false); expect(P(0.16).y, `${at} 頭頂`).toBeLessThan(0.97); expect(Math.abs(P(0).x), `${at} 左右`).toBeLessThan(0.7); if (aspect > 1 && who === 'b') expect(P(0).x, `${at} 選項`).toBeLessThan(0.24);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(1500); expect(stay / n).toBeLessThan(0.05);
+  });
 });
