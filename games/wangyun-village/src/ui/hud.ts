@@ -76,6 +76,8 @@ export class Hud {
   /** 按下去的回應：用出來了亮一下，用不出來就搖頭，調息完了再亮一圈。 */
   fx(what: 'skill' | 'drink' | 'mp', k: 'cast' | 'deny' | 'ready') { for (const e of { skill: [this.skill, this.tbSkill], drink: [this.tonic, this.tbTonic], mp: [this.mp.el] }[what]) { e.classList.remove('cast', 'deny', 'ready'); void e.offsetWidth; e.classList.add(k); } }
   // ---------- 互動提示 ----------
+  /** 橫在畫面上方的大字（新的牽掛、地名）；亮著的時候提示讓到底下，不疊在一起。 */
+  cards: HTMLElement[] = [];
   /** 一次只有一個提示，寫明按什麼、做什麼。沒有對象時連文字一起清掉，不留一個看得到卻按不動的提示。 */
   private setPrompt(tg: Game['target']) {
     const dev = this.g.input.device, k = tg ? tg.kind + tg.id + dev : ''; if (k !== this.promptKey) { this.promptKey = k; this.prompt.replaceChildren(...(tg ? [key(dev === 'touch' ? '點' : HINT[dev].interact!), tg.verb ? `${tg.verb}　${tg.label}` : tg.label] : [])); }
@@ -83,7 +85,7 @@ export class Hud {
     // 鍵鼠與手把：跟著目標頭上走，但整塊夾在畫面內。觸控：固定在拇指搆得到、按鈕不擋的地方，另在目標頭上點一個記號。
     const q = this.g.dir.project(this.v.set(tg.x, tg.y, tg.z)), W = innerWidth, H = innerHeight, tall = H > W, e = this.prompt, hw = e.offsetWidth / 2 + 10, eh = e.offsetHeight; let x = q.x, y = q.y - 6;
     if (dev === 'touch') { x = tall ? W / 2 : W * 0.47; y = tall ? this.rect('.tb[aria-label=drink]').top - 12 : H * 0.8; } else if (!q.on) { x = W / 2; y = H * 0.76; }
-    x = Math.max(hw, Math.min(W - hw, x)); y = Math.max(eh + 10, Math.min(H * 0.9, y)); if (dev !== 'touch') for (const r of [this.vit.getBoundingClientRect(), this.quest.getBoundingClientRect()]) if (r.height && x - hw < r.right && x + hw > r.left && y - eh < r.bottom + 6) y = Math.max(y, r.bottom + eh + 14);
+    x = Math.max(hw, Math.min(W - hw, x)); y = Math.max(eh + 10, Math.min(H * 0.9, y)); if (dev !== 'touch') for (const r of [this.vit, this.quest, ...this.cards.filter(c => !c.classList.contains('hide'))].map(c => c.getBoundingClientRect())) if (r.height && x - hw < r.right && x + hw > r.left && y - eh < r.bottom + 6) y = Math.max(y, r.bottom + eh + 14);
     this.at(e, x, y); this.mark.classList.toggle('hide', dev !== 'touch' || !q.on); if (dev === 'touch') this.at(this.mark, q.x, q.y);
   }
   private at(e: HTMLElement, x: number, y: number) { const s = `${Math.round(x)},${Math.round(y)}`; if (this.sig.get(e) === s) return; this.sig.set(e, s); e.style.left = Math.round(x) + 'px'; e.style.top = Math.round(y) + 'px'; }

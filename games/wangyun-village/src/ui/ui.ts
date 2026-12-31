@@ -20,7 +20,7 @@ export class Ui {
   constructor(private data: GameData) {
     this.boss = h('div.boss.hide', null, this.bossNm, h('div.bar', null, ...Array.from(this.bossBar.el.children)), h('div.po', null, this.bossPo)); this.hd = new Hud(data, this.world, this.lockEl, this.boss, this.barkEl);
     this.talkEl = h('div.talk.hide', { onclick: () => this.confirm() }, this.who, this.tx, this.more); this.boot = h('div.boot', null, h('div.logo', null, h('i')), h('div.b', null, h('u.msk.m-bar'), this.bootI), h('div.tip', null, '霧裡有燈')); this.pageEl.addEventListener('click', () => this.g?.input.press('interact')); this.panels = new Panels(data, this);
-    this.root.append(this.hd.el, this.bannerEl, this.qban, this.teachEl, this.toasts, this.talkEl, this.opts, this.panels.el, this.fader, this.pageEl, this.boot);
+    this.hd.cards = [this.qban, this.bannerEl]; this.root.append(this.hd.el, this.bannerEl, this.qban, this.teachEl, this.toasts, this.talkEl, this.opts, this.panels.el, this.fader, this.pageEl, this.boot);
   }
   /** 觸控介面只在手指真的碰到螢幕之後出現；滑鼠、鍵盤、手把一動就收起來。 */
   attach(g: Game) { this.g = g; this.hd.attach(g); const dev = () => { document.body.classList.toggle('t-on', g.input.device === 'touch'); this.hd.device(); if (!this.teachEl.classList.contains('hide') && this.teachK) this.teach(this.teachK, g); }; g.input.onDevice = dev; dev(); document.documentElement.classList.toggle('big', g.opt.bigText); }

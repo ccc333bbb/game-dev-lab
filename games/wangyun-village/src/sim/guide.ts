@@ -26,7 +26,7 @@ export class Guide {
   /** 從這一格跨得過去的鄰格：四周寬敞就算通，貼著東西的實際走一步看看。 */
   private links(k: number): number {
     if (this.link[k]! >= 0) return this.link[k]!; let bits = 0; const wide = (m: number) => this.look(m) === 1;
-    SIDE.forEach(([a, b], i) => { const m = k + a + b * this.w; if (this.look(m) === 3) return; if (!(wide(k) && wide(m) && (!a || !b || (wide(k + a) && wide(k + b * this.w))))) { if (!this.walk(this.px[k]!, this.pz[k]!, this.px[m]!, this.pz[m]!)) return; } bits |= 1 << i; });
+    SIDE.forEach(([a, b], i) => { const m = k + a + b * this.w; if (this.look(m) === 3) return; const easy = wide(k) && wide(m) && (!a || !b || (wide(k + a) && wide(k + b * this.w))); if (easy || this.walk(this.px[k]!, this.pz[k]!, this.px[m]!, this.pz[m]!)) bits |= 1 << i; });
     return this.link[k] = bits;
   }
   private each(k: number, f: (m: number, cost: number) => void): void { const bits = this.links(k); for (let i = 0; i < 8; i++) if (bits >> i & 1) { const m = k + SIDE[i]![0] + SIDE[i]![1] * this.w; f(m, (i < 4 ? 1 : Math.SQRT2) * (this.kind[m] === 2 || this.kind[k] === 2 ? TIGHT : 1)); } }
@@ -55,7 +55,8 @@ export class Guide {
   }
   /** 兩點間直直走得過去嗎：腳下這一公尺實際走走看，再過去沿線四周的格子都要寬敞。 */
   private see(x: number, z: number, a: number, b: number): boolean {
-    const l = Math.hypot(a - x, b - z), s = Math.min(1, 0.9 / l), n = Math.ceil(l / 0.3), w = this.w; if (!this.walk(x, z, x + (a - x) * s, z + (b - z) * s)) return false; if (s === 1) return true; for (let i = 2; i <= n; i++) { const p = Math.floor((x + (a - x) * i / n - this.x0) / CELL), q = Math.floor((z + (b - z) * i / n - this.z0) / CELL), k = q * w + p; if (p < 0 || q < 0 || p > w - 2 || q > this.h - 2) return false; for (const m of [k, k + 1, k + w, k + w + 1]) if (this.look(m) !== 1) return false; } return true;
+    const l = Math.hypot(a - x, b - z), s = Math.min(1, 0.9 / l), n = Math.ceil(l / 0.3), w = this.w; if (!this.walk(x, z, x + (a - x) * s, z + (b - z) * s)) return false; if (s === 1) return true;
+    for (let i = 2; i <= n; i++) { const p = Math.floor((x + (a - x) * i / n - this.x0) / CELL), q = Math.floor((z + (b - z) * i / n - this.z0) / CELL), k = q * w + p; if (p < 0 || q < 0 || p > w - 2 || q > this.h - 2) return false; for (const m of [k, k + 1, k + w, k + w + 1]) if (this.look(m) !== 1) return false; } return true;
   }
   /** 從 (x,z) 去 (gx,gz)，眼前該往哪一點走、整段還有多遠。還沒算好或沒有路，就直直指過去。 */
   lead(x: number, z: number, gx: number, gz: number): { x: number; z: number; d: number } {

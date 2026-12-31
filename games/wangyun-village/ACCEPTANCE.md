@@ -77,4 +77,4 @@
 | 碰撞滑動 | 達標 | `walls.test.ts`；`npm run walls -- --zones village,trail,arena,mason` 列出隱形牆 |
 | 相機遮擋處理 | 達標，手感**待實機驗證** | `npm run camera`、`camera.test.ts` |
 | 時鐘節奏合理 | 達標 | `clock.test.ts`：26 分鐘走 7.8 小時，原版 25.8 小時 |
-| 能走到客棧完成第一目標 | 達標 | 四種操作方式的 `npm run play` 都完成，並走到結局 |
+| 能走到客棧完成第一目標 | 達標 | 四種操作方式的 `npm run play` 都只看箭頭與提示走到，再繼續玩到結局 |
