@@ -56,7 +56,7 @@ export function patch<M extends THREE.Material>(mat: M, p: Patch): M {
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${NOISE}\n${p.mist === false || dep ? '' : FOG}\n${p.fPars ?? ''}`);
     const at = (chunk: string, code?: string) => { if (code) f = f.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`); };
     at('map_fragment', p.fMap); at('normal_fragment_maps', p.fNormal); at('metalnessmap_fragment', p.fRough); at('aomap_fragment', p.fAO); at('emissivemap_fragment', p.fEmis);
-    if (!dep) f = f.replace('#include <opaque_fragment>', `${p.fEnd ?? ''}\n#include <opaque_fragment>\n${p.mist === false ? '' : 'gl_FragColor.rgb=applyMist(gl_FragColor.rgb,vW);'}\ngl_FragColor.rgb=min(gl_FragColor.rgb,vec3(12.));`);
+    if (!dep) f = f.replace('#include <opaque_fragment>', `${p.fEnd ?? ''}\n#include <opaque_fragment>\n${p.mist === false ? '' : 'gl_FragColor.rgb=applyMist(gl_FragColor.rgb,vW);'}\ngl_FragColor.rgb=min(max(vec3(0.),gl_FragColor.rgb),vec3(12.)); /* 負值或無效值被泛光一擴散就是一團黑斑，一個像素都不能放出去 */`);
     s.fragmentShader = f; Object.assign(s.uniforms, used(s.vertexShader + f), p.uniforms ?? {});
   };
   mat.customProgramCacheKey = () => p.key; return mat;

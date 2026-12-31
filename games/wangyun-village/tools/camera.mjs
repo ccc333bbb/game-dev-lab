@@ -1,4 +1,6 @@
 // 相機稽核：主角站到柱子、樹幹、牆邊，鏡頭繞一圈，數主角有多少像素真的看得到；另量俯仰對距離的影響。
+// 「白化開」是反過來的提醒：主角本來就看得清楚，畫面卻有一成以上被化掉。牆上破洞一定是錯；柱子、屏風、布簾貼在鏡頭旁整件淡掉則是該讓，要看圖分辨。
+// 「壞點」是算出負值或無效值的像素：泛光一擴散就是一團黑斑，一個都不該有。
 //   npm run build && npm run camera -- [--zones village,inn1] [--n 每區幾個位置] [--yaws 幾個方向] [--tier mid] [--shots 目錄]
 // DIST=另一份建置 可以拿舊版來比。
 import { mkdirSync } from 'node:fs';
@@ -16,27 +18,44 @@ await S.ev(() => {
     hit.set(90, 0, 90, 1); const s = gfx.sky.sun.shadow, au = s.autoUpdate; s.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(gfx.scene, gfx.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(null); s.autoUpdate = au; hit.copy(keep); for (const c of hide) c.visible = true; B.root.visible = was;
     let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 250 && px[i + 2] > 250 && px[i + 1] < 215) n++; return n;
   };
-  w.probe = () => { const all = count(true), c = gfx.camera.position, h = w.dir.heroAt; const v = h.clone(); v.y += 1; v.project(gfx.camera); return { see: count(false) / Math.max(1, all), all, side: v.x, dist: Math.hypot(c.x - h.x, c.y - h.y - 1.2, c.z - h.z), up: Math.atan2(c.y - h.y - 1.2, Math.hypot(c.x - h.x, c.z - h.z)) }; };
+  /** 不化開時主角已經看得清楚的話，回傳化開改掉了幾成畫面；本來就擋著的回傳 0。 */
+  const shotOf = () => { const s = gfx.sky.sun.shadow, au = s.autoUpdate; s.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(gfx.scene, gfx.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(null); s.autoUpdate = au; return px.slice(); };
+  /** 化開的總開關是各材質共用的 uniform，從任何一個已編譯的材質拿；沒有這個開關的舊版一律回傳 0。 */
+  const master = () => { let K = null; gfx.scene.traverse(o => { if (!K && o.isMesh) for (const m of [o.material].flat()) K ??= r.properties.get(m)?.uniforms?.uSeeK ?? null; }); return K; };
+  w.waste = all => { const K = master(); if (!K) return 0; const k = K.value; K.value = 0; const see = count(false) / Math.max(1, all), a = shotOf(); K.value = k; const b = shotOf(); if (see < 0.95) return 0; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 36) n++; return n / (W * H); };
+  /** 直接讀場景緩衝（半精度浮點、含多重取樣），數負值與無效值。 */
+  let buf = null; w.rot = () => { const t = gfx.rt; r.setRenderTarget(t); r.setClearColor(0, 1); r.clear(); r.render(gfx.scene, gfx.camera); buf ??= new Uint16Array(t.width * t.height * 4); r.readRenderTargetPixels(t, 0, 0, t.width, t.height, buf); r.setRenderTarget(null); let n = 0; for (let i = 0; i < buf.length; i += 4) for (let k = 0; k < 3; k++) { const v = buf[i + k]; if (v > 0x8400 || (v & 0x7c00) === 0x7c00) { n++; break; } } return n; };
+  w.probe = () => { const all = count(true), c = gfx.camera.position, h = w.dir.heroAt; const v = h.clone(); v.y += 1; v.project(gfx.camera); return { see: count(false) / Math.max(1, all), waste: w.waste(all), rot: w.rot(), all, side: v.x, dist: Math.hypot(c.x - h.x, c.y - h.y - 1.2, c.z - h.z), up: Math.atan2(c.y - h.y - 1.2, Math.hypot(c.x - h.x, c.z - h.z)) }; };
   /** 柱子、樹幹、牆角旁邊站得下的位置。 */
   w.spots = n => { const g = w.game, sp = g.battle.space, R = 0.36, out = [], p0 = g.battle.player, seen = new Set(), C = 0.25, q = [[Math.round(p0.x / C) * C, Math.round(p0.z / C) * C]], key = (x, z) => Math.round(x / C) + ',' + Math.round(z / C), ok = (x, z) => { if (!sp.walkable(x, z)) return false; const m = sp.move(x, z, 0, 0, R); return Math.hypot(m.x - x, m.z - z) < 0.02; };
     while (q.length && seen.size < 200000) { const [x, z] = q.pop(); for (const [a, b] of [[C, 0], [-C, 0], [0, C], [0, -C]]) { const k = key(x + a, z + b); if (seen.has(k) || !ok(x + a, z + b)) continue; seen.add(k); q.push([x + a, z + b]); } }
     const near = [...seen].map(k => k.split(',').map(v => v * C)).filter(([x, z]) => sp.circles.some(c => c.h > 1.6 && Math.hypot(x - c.x, z - c.z) < c.r + 1.1) || sp.boxes.some(b => { if (b.h < 1.6) return false; const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) < b.hw + 1 && Math.abs(dx * b.s + dz * b.c) < b.hd + 1; }));
     near.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (let i = 0; i < n && near.length; i++) out.push(near[Math.floor((i * 0.618034 % 1) * near.length)]); return out; };
+  /** 沿著牆走：離牆四十公分，鏡頭在身後順著牆看。回傳 [x, z, 偏航]。 */
+  w.along = n => { const g = w.game, sp = g.battle.space, zone = g.zone, all = [], add = (x, z, yaw) => { const m = sp.move(x, z, 0, 0, 0.36); if (sp.walkable(x, z) && Math.hypot(m.x - x, m.z - z) < 0.03 && sp.raycast(x, z, x + Math.sin(yaw) * 3.2, z + Math.cos(yaw) * 3.2) >= 1) all.push([x, z, yaw]); };
+    if (zone.kind === 'interior') { const [x0, z0, x1, z1] = zone.bounds; for (let k = 0.1; k < 0.95; k += 0.1) for (const d of [0, Math.PI]) { for (const x of [x0 + 0.36, x1 - 0.36]) add(x, z0 + (z1 - z0) * k, d); for (const z of [z0 + 0.36, z1 - 0.36]) add(x0 + (x1 - x0) * k, z, d + Math.PI / 2); } }
+    else for (const b of sp.boxes) if (b.h >= 2 && Math.max(b.hw, b.hd) >= 1.5) for (const [u, v, r] of [[0, b.hd + 0.42, 0], [0, -b.hd - 0.42, 0], [b.hw + 0.42, 0, 1], [-b.hw - 0.42, 0, 1]]) for (const j of [-0.5, 0, 0.5]) for (const d of [0, Math.PI]) { const p = u + (r ? 0 : j * b.hw), q = v + (r ? j * b.hd : 0); add(b.x + p * b.c + q * b.s, b.z - p * b.s + q * b.c, Math.atan2(b.s, b.c) + (r ? 0 : Math.PI / 2) + d); }
+    const out = []; for (let i = 0; i < n && all.length; i++) out.push(all[Math.floor((i * 0.618034 % 1) * all.length)]); return out; };
 });
 const start = Object.fromEntries(Object.entries(await S.ev(() => window.__wy.game.data.zones)).map(([k, z]) => [k, Object.keys(z.spawns)[0]])), name = await S.ev(() => Object.fromEntries(Object.entries(window.__wy.game.data.zones).map(([k, z]) => [k, z.name])));
-const all = []; await S.clock('11:30');
+const all = [], beside = []; await S.clock('11:30');
 for (const z of ZONES) {
-  await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = await S.ev(n => window.__wy.spots(n), N), got = [];
+  await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = await S.ev(n => window.__wy.spots(n), N), got = [], side = [];
+  const look = (x, z, yaw, first) => S.ev(([x, z, yaw, first]) => { const w = window.__wy, g = w.game, p = g.battle.player; g.battle.foes.length = 0; p.x = x; p.z = z; p.vx = p.vz = 0; g.battle.sync(); const r = w.dir.rig; r.yaw = yaw; r.pitch = 0.16; r.wantDist = 4.4; r.cut(); w.step(1 / 30, 12, first); /* 剛換位置要真的畫過一格，骨架才跟上 */ w.gfx.scene.updateMatrixWorld(true); return w.probe(); }, [x, z, yaw, first]);
   for (const [x, zz] of list) for (let i = 0; i < YAWS; i++) {
-    const yaw = i / YAWS * Math.PI * 2 + 0.2; const q = await S.ev(([x, z, yaw, first]) => { const w = window.__wy, g = w.game, p = g.battle.player; g.battle.foes.length = 0; p.x = x; p.z = z; p.vx = p.vz = 0; g.battle.sync(); const r = w.dir.rig; r.yaw = yaw; r.pitch = 0.16; r.wantDist = 4.4; r.cut(); w.step(1 / 30, 12, first); /* 剛換位置要真的畫過一格，骨架才跟上 */ w.gfx.scene.updateMatrixWorld(true); return w.probe(); }, [x, zz, yaw, !i]);
-    got.push({ ...q, x, z: zz, yaw }); if (shots && q.see < 0.35) await S.shot(`${shots}/${z}_${x}_${zz}_${i}.png`, 1);
+    const yaw = i / YAWS * Math.PI * 2 + 0.2; const q = await look(x, zz, yaw, !i);
+    got.push({ ...q, x, z: zz, yaw }); if (shots && (q.see < 0.35 || q.waste > 0.1)) await S.shot(`${shots}/${z}_${x}_${zz}_${i}.png`, 1);
   }
-  // 空曠處一路拖俯仰：距離該維持不變
+  let j = 0; for (const [x, zz, yaw] of await S.ev(n => window.__wy.along(n), N)) { const q = await look(x, zz, yaw, true); side.push({ ...q, x, z: zz, yaw }); if (shots && (q.see < 0.35 || q.waste > 0.1)) await S.shot(`${shots}/${z}_沿牆${j++}.png`, 1); } beside.push(...side);
+  // 停在最後一個位置一路拖俯仰：距離該維持不變
   const sweep = await S.ev(() => { const w = window.__wy, r = w.dir.rig, out = []; for (let i = 0; i < 9; i++) { r.orbit(0, i ? 0.17 : -9); w.step(1 / 30, 14, false); const q = w.probe(); out.push([+q.up.toFixed(2), +q.dist.toFixed(2)]); } return out; });
   const see = got.map(q => q.see).sort((a, b) => a - b), pct = f => (got.filter(f).length / got.length * 100).toFixed(1) + '%', worst = got.reduce((a, b) => (b.see < a.see ? b : a)); all.push(...got); if (got.some(q => q.see < 0.2)) bad++;
-  console.log(`${name[z]}（${got.length} 個機位）：看不到主角（<20%）${pct(q => q.see < 0.2)}　不到一半 ${pct(q => q.see < 0.5)}　中位 ${(see[see.length >> 1] * 100).toFixed(0)}%　鏡頭貼臉（<1.2 米）${pct(q => q.dist < 1.2)}　主角偏離中央最多 ${(Math.max(...got.map(q => Math.abs(q.side))) * 100).toFixed(0)}%　最差 ${(worst.see * 100).toFixed(0)}% 在 (${worst.x}, ${worst.z}) 偏航 ${worst.yaw.toFixed(2)}`);
+  console.log(`${name[z]}（${got.length} 個機位）：看不到主角（<20%）${pct(q => q.see < 0.2)}　不到一半 ${pct(q => q.see < 0.5)}　中位 ${(see[see.length >> 1] * 100).toFixed(0)}%　鏡頭貼臉（<1.2 米）${pct(q => q.dist < 1.2)}　主角偏離中央最多 ${(Math.max(...got.map(q => Math.abs(q.side))) * 100).toFixed(0)}%　白化開 ${pct(q => q.waste > 0.1)}　壞點 ${got.filter(q => q.rot).length + side.filter(q => q.rot).length} 處　最差 ${(worst.see * 100).toFixed(0)}% 在 (${worst.x}, ${worst.z}) 偏航 ${worst.yaw.toFixed(2)}`);
   for (const q of got.filter(q => q.see < 0.5)) console.log(`   被擋住一半以上：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，看得到 ${(q.see * 100).toFixed(0)}%`);
+  const sp = f => (side.filter(f).length / Math.max(1, side.length) * 100).toFixed(1) + '%'; console.log(`   沿牆走（${side.length} 個機位）：看不到主角 ${sp(q => q.see < 0.2)}　不到一半 ${sp(q => q.see < 0.5)}　白化開 ${sp(q => q.waste > 0.1)}`);
+  for (const q of [...got, ...side].filter(q => q.waste > 0.1).sort((a, b) => b.waste - a.waste).slice(0, 6)) console.log(`   白化開：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，畫面的 ${(q.waste * 100).toFixed(0)}%`);
+  for (const q of [...got, ...side].filter(q => q.rot).slice(0, 6)) console.log(`   壞點：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，${q.rot} 個像素`);
   console.log(`   俯仰掃過整段：${sweep.map(([a, d]) => `${Math.round(a * 57.3)}°/${d}`).join('　')}`);
 }
-console.log(`合計 ${all.length} 個機位：看不到主角 ${(all.filter(q => q.see < 0.2).length / all.length * 100).toFixed(1)}%，不到一半 ${(all.filter(q => q.see < 0.5).length / all.length * 100).toFixed(1)}%`);
+console.log(`合計 ${all.length} 個機位：看不到主角 ${(all.filter(q => q.see < 0.2).length / all.length * 100).toFixed(1)}%，不到一半 ${(all.filter(q => q.see < 0.5).length / all.length * 100).toFixed(1)}%，白化開 ${(all.filter(q => q.waste > 0.1).length / all.length * 100).toFixed(1)}%\n沿牆走 ${beside.length} 個機位：看不到主角 ${(beside.filter(q => q.see < 0.2).length / Math.max(1, beside.length) * 100).toFixed(1)}%，白化開 ${(beside.filter(q => q.waste > 0.1).length / Math.max(1, beside.length) * 100).toFixed(1)}%\n壞點 ${[...all, ...beside].filter(q => q.rot).length} 處`);
 if (errors.length) { console.log('錯誤', errors); process.exitCode = 1; } await browser.close(); srv.stop(); if (av.includes('--strict') && bad) process.exitCode = 1;

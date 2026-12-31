@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DIST, keepers, PITCH, Rig, WALL, type View } from '../src/render/camera.ts';
-import { crosses } from '../src/render/see.ts';
+import { bankBox, crosses, goneAt, seeGlow, seeUpdate, wallBox, type SeeBox } from '../src/render/see.ts';
+import { U } from '../src/render/shared.ts';
 import { poseOf, SHOTS } from '../src/render/shots.ts';
 import { layoutOf, spaceOf } from '../src/sim/layout.ts';
 import { Space } from '../src/sim/space.ts';
@@ -35,6 +36,31 @@ describe('跟隨', () => {
       const r = rig(aspect), h = new THREE.Vector3(), v = view({ fight: true }); run(r, h, v, 60);
       for (let i = 0; i < 40; i++) { if (i < 10) h.add(new THREE.Vector3(Math.sin(dir) * 0.6, 0, Math.cos(dir) * 0.6)); r.update(DT, h, i < 10 ? new THREE.Vector3(Math.sin(dir) * 36, 0, Math.cos(dir) * 36) : still, v); const lean = i < 10 ? 0.6 : 0, q = new THREE.Vector3(h.x + Math.sin(dir) * lean, h.y + 0.9, h.z + Math.cos(dir) * lean), d = q.distanceTo(r.cam.position); /* 衝刺姿勢：胸口在腳前六十公分 */ q.project(r.cam); expect(Math.abs(q.x), `寬高比 ${aspect.toFixed(2)} 方向 ${dir.toFixed(2)} 第 ${i} 格`).toBeLessThan(0.95); expect(d).toBeGreaterThan(1.5); }
     }
+  });
+});
+describe('讓開', () => {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  /** 牆面在 z = 0 的一棟房子，淡到穩定之後交給著色器的外框：kind 1 是整棟淡掉幾成，2 是保持完整的牆身。 */
+  const settle = (eye: THREE.Vector3, hero: THREE.Vector3, q: SeeBox = wallBox(new Float32Array(0), 0, 0, [0, -3, 1, 0, 6, 3, 5], 0.3)) => { U.uSeeK.value = 1; for (let i = 0; i < 60; i++) seeUpdate([q], eye, hero, 1 / 30); return Array.from({ length: U.uSeeN.value }, (_, i) => ({ kind: U.uSeeB.value[i]!.z, w: U.uSeeB.value[i]!.w, hz: +U.uSeeB.value[i]!.y.toFixed(2), top: U.uSeeY.value[i]!.y })); };
+  it('沿著牆走，牆是完整的，不會在旁邊化出一個洞', () => {
+    for (const z of [0.3, 0.42, 0.7, 1]) expect(settle(V(-4, 2, z), V(0, 0, 0.42)), `鏡頭離牆 ${z} 米`).toEqual([{ kind: 2, w: 0, hz: 3.2, top: 5 }]);
+    expect(settle(V(-4, 2, 4), V(0, 0, 4)), '離牆還遠就不必理會').toEqual([]);
+  });
+  it('牆真的擋住主角才整棟淡掉，走出來又恢復完整', () => { expect(settle(V(0, 2, -2), V(0, 0, 0.42))).toEqual([{ kind: 1, w: 1, hz: 3.05, top: 5.1 }]); expect(settle(V(0, 2, 4), V(0, 0, 0.42)).map(q => q.kind)).toEqual([2]); });
+  it('牆上的字畫：沿牆走時留著，鏡頭退到牆後才讓開；站在路中間的木牌照樣要讓', () => {
+    const plate = (hz: number): SeeBox => ({ x: 0, z: 0, c: 1, s: 0, hx: 0.4, hz, y0: 0.9, y1: 2.6, w: 0 }), fade = (eye: THREE.Vector3, hero: THREE.Vector3, hz = 0.06) => { const q = plate(hz); settle(eye, hero, q); return q.w; };
+    expect(fade(V(-0.6, 1.9, 0.4), V(3, 0, 0.42)), '貼著字畫走過').toBe(0); expect(fade(V(0, 1.9, -1.2), V(0, 0, 0.5)), '鏡頭在牆的另一面').toBe(1); expect(fade(V(-0.6, 1.9, 0.4), V(3, 0, 0.42), 0.3), '有厚度的東西貼在鏡頭旁').toBe(1);
+  });
+  it('房子整棟淡掉時，掛在屋上的燈連光暈一起消失，別處的燈不受影響', () => {
+    const eye = V(0, 2, -7), hero = V(0, 0, 0.42), lamp = [3, 2.4, -0.2] as const, away = [9, 2.4, 6] as const;
+    settle(eye, hero); expect(goneAt(...lamp)).toBe(1); expect(seeGlow(...lamp, eye, hero)).toBe(0); expect(goneAt(...away)).toBe(0); expect(seeGlow(...away, eye, hero)).toBe(1);
+    settle(V(0, 2, 5), hero); expect(goneAt(...lamp), '走出來就亮回來').toBe(0); expect(seeGlow(...lamp, V(0, 2, 5), hero)).toBeGreaterThan(0.9);
+  });
+  it('擋土牆貼著走是完整的；真的擋到人，才准在視線周圍開洞（kind 2 的 w 是開洞的程度）', () => {
+    const bank = () => bankBox({ x: 0, z: 0, w: 11, d: 0.6, y0: 0, y1: 3 });
+    expect(settle(V(-4, 2, 0.9), V(0, 0, 0.9), bank()).map(q => [q.kind, q.w])).toEqual([[2, 0]]); expect(settle(V(0, 2, -4), V(0, 0, 0.9), bank()).map(q => [q.kind, q.w])).toEqual([[2, 1]]);
+    const low = bankBox({ x: 0, z: 0, w: 11, d: 0.6, y0: 0, y1: 1.5 }); expect(settle(V(0, 2.4, -3.2), V(0, 0, 1.2), low)[0]!.w, '牆頂低於胸口的視線，但腰以下都被擋住').toBe(1);
+    const rail = bankBox({ x: 0, z: 0, w: 11, d: 0.5, y0: 0, y1: 0.78 }); expect(settle(V(0, 2.4, -3.4), V(0, 0, 0.8), rail)[0]!.w, '只遮到小腿的矮牆留著').toBe(0);
   });
 });
 describe('俯仰', () => {
