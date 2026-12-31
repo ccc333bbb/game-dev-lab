@@ -46,7 +46,7 @@ void lay(float l,vec2 uv,float w,inout vec4 A,inout vec2 N,inout float H){ if(w<
   });
 }
 export function buildGround(zone: Zone, lay: ZoneLayout, tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.Mesh[] {
-  const [x0, z0, x1, z1] = zone.bounds, kind = zone.kind, m = kind === 'village' ? 34 : kind === 'trail' ? 26 : 26, step = kind === 'arena' ? 0.4 : 0.55, X0 = x0 - m, Z0 = z0 - m, w = x1 - x0 + m * 2, d = z1 - z0 + m * 2, mat = groundMaterial(tiles, kind), out: THREE.Mesh[] = [];
+  const [x0, z0, x1, z1] = zone.bounds, kind = zone.kind, m = 26, step = kind === 'arena' ? 0.4 : 0.55, X0 = x0 - m, Z0 = z0 - m, w = x1 - x0 + m * 2, d = z1 - z0 + m * 2, mat = groundMaterial(tiles, kind), out: THREE.Mesh[] = [];
   // 近處細、外圍粗：以非均勻座標軸達成
   const axis = (a: number, b: number, lo: number, hi: number) => { const r: number[] = []; let x = a; while (x < b) { r.push(x); const o = Math.max(0, lo - x, x - hi); x += step * (1 + Math.min(4, o * 0.16)); } r.push(b); return r; };
   const xs = axis(X0, X0 + w, x0, x1), zs = axis(Z0, Z0 + d, z0, z1), nx = xs.length, nz = zs.length, tile = 64;

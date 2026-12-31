@@ -28,7 +28,7 @@ function walk(b: Battle, a: Actor, dir: number, speed: number, faceDir: number |
     if (o === a || o.state === 'dead') continue; const dx = a.x - o.x, dz = a.z - o.z, d = Math.hypot(dx, dz), r = a.radius + o.radius + 1.1;
     if (d < r && d > 1e-3) { const k = (r - d) / r * 1.6; sx += dx / d * k; sz += dz / d * k; }
   }
-  const x = a.x, z = a.z, hit = b.translate(a, sx * DT, sz * DT);
+  const x = a.x, z = a.z, hit = b.translate(a, sx * DT, sz * DT, true);
   if (Math.hypot(a.x - x, a.z - z) < speed * DT * 0.35) { if (++br.stuck > 18) { br.stuck = 0; if (br.detour > 0) br.dir = br.dir === 1 ? -1 : 1; br.detour = 55; } } else if (br.stuck > 0) br.stuck--;
   return hit;
 }

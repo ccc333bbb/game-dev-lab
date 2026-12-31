@@ -22,9 +22,18 @@ export const roadEW = (x: number) => Math.sin(x * 0.10) * 1.1;
 export const roadNS = (z: number) => 1.5 + Math.sin(z * 0.12) * 0.9;
 export const BRIDGE = { x: roadNS(17.5), z: riverC(roadNS(17.5)), len: 11, w: 2.8 };
 export const PIER = { x: 31, z0: 12.2, z1: 17.0, w: 2.4 };
+/** 官道往縣城的方向塌了一段，土石堆在這裡。 */
+export const SLIDE = { x: 50.4, h: 1.5 };
 export const STEPS = { x: 0.4, w: 4.4, z0: -12.6, z1: -17.4, h: 2.6 };
 /** 往山道的小徑中心線（村西北）。 */
 export const trailX = (z: number) => -21.5 + Math.sin(z * 0.16) * 1.4;
+
+/** 四周山勢。 */
+const rim = (x: number, z: number) => { const out = Math.max(smooth(41, 70, Math.abs(x)), smooth(-35, -66, z), smooth(42, 72, z)); return out > 0 ? out * (13 + fbm(x * 0.05 + 7, z * 0.05) * 17) : 0; };
+/** 山腳抬到這個高度就起一道走不上去的土坎：村子的盡頭看得見，不是一條線。 */
+const FOOT = 2.3;
+/** 官道與山徑從山裡切出來的缺口，路心是 1。 */
+const lane = (x: number, z: number) => Math.max(1 - smooth(2.2, 5.5, Math.abs(z - roadEW(x))), z < 0 ? 1 - smooth(1.4, 3.6, Math.abs(x - trailX(z))) : 0);
 
 function villageGround(x: number, z: number): number {
   const plaza = Math.hypot(x, z), flat = smooth(8, 20, plaza);
@@ -37,15 +46,16 @@ function villageGround(x: number, z: number): number {
   const rd = Math.abs(z - riverC(x));
   if (rd < 5.4) y = y * smooth(2.4, 5.4, rd) - 1.45 * (1 - smooth(1.7, 4.6, rd));
   // 南岸茶壟梯田
-  if (z > 24) { const t = (z - 25) / 3.1, step = Math.floor(t) + smooth(0.72, 1, fract(t)); y += Math.max(0, step + 0.5) * 0.62 * smooth(24, 26, z) * smooth(4, 9, Math.hypot(x - 17, z - 29)); }
-  // 四周山勢
-  const out = Math.max(smooth(41, 70, Math.abs(x)), smooth(-35, -66, z), smooth(42, 72, z));
-  y += out * (13 + fbm(x * 0.05 + 7, z * 0.05) * 17);
+  if (z > 24) { const t = (z - 25) / 3.1, step = Math.floor(t) + smooth(0.72, 1, fract(t)); y += Math.max(0, step + 0.5) * 0.62 * smooth(24, 26, z) * smooth(5.4, 9.5, Math.hypot(x - 17, z - 29)); }
+  { const f = 1 - smooth(5, 8.5, Math.hypot(x - 17, z - 29)); if (f > 0) y += (-0.1 - y) * f; } // 老農家的宅基是整平的，屋簷才不會一頭高一頭低
+  if (Math.abs(x - PIER.x) < 2.8 && z > PIER.z0 - 3.6) y += (0.17 - y) * (1 - smooth(1.4, 2.8, Math.abs(x - PIER.x))) * smooth(PIER.z0 - 3.6, PIER.z0 - 0.6, z) * (1 - smooth(PIER.z0 + 0.3, PIER.z0 + 1.4, z)); // 碼頭前墊高的引道，與木板齊平
+  const r = rim(x, z); if (r > 0) { const cut = lane(x, z); y += (r * (1 - cut * 0.55) + 1.3 * smooth(FOOT, FOOT + 0.8, r) * (1 - cut)) * smooth(2.6, 5, rd); } // 溪水與道路把山切開
+  if (x > 44) { const dz = z - roadEW(x); y += SLIDE.h * (dz < 0 ? 1.35 : 1) * Math.exp(-(((x - SLIDE.x) / 1.9) ** 2)) * (1 - smooth(3.4, 6.4, Math.abs(dz))); }
   return y;
 }
 const onBridge = (x: number, z: number) => Math.abs(x - BRIDGE.x) < BRIDGE.w / 2 && Math.abs(z - BRIDGE.z) < BRIDGE.len / 2 + 0.4;
 export const bridgeY = (z: number) => { const t = Math.max(0, Math.min(1, (z - BRIDGE.z + BRIDGE.len / 2) / BRIDGE.len)); return Math.sin(t * Math.PI) * 1.35 + 0.12; };
-const onPier = (x: number, z: number) => Math.abs(x - PIER.x) < PIER.w / 2 && z > PIER.z0 && z < PIER.z1;
+const onPier = (x: number, z: number) => Math.abs(x - PIER.x) < PIER.w / 2 && z > PIER.z0 - 0.4 && z < PIER.z1;
 const village: Terrain = {
   ground: villageGround,
   height(x, z) {
@@ -55,7 +65,7 @@ const village: Terrain = {
     return villageGround(x, z);
   },
   walkable(x, z) {
-    if (x < -40 || x > 37 || z < -33.5 || z > 38) return false;
+    if (rim(x, z) > FOOT + 0.15) return false;
     if (Math.abs(z - riverC(x)) < RIVER_HALF - 0.1) return onBridge(x, z) || onPier(x, z);
     return true;
   },
@@ -70,8 +80,10 @@ const village: Terrain = {
 };
 
 // ---------- 望雲山道 ----------
-export const TRAIL: [number, number, number][] = [ // x z y
-  [0, 64, 0], [2, 50, 1.2], [-6, 36, 2.8], [-2, 21, 4.8], [10, 11, 6.6], [15, -4, 8.2], [6, -19, 10.2], [-8, -28, 11.6], [-17, -42, 13.8], [-7, -56, 15.8], [3, -69, 17.8], [3, -84, 19.6]];
+export const TRAIL: [number, number, number][] = [ // x z y；兩頭都還有路，只是交給下一個區域
+  [0, 96, -1.4], [0, 64, 0], [2, 50, 1.2], [-6, 36, 2.8], [-2, 21, 4.8], [10, 11, 6.6], [15, -4, 8.2], [6, -19, 10.2], [-8, -28, 11.6], [-17, -42, 13.8], [-7, -56, 15.8], [3, -69, 17.8], [3, -84, 19.6], [3, -116, 24]];
+/** 山道走得到的兩頭。 */
+export const TRAIL_ENDS = { south: 63.5, north: -86 };
 export const CLEARINGS: { id: string; x: number; z: number; r: number; y: number }[] = [
   { id: 'bamboo', x: -6, z: 36, r: 8.5, y: 2.8 }, { id: 'cliff', x: 14, z: -3, r: 8.5, y: 8.2 },
   { id: 'camp', x: -8, z: -28, r: 10.5, y: 11.6 }, { id: 'stele', x: -7, z: -56, r: 9.5, y: 15.8 },
@@ -94,17 +106,22 @@ const trail: Terrain = {
   ground(x, z) {
     const n = trailNearest(x, z), w = TRAIL_HALF;
     const base = 8.6 - z * 0.145 - x * 0.62 + (fbm(x * 0.09, z * 0.09) - 0.5) * 9;
-    const k = smooth(w * 0.9, w + 6.5, n.d);
-    const bank = n.d > w ? Math.min(3.2, (n.d - w) * 0.8) * (x < 6 - z * 0.05 ? 1 : -0.6) : 0;
-    return n.y + (fbm(x * 0.5, z * 0.5) - 0.5) * 0.35 + bank * (1 - k) * smooth(w, w + 1.5, n.d) + (base - n.y) * k;
+    const k = smooth(w * 0.9, w + 6.5, n.d); let edge = 0;
+    if (n.d > w) { // 路是從山腰切出來的：靠山一側起坎，臨崖一側陡落，走不過去的地方都看得出來
+      const t = (base - n.y) / 0.8, side = t / Math.sqrt(1 + t * t), s = side > 0 ? side : side * 0.6;
+      edge = Math.min(3.2, (n.d - w) * 0.8) * s * (1 - k) * smooth(w, w + 1.5, n.d) + 0.95 * side * smooth(w + 0.15, w + 0.95, n.d) * (1 - smooth(w + 4, w + 9, n.d));
+    }
+    return n.y + (fbm(x * 0.5, z * 0.5) - 0.5) * 0.35 + edge + (base - n.y) * k;
   },
   height(x, z) { return trail.ground(x, z); },
-  walkable: (x, z) => trailNearest(x, z).d < TRAIL_HALF + 0.2 && z < 63.5 && z > -86,
+  walkable: (x, z) => z < TRAIL_ENDS.south && z > TRAIL_ENDS.north && trailNearest(x, z).d < TRAIL_HALF + 0.2,
   surface: (x, z) => (z < -48 ? 'stone' : trailNearest(x, z).d < 1.8 ? 'dirt' : 'grass'),
 };
 
 // ---------- 劍塚 ----------
 export const ARENA = { r: 17, steps: { z0: 16, z1: 27, w: 3.2, drop: 3.4 } };
+/** 走得到的邊界：崖邊的欄杆；巨劍兩側插滿了劍，要在劍林前停下。 */
+export const arenaRim = (x: number, z: number) => ARENA.r + 0.25 - (z < 0 ? 1.95 * (1 - smooth(0.5, 0.8, Math.abs(Math.atan2(x, -z)))) : 0);
 const arena: Terrain = {
   ground(x, z) {
     const r = Math.hypot(x, z), s = ARENA.steps;
@@ -118,7 +135,7 @@ const arena: Terrain = {
   },
   /** 石階的踏面比底下的坡高一截（structures.ts 的階石頂面），腳與地上的圖案都要落在踏面上。 */
   height(x, z) { const s = ARENA.steps; return arena.ground(x, z) + (Math.abs(x) < s.w ? 0.14 * smooth(s.z0 - 0.15, s.z0 + 0.45, z) : 0); },
-  walkable: (x, z) => Math.hypot(x, z) < ARENA.r || (Math.abs(x) < ARENA.steps.w - 0.5 && z > 0 && z < ARENA.steps.z1 - 0.5),
+  walkable: (x, z) => Math.hypot(x, z) < arenaRim(x, z) || (Math.abs(x) < ARENA.steps.w - 0.5 && z > 0 && z < ARENA.steps.z1 - 0.5),
   surface: () => 'stone',
 };
 

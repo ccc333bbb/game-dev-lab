@@ -15,10 +15,16 @@ const WINDV = (k: string) => `{ vec4 o_=vec4(transformed,1.);\n#ifdef USE_INSTAN
 const FADE = `if(uHero.y>-50.){ vec3 e=cameraPosition, h=uHero+vec3(0.,1.05,0.), s=h-e; float L=length(s), t=clamp(dot(vW-e,s)/(L*L),0.,1.); float d=length(vW-(e+s*t)), r=mix(1.5,.95,t); float f=1.-smoothstep(r*.55,r,d)*1.; f=max(f*step(t,.93),1.-smoothstep(.9,2.1,length(vW-e))); float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); diffuseColor.a*=clamp(1.-f+(g-.5)*.24*step(.01,f),0.,1.); if(diffuseColor.a<.03) discard; }`; // 靠覆蓋率抗鋸齒分級淡出，網點只留四分之一強度
 /** 葉片面剛好側對鏡頭時會變成一條亮線：漸漸溶掉，讓前後的葉團接上。 */
 const EDGE = `{ vec3 gx=cross(dFdx(vW),dFdy(vW)); float el=abs(dot(normalize(gx+1e-9),normalize(cameraPosition-vW))); float ef=smoothstep(.06,.34,el); float eg=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); diffuseColor.a*=clamp(ef*1.15+(eg-.5)*.22*step(ef,.98),0.,1.); if(diffuseColor.a<.03) discard; }`;
+/** 竹子不擋路：主角走進去，竿子連葉往兩旁彎開，離開就彈回來。aBend 只有竹子的網格才有，其他樹讀到 0。 */
+const BEND = `
+#ifdef USE_INSTANCING
+ if(aBend>.5){ vec2 b_=instanceMatrix[3].xz-uHero.xz; float s_=length(instanceMatrix[1].xyz), l_=length(b_), y_=transformed.y*s_, k_=smoothstep(1.15,.2,l_)*step(abs(instanceMatrix[3].y-uHero.y),2.5); vec2 o_=(l_>.02?b_/l_:vec2(1.,0.))*k_*(.52*smoothstep(0.,1.,y_)+.10*max(0.,y_-1.)); transformed+=transpose(mat3(instanceMatrix))*vec3(o_.x,-k_*.05*max(0.,y_-1.),o_.y)/(s_*s_); }
+#endif
+`;
 export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
   const sway = WINDV('color.b,color.a*.34'), push = `{ vec4 h_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n h_=instanceMatrix*h_; vec2 dh=h_.xz-uHero.xz; float k_=smoothstep(.75,.15,length(dh))*step(abs(h_.y-uHero.y),1.1)*color.a; vec2 pd=normalize(dh+1e-4)*k_*.45; vec3 pl=transpose(mat3(instanceMatrix))*vec3(pd.x,-k_*.18,pd.y); transformed+=pl/dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz); float lo=0.; for(int i=0;i<6;i++){ vec4 f=uFoes[i]; if(f.w>.01) lo=max(lo,f.w*smoothstep(3.2,.9,length(instanceMatrix[3].xz-f.xz))); } transformed.y*=1.-.62*lo;\n#endif\n }`;
   const mk = (grass: boolean) => patch(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.78, side: THREE.DoubleSide, vertexColors: true, alphaToCoverage: true }), {
-    key: 'leaf' + grass, uniforms: { tNl: { value: nmap }, uWet: U.uWet, uHero: U.uHero, uFoes: U.uFoes }, vPars: `uniform vec3 uHero; uniform vec4 uFoes[6]; varying float vH;`, vMain: `vH=position.y; ${sway} ${grass ? push : ''}`,
+    key: 'leaf' + grass, uniforms: { tNl: { value: nmap }, uWet: U.uWet, uHero: U.uHero, uFoes: U.uFoes }, vPars: `uniform vec3 uHero; uniform vec4 uFoes[6]; varying float vH; ${grass ? '' : 'attribute float aBend;'}`, vMain: `vH=position.y; ${sway} ${grass ? push : BEND}`,
     fPars: 'uniform sampler2D tNl; uniform float uWet; uniform vec3 uHero; varying float vH; float lAo; float lDap=1.,lSun=1.;',
     fMap: `{ vec2 ts=vec2(textureSize(map,0)); vec2 dx=dFdx(vMapUv*ts),dy=dFdy(vMapUv*ts); float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=diffuseColor.a*(1.+mip*.28); ${grass ? '' : '{ float fr=clamp(mip-.9,0.,1.6)/1.6, lv=clamp(8.4-mip,3.6,7.4), f0=exp2(floor(lv)), n1=mix(vn(vMapUv*f0+vW.xy*.7),vn(vMapUv*f0*2.+vW.xy*.7+5.),fract(lv)), n2=vn(vMapUv*f0*2.7+9.); float n=n1*.65+n2*.35; a-=fr*.80*smoothstep(.52,.24,n); lDap=mix(1.,.62+.76*n,fr); lSun=mix(1.,.10+1.35*smoothstep(.34,.68,n1*.5+n2*.5),fr); }'} /* 遠看貼圖糊成一片：補回疏密與深淺，顆粒固定佔 4–6 個像素 */ float fw=max(fwidth(a),.0001); diffuseColor.a=clamp((a-.42)/fw+.5,0.,1.); if(diffuseColor.a<.03) discard; ${grass ? '' : FADE + EDGE} }`,
     fRough: 'roughnessFactor=mix(.72,.38,uWet);',
@@ -31,7 +37,7 @@ export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
   return { leaf, grass, depth };
 }
 export function trunkMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.MeshStandardMaterial {
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'trunk', uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet, uMoss: U.uMoss }, vPars: 'attribute vec4 color; attribute vec4 aC; attribute float aL; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY;', vMain: `vC=aC; vM=uv; vL=aL; vAo=color.r; vY=position.y; ${WINDV('color.b,color.a*.34')}`,
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'trunk', uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet, uMoss: U.uMoss, uHero: U.uHero }, vPars: 'uniform vec3 uHero; attribute float aBend; attribute vec4 color; attribute vec4 aC; attribute float aL; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY;', vMain: `vC=aC; vM=uv; vL=aL; vAo=color.r; vY=position.y; ${WINDV('color.b,color.a*.34')} ${BEND}`,
     fPars: `${TILE_PARS} uniform float uWet,uMoss; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY; vec4 tCol; vec2 tNxy;`, fMap: `{ float l=floor(vL+.5); tCol=texture(tA,vec3(vM,l)); tNxy=texture(tN,vec3(vM,l)).ra*2.-1.; vec3 c=tCol.rgb*pow(vC.rgb,vec3(2.2)); float m=smoothstep(1.05-uMoss*.7,1.2-uMoss*.5,fbm3(vW.xz*2.+vW.y*.8)+.5*exp(-max(vY,0.)*.7)); if(l<${LAYER.linen}.-.5||l>${LAYER.linen}.+.5) c=mix(c,vec3(.075,.11,.035),m*.6); diffuseColor.rgb=c*(1.-.35*uWet); }`,
     fRough: 'roughnessFactor=mix(tCol.a,tCol.a*.45,uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,vM,tNxy,1.);', fAO: '{ float a_=vAo*vAo; reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; }' });
 }
@@ -42,7 +48,7 @@ export function speciesOf(g: GLTF): Record<string, Species> {
   const out: Record<string, Species> = {}; g.scene.updateMatrixWorld(true);
   g.scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const nm = (m.userData.name as string) ?? m.name, mt = /^(.*?)\/?(trunk_lo|leaf_lo|trunk|leaf)$/.exec(nm); if (!mt) return; const geo = floatGeo(m.geometry).applyMatrix4(m.matrixWorld), sp = (out[mt[1]!] ??= {}), k = mt[2] as keyof Species;
     if (k.startsWith('trunk')) { const n = geo.getAttribute('position').count, bam = mt[1]!.startsWith('bamboo'), pine = /pine/.test(mt[1]!), aC = new Uint8Array(n * 4), aL = new Float32Array(n), uv = geo.getAttribute('uv'), q = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const node = bam ? uv.getY(i) : 0; aL[i] = bam ? LAYER.linen : pine ? LAYER.bark_pine : LAYER.bark; aC.set(bam ? (node > 0.5 ? [150, 146, 112, 255] : [92, 116, 58, 255]) : /plum/.test(mt[1]!) ? [120, 100, 92, 255] : [226, 214, 200, 255], i * 4); q[i * 2] = uv.getX(i) * 1; q[i * 2 + 1] = bam ? geo.getAttribute('position').getY(i) : uv.getY(i) / (pine ? 1.1 : 1.3); } geo.setAttribute('uv', new THREE.BufferAttribute(q, 2)); geo.setAttribute('aC', new THREE.BufferAttribute(aC, 4, true)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); }
-    sp[k] = geo; }); return out;
+    if (mt[1]!.startsWith('bamboo')) geo.setAttribute('aBend', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(1), 1)); sp[k] = geo; }); return out;
 }
 interface Pool { mesh: THREE.InstancedMesh; n: number }
 type Mats = ReturnType<typeof leafMaterials> & { trunk: THREE.MeshStandardMaterial };

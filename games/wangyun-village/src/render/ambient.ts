@@ -72,6 +72,12 @@ export function birdMesh(n = 14, h = 17, r = 46): THREE.Mesh {
 /** 貼地流動的霧帶。 */
 export function mistMesh(spots: [number, number, number, number][]): THREE.Mesh { const m = new THREE.Mesh(billboard(spots.length, { aP: [4, spots.flat()] }), pt(/* glsl */`attribute vec4 aP; varying vec2 vU; varying vec3 vP; varying float vF; void main(){ vec3 p=aP.xyz+vec3(uWind.x,0.,uWind.y)*sin(uTime*.05+aP.x)*4.; vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*vec2(aP.w,aP.w*.20); gl_Position=projectionMatrix*v; vU=position.xy; vP=p; vF=smoothstep(4.,12.,-v.z)*smoothstep(95.,45.,-v.z); }`, 'varying vec2 vU; varying vec3 vP; varying float vF; void main(){ float n=fbm3(vU*vec2(2.2,1.)+vP.x*.1+vec2(uTime*.03,0.)); float a=smoothstep(1.,.1,length(vU*vec2(1.,1.1)))*smoothstep(.25,.75,n)*vF*min(.5,uFog.y*9.); vec3 d=normalize(vP-uEye); gl_FragColor=vec4(mistCol(d)*1.02,a); }')); m.frustumCulled = false; m.renderOrder = 9; return m; }
 
+/** 霧牆：一層一層疊起來的濃霧，擋住還不能走的路。近看只覺得白茫茫一片，貼著鏡頭的那層會讓開。 */
+export function fogWall(x: number, y: number, z: number, w: number, h = 7.5, layers = 7): THREE.Mesh {
+  const g = billboard(layers, { aL: [1, Array.from({ length: layers }, (_, i) => layers - 1 - i)] }), m = new THREE.Mesh(g, pt(`attribute float aL; varying vec2 vU; varying vec3 vP; varying float vD,vL; void main(){ float l=aL/${layers.toFixed(1)}; vP=vec3(${x.toFixed(2)}+position.x*${(w / 2).toFixed(2)}*(1.+l*.5)+sin(uTime*.11+aL*2.3)*.5, ${(y - 1).toFixed(2)}+(position.y*.5+.5)*${h.toFixed(2)}*(1.+l*.4), ${z.toFixed(2)}-aL*.62); vec4 v=viewMatrix*vec4(vP,1.); vU=position.xy; vD=-v.z; vL=aL; gl_Position=projectionMatrix*v; }`,
+    'varying vec2 vU; varying vec3 vP; varying float vD,vL; uniform float uK; void main(){ float n=fbm3(vec2(vP.x*.30+uTime*(.05+.02*vL)+vL*5.3,vP.y*.34-uTime*.05+vL*3.1)); float e=smoothstep(1.,.55,abs(vU.x))*smoothstep(1.,-.35,vU.y+(n-.5)*1.1); float a=e*smoothstep(.18,.62,n+.22*(1.-vU.y)*.5)*.62*smoothstep(.8,3.2,vD)*uK; vec3 d=normalize(vP-uEye); gl_FragColor=vec4(mistCol(d)*(1.02+.10*(n-.5)),a); }', { extra: { uK: { value: 1 } } }));
+  m.frustumCulled = false; m.renderOrder = 9; return m;
+}
 /** 門外景：以視差分層的院路、鄰屋與遠山，隨時辰與霧色變化。開門看出去不是一塊白。 */
 export function doorView(z: number, up = 0): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.4).rotateY(Math.PI).translate(0, 2.2, z), new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }', fragmentShader: /* glsl */`${NOISE}

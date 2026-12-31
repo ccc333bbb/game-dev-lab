@@ -19,6 +19,7 @@
     "shoot": "node tools/shoot.mjs",
     "play": "node tools/playthrough.mjs",
     "perf": "node tools/perf.mjs",
+    "walls": "node tools/walls.mjs",
     "audio": "node tools/audio.mjs",
     "clip": "node tools/clip.mjs"
   },

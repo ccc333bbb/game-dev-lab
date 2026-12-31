@@ -167,7 +167,7 @@ export class Battle {
       const dx = wx - V[0], dz = wz - V[1], d = Math.hypot(dx, dz), a = (!moving ? BRAKE : wx * V[0] + wz * V[1] < 0 ? REVERSE : ACCEL) * DT; if (d <= a) { V[0] = wx; V[1] = wz; } else { V[0] += dx / d * a; V[1] += dz / d * a; }
       if (moving) p.face += angDiff(p.face, foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir) * Math.min(1, 14 * DT); // 鎖定時面向對手側移，拉開距離才轉身跑
       else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }
-      if (V[0] || V[1]) { const top = Math.hypot(V[0], V[1]); if (this.translate(p, V[0] * DT, V[1] * DT)) { /* 撞上東西：只留下沿著牆面的那一份 */ const l = Math.hypot(p.vx, p.vz), k = l > top ? top / l : 1; V[0] = p.vx * k; V[1] = p.vz * k; } }
+      if (V[0] || V[1]) { const top = Math.hypot(V[0], V[1]); if (this.translate(p, V[0] * DT, V[1] * DT, true)) { /* 撞上東西：只留下沿著牆面的那一份 */ const l = Math.hypot(p.vx, p.vz), k = l > top ? top / l : 1; V[0] = p.vx * k; V[1] = p.vz * k; } }
     } else V[0] = V[1] = 0;
     this.stepActor(p);
     if (was === 'dodge' && p.state === 'free' && mag > 0.3 && input.mx * p.dodgeDir[0] + input.mz * p.dodgeDir[1] > 0) { V[0] = p.dodgeDir[0] * STRAFE; V[1] = p.dodgeDir[1] * STRAFE; } // 閃完接著跑，不從零起步
@@ -258,8 +258,8 @@ export class Battle {
     a.startup = startup ?? (a.team === 'foe' ? Math.round(m.startup / this.assist ** 0.5) : m.startup);
     this.events.push({ type: 'start', id: a.id, move: moveId, startup: a.startup });
   }
-  translate(a: Actor, dx: number, dz: number): boolean {
-    const r = this.space.move(a.x, a.z, dx, dz, a.radius);
+  translate(a: Actor, dx: number, dz: number, walk = false): boolean {
+    const r = walk ? this.space.glide(a.x, a.z, dx, dz, a.radius) : this.space.move(a.x, a.z, dx, dz, a.radius);
     a.vx += (r.x - a.x) / DT; a.vz += (r.z - a.z) / DT; a.x = r.x; a.z = r.z; return r.hit;
   }
   private stepActor(a: Actor): void {

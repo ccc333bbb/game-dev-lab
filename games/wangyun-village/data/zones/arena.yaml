@@ -12,7 +12,8 @@ places:
   sword_side: { pos: [1.6, -11.2], face: 0 }
   gu_side: { pos: [4.6, 13], face: -2.6 }
 portals:
-  - { id: d_trail, pos: [0, 26.6], r: 1.8, label: 下山, to: [trail, arena], when: { not: { var: global.boss_active, value: true } } }
+  - { id: d_trail, pos: [0, 26.6], r: 1.8, label: 下山, to: [trail, arena], when: &calm { not: { var: global.boss_active, value: true } } }
+  - { id: d_trail_on, pos: [0, 39.8], r: 14, label: 下山, to: [trail, arena], auto: true, when: *calm }
 seal: { x: [-4.6, 4.6], z: 16.3, when: { var: global.boss_active, value: true } }
 enemies:
   - { id: lu, kind: lu, pos: [0, -6], face: 0, when: { and: [{ var: global.boss_ready, value: true }, { not: { var: global.boss_down, value: true } }] } }

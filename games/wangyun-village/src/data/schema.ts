@@ -255,7 +255,7 @@ export const Zone = z.strictObject({
   spawns: z.record(id, z.strictObject({ pos: vec2, face: z.number() })),
   places: z.record(id, z.strictObject({ pos: vec2, face: z.number().default(0), y: z.number().optional(), seat: z.boolean().optional() })).default({}),
   links: z.array(z.tuple([id, id])).default([]),            // 路網（給村民走）
-  portals: z.array(z.strictObject({ id, pos: vec2, r: z.number(), label: z.string(), to: z.tuple([id, id]), auto: z.boolean().default(false), when: Condition.optional(), locked: z.string().optional() })).default([]),
+  portals: z.array(z.strictObject({ id, pos: vec2, r: z.number(), label: z.string(), to: z.tuple([id, id]), auto: z.boolean().default(false), when: Condition.optional(), locked: z.string().optional(), /** 還過不去時擋在路上的霧牆：中心 x、z 與寬 */ veil: z.tuple([z.number(), z.number(), z.number()]).optional() })).default([]),
   colliders: z.array(Collider).default([]),
   enemies: z.array(z.strictObject({ id, kind: id, pos: vec2, face: z.number().default(0), when: Condition.optional(), respawn: z.number().optional(), group: z.string().optional() })).default([]),
   pickups: z.array(z.strictObject({ id, pos: vec2, label: z.string(), look: z.string(), effects: z.array(Effect), when: Condition.optional(), respawnHours: z.number().optional() })).default([]),

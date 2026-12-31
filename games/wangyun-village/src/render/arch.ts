@@ -1,5 +1,6 @@
 // 參數化中式建築：台基、柱網、枋樑、格扇、曲面瓦頂（瓦壟、瓦當、滴水、正脊垂脊、起翹）。所有尺寸以公尺計。
 import type { Building } from '../sim/layout.ts';
+import { frameOf, LEDGE, PILLAR, PLINTH, TREAD } from '../sim/house.ts';
 import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
@@ -109,22 +110,22 @@ const lamp = (out: Out, k: Kit, x: number, y: number, z: number, c = '#ffb066', 
 const column = (k: Kit, x: number, z: number, y0: number, h: number, r: number, s: Surf) => { k.at_(x, y0, z); k.lathe([[r * 1.55, 0], [r * 1.6, 0.05], [r * 1.7, 0.11], [r * 1.35, 0.17], [r * 1.05, 0.2]], 12, S('block', '#a7a49a')); k.lathe([[r, 0.19], [r * 1.02, h * 0.35], [r * 0.9, h]], 12, s); k.pop(); };
 /** 斗拱（簡化三層）。 */
 function bracket(k: Kit, x: number, y: number, z: number, s: number, c: string) { k.in(x, y, z, 0, () => { const w = S('timber', c, { ao: 0.75 }); k.box(0, 0.06, 0, 0.24, 0.12, 0.24, w, { bevel: 0.025 }); k.box(0, 0.17, 0, 0.62, 0.1, 0.1, w, { bevel: 0.02 }); k.box(0, 0.17, 0.14, 0.1, 0.1, 0.56, w, { bevel: 0.02 }); for (const q of [-1, 0, 1]) k.box(q * 0.26, 0.255, 0, 0.13, 0.08, 0.13, w, { bevel: 0.015 }); k.box(0, 0.255, 0.36, 0.13, 0.08, 0.13, w, { bevel: 0.015 }); k.box(0, 0.33, 0.36, 0.7, 0.08, 0.09, w, { bevel: 0.015 }); }, 0, 0, s); }
-/** 石階：正面 +z，自 y=h 降到 0。 */
-export function steps(k: Kit, x: number, z: number, w: number, h: number, n: number, run = 0.3, s = S('block', '#b0ada2')) { for (let i = 0; i < n; i++) { const y = h * (n - i) / n; k.box(x, y / 2, z + run * (i + 0.5), w, y, run + 0.02, s, { bevel: 0.018, skip: 'yz' }); } }
+/** 石階：正面 +z，自 y=h 降到 0；底下多埋一截，門前地勢低一點也不會懸空。 */
+export function steps(k: Kit, x: number, z: number, w: number, h: number, n: number, run = 0.3, s = S('block', '#b0ada2')) { for (let i = 0; i < n; i++) { const y = h * (n - i) / n; k.box(x, (y - 0.35) / 2, z + run * (i + 0.5), w, y + 0.35, run + 0.02, s, { bevel: 0.018, skip: 'yz' }); } }
 
 export interface Style { plinth: number; fh: number; eave: number; col: string; roofH: number; tile: string; pillar: number }
 export const STYLE: Record<string, Style> = {
-  inn: { plinth: 0.45, fh: 3.05, eave: 1.15, col: '#8a4a33', roofH: 0.56, tile: '#5b6a70', pillar: 0.15 }, shop: { plinth: 0.36, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: 0.125 },
-  smithy: { plinth: 0.26, fh: 2.8, eave: 0.95, col: '#584333', roofH: 0.6, tile: '#50585a', pillar: 0.13 }, home: { plinth: 0.3, fh: 2.6, eave: 0.85, col: '#6a5240', roofH: 0.64, tile: '#626a68', pillar: 0.11 },
-  thatch: { plinth: 0.2, fh: 2.3, eave: 0.95, col: '#77614a', roofH: 0.86, tile: '#cdbb90', pillar: 0.1 }, shrine: { plinth: 0.95, fh: 3.5, eave: 1.5, col: '#7e3426', roofH: 0.6, tile: '#4c5f63', pillar: 0.19 },
+  inn: { plinth: PLINTH.inn!, fh: 3.05, eave: 1.15, col: '#8a4a33', roofH: 0.56, tile: '#5b6a70', pillar: PILLAR.inn! }, shop: { plinth: PLINTH.shop!, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: PILLAR.shop! },
+  smithy: { plinth: PLINTH.smithy!, fh: 2.8, eave: 0.95, col: '#584333', roofH: 0.6, tile: '#50585a', pillar: PILLAR.smithy! }, home: { plinth: PLINTH.home!, fh: 2.6, eave: 0.85, col: '#6a5240', roofH: 0.64, tile: '#626a68', pillar: PILLAR.home! },
+  thatch: { plinth: PLINTH.thatch!, fh: 2.3, eave: 0.95, col: '#77614a', roofH: 0.86, tile: '#cdbb90', pillar: PILLAR.thatch! }, shrine: { plinth: PLINTH.shrine!, fh: 3.5, eave: 1.5, col: '#7e3426', roofH: 0.6, tile: '#4c5f63', pillar: PILLAR.shrine! },
 };
 /** 一棟建築。呼叫前 kit 已移到建築位置並轉向（正面 +z、y=0 為門前地面）。 */
 export function building(k: Kit, b: Building, out: Out) {
   const st = STYLE[b.style ?? 'home']!, W = b.w, D = b.d, P = st.plinth, H = st.fh, wall = b.wall ?? '#d8ccb0', wood = S('timber', st.col), dark = S('timber', DARK), pl = b.style === 'thatch' ? S('mud', wall) : S('plaster', wall), pw = S(b.style === 'home' || b.style === 'smithy' ? 'mud' : 'plaster_worn', wall), pr = st.pillar; k.seed = Math.abs(Math.round(b.x * 97 + b.z * 131)) + 3;
-  const grand = b.style === 'inn' || b.style === 'shrine', nb = Math.max(3, Math.round(W / (grand ? 2.4 : 2.3))) | 1, bay = (W - pr * 2) / nb, xs = Array.from({ length: nb + 1 }, (_, i) => -W / 2 + pr + bay * i), zs = [-D / 2 + pr, 0, D / 2 - pr]; vacant = !!b.vacant;
+  const { grand, nb, bay, stepW, stepN } = frameOf(b), xs = Array.from({ length: nb + 1 }, (_, i) => -W / 2 + pr + bay * i), zs = [-D / 2 + pr, 0, D / 2 - pr]; vacant = !!b.vacant;
   // 台基
-  k.box(0, P / 2 - 0.5, 0.25, W + 0.7, P + 1.0, D + 1.2, S('block', '#a9a69b'), { bevel: 0.03, skip: 'y' }); k.box(0, P - 0.05, 0.25, W + 0.86, 0.12, D + 1.36, S('flag', '#b9b5a8'), { bevel: 0.03, skip: 'y' }); steps(k, 0, D / 2 + 0.93, Math.min(2.6, bay * 1.2), P, Math.max(1, Math.round(P / 0.16)));
-  if (b.style === 'shrine') for (const s of [1, -1]) k.box(s * (Math.min(2.6, bay * 1.2) / 2 + 0.16), P / 2, D / 2 + 0.93 + 0.9, 0.26, P * 0.5, 1.9, S('block', '#aaa79c'), { bevel: 0.03 });
+  k.box(0, P / 2 - 0.5, 0.25, W + 0.7, P + 1.0, D + 1.2, S('block', '#a9a69b'), { bevel: 0.03, skip: 'y' }); k.box(0, P - 0.05, 0.25, W + 0.86, 0.12, D + 1.36, S('flag', '#b9b5a8'), { bevel: 0.03, skip: 'y' }); steps(k, 0, D / 2 + LEDGE.front, stepW, P, stepN, TREAD);
+  if (b.style === 'shrine') for (const s of [1, -1]) k.box(s * (stepW / 2 + 0.16), P / 2, D / 2 + LEDGE.front + 0.9, 0.26, P * 0.5, 1.9, S('block', '#aaa79c'), { bevel: 0.03 });
   const floor = (y0: number, h: number, w: number, d: number, f: number) => {
     const fy = k.world(0, y0, 0).y, peek = (px: number, py: number, pw: number, ph: number) => { const q = k.world(px, py, -0.07); out.peeks.push({ x: q.x, y: q.y, z: q.z, rot: b.rot, w: pw, h: ph, fy }); }, xq = xs.map(x => x * w / W), zf = d / 2 - pr, sill = 0.86, beamY = y0 + h - 0.16;
     for (const x of xq) { column(k, x, zf, y0, h, pr, wood); column(k, x, -zf, y0, h, pr, wood); } for (const s of [1, -1]) column(k, s * (w / 2 - pr), 0, y0, h, pr, wood);

@@ -1,11 +1,14 @@
-// 空間查詢：碰撞滑行與高度。模擬與渲染共用同一份擺放資料，碰撞不會和畫面脫節。
+// 空間查詢：碰撞滑動與高度。模擬與渲染共用同一份擺放資料，碰撞不會和畫面脫節。
 import type { Collider } from '../data/schema.ts';
 
 export interface Obb { x: number; z: number; hw: number; hd: number; c: number; s: number; h: number }
 export interface Circle { x: number; z: number; r: number; h: number }
 export interface MoveResult { x: number; z: number; hit: boolean }
 
-const SLIDE = [0.52, -0.52, 1.05, -1.05, 1.4, -1.4];
+/** 找邊界法線時往四周探的十六個方向。 */
+const RING = Array.from({ length: 16 }, (_, i) => [Math.sin(i * Math.PI / 8), Math.cos(i * Math.PI / 8)] as const);
+/** 繞過柱子與牆角時，往側邊最多探多遠；圓柱可以探得寬一點，牆面不行，否則會自己沿牆跑。 */
+const ROUND = { box: 0.62, circle: 1.0, ahead: 0.5 };
 
 export class Space {
   readonly boxes: Obb[] = []; readonly circles: Circle[] = [];
@@ -37,43 +40,76 @@ export class Space {
   }
   private near(x: number, z: number) { return this.grid.get(this.key(Math.floor(x / Space.CELL), Math.floor(z / Space.CELL))); }
 
-  /** 移動並沿障礙滑行；只移除朝向障礙的分量。大位移自動切分，避免穿牆。 */
+  /** 移動並沿著接觸面滑行：只拿掉朝向障礙的分量，沿面的分量原封不動。大位移自動切分，避免穿牆。 */
   move(x: number, z: number, dx: number, dz: number, r: number): MoveResult {
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.6))); let hit = false;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.5))); let hit = false; this.touched = null;
     for (let i = 0; i < steps; i++) {
-      const px = x, pz = z; x += dx / steps; z += dz / steps;
-      for (let pass = 0; pass < 2; pass++) {
-        const g = this.near(x, z); if (!g) break;
-        for (const b of g.b) {
-          const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c;
-          const qx = Math.max(-b.hw, Math.min(b.hw, lx)), qz = Math.max(-b.hd, Math.min(b.hd, lz));
-          let ox = lx - qx, oz = lz - qz; const d = Math.hypot(ox, oz);
-          if (d >= r) continue;
-          hit = true;
-          if (d > 1e-6) { const p = (r - d) / d; ox *= p; oz *= p; }
-          else { // 圓心已在盒內：往最近的邊推出
-            const ex = b.hw - Math.abs(lx), ez = b.hd - Math.abs(lz);
-            if (ex < ez) { ox = Math.sign(lx || 1) * (ex + r); oz = 0; } else { oz = Math.sign(lz || 1) * (ez + r); ox = 0; }
-          }
-          x += ox * b.c + oz * b.s; z += -ox * b.s + oz * b.c;
-        }
-        for (const c of g.c) {
-          const ox = x - c.x, oz = z - c.z, d = Math.hypot(ox, oz), m = c.r + r;
-          if (d >= m) continue; hit = true;
-          if (d < 1e-6) { x += m; continue; }
-          x += ox / d * (m - d); z += oz / d * (m - d);
-        }
-      }
-      if (!this.walkable(x, z)) {
-        hit = true;
-        // 沿著斜的邊界滑：依序試偏 30、60、80 度的方向，都不行才停住
-        const ux = dx / steps, uz = dz / steps; let ok = false;
-        for (const a of SLIDE) { const c = Math.cos(a), s = Math.sin(a), nx = px + (ux * c - uz * s) * c, nz = pz + (ux * s + uz * c) * c; if (this.walkable(nx, nz) && !this.solid(nx, nz, r)) { x = nx; z = nz; ok = true; break; } }
-        if (!ok) { x = px; z = pz; }
-      }
+      const px = x, pz = z, p = this.push(x + dx / steps, z + dz / steps, r); if (p.hit) hit = true;
+      if (this.walkable(p.x, p.z)) { x = p.x; z = p.z; } else { hit = true; [x, z] = this.edge(px, pz, p.x, p.z, r); }
     }
     return { x, z, hit };
   }
+  /** 玩家的腳步：除了沿面滑行，正面頂到柱子、樹幹、牆角這些繞得過去的東西時，順勢從較近的一側滑過去，不必自己退開重走。 */
+  glide(x: number, z: number, dx: number, dz: number, r: number): MoveResult {
+    const m = this.move(x, z, dx, dz, r), want = Math.hypot(dx, dz); if (!m.hit || want < 1e-5 || Math.hypot(m.x - x, m.z - z) > want * 0.5) return m;
+    const ux = dx / want, uz = dz / want, side = (m.x - x) * uz - (m.z - z) * ux, first = side < -1e-6 ? -1 : 1, max = this.touched === 'circle' ? ROUND.circle : ROUND.box;
+    for (let o = 0.1; o <= max; o += 0.1) for (const s of [first, -first]) {
+      const lx = uz * s, lz = -ux * s, qx = x + lx * o, qz = z + lz * o; if (!this.free(qx, qz, r) || !this.free(qx + ux * ROUND.ahead, qz + uz * ROUND.ahead, r) || !this.free(x + lx * o / 2, z + lz * o / 2, r)) continue;
+      const k = Math.min(want * 0.85, o + 0.02), q = this.move(x, z, lx * k, lz * k, r); return { x: q.x, z: q.z, hit: true };
+    }
+    return m;
+  }
+  /** 上一次移動碰到的是哪一類障礙。 */
+  private touched: 'box' | 'circle' | null = null;
+  /** 把圓推出所有障礙。夾在兩件東西之間時多推幾輪；真的塞不下就停在推得最開的地方。 */
+  private push(x: number, z: number, r: number): MoveResult {
+    let hit = false;
+    for (let pass = 0; pass < 4; pass++) {
+      const g = this.near(x, z); if (!g) break; let moved = false;
+      for (const b of g.b) {
+        const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c;
+        const qx = Math.max(-b.hw, Math.min(b.hw, lx)), qz = Math.max(-b.hd, Math.min(b.hd, lz));
+        let ox = lx - qx, oz = lz - qz; const d = Math.hypot(ox, oz);
+        if (d >= r - 1e-9) continue;
+        moved = true; this.touched = 'box';
+        if (d > 1e-6) { const p = (r - d) / d; ox *= p; oz *= p; }
+        else { // 圓心已在盒內：往最近的邊推出
+          const ex = b.hw - Math.abs(lx), ez = b.hd - Math.abs(lz);
+          if (ex < ez) { ox = Math.sign(lx || 1) * (ex + r); oz = 0; } else { oz = Math.sign(lz || 1) * (ez + r); ox = 0; }
+        }
+        x += ox * b.c + oz * b.s; z += -ox * b.s + oz * b.c;
+      }
+      for (const c of g.c) {
+        const ox = x - c.x, oz = z - c.z, d = Math.hypot(ox, oz), m = c.r + r;
+        if (d >= m - 1e-9) continue; moved = true; this.touched = 'circle';
+        if (d < 1e-6) { x += m; continue; }
+        x += ox / d * (m - d); z += oz / d * (m - d);
+      }
+      if (!moved) break; hit = true;
+    }
+    return { x, z, hit };
+  }
+  /** 可走範圍的邊緣（水邊、陡坡、台緣）沒有現成的面：在邊上取樣找出法線，剩下的位移沿著邊緣走完。 */
+  private edge(px: number, pz: number, x: number, z: number, r: number): [number, number] {
+    if (!this.walkable(px, pz)) { const n = this.inward(px, pz, 0.35); return n ? [px + n[0] * 0.05, pz + n[1] * 0.05] : [px, pz]; } // 已經在外面：慢慢拉回來
+    let a = 0, b = 1; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (this.walkable(px + (x - px) * m, pz + (z - pz) * m)) a = m; else b = m; }
+    const qx = px + (x - px) * a, qz = pz + (z - pz) * a; let rx = (x - px) * (1 - a), rz = (z - pz) * (1 - a);
+    const n = this.inward(qx, qz, 0.1); if (n) {
+      const into = rx * n[0] + rz * n[1]; if (into < 0) { rx -= into * n[0]; rz -= into * n[1]; }
+      for (const k of [1, 0.5]) for (let j = 0; j < 5; j++) { // 往外彎的邊緣要順勢往內讓一點
+        const cx = qx + rx * k + n[0] * 0.008 * j * j, cz = qz + rz * k + n[1] * 0.008 * j * j; if (!this.walkable(cx, cz)) continue;
+        const s = this.push(cx, cz, r); if (this.walkable(s.x, s.z) && !this.solid(s.x, s.z, r)) return [s.x, s.z]; break;
+      }
+    }
+    return this.solid(qx, qz, r) ? [px, pz] : [qx, qz];
+  }
+  /** 從邊緣指向可走範圍的方向：四周還走得到的方向加總。 */
+  private inward(x: number, z: number, e: number): readonly [number, number] | null {
+    let nx = 0, nz = 0; for (const [a, b] of RING) if (this.walkable(x + a * e, z + b * e)) { nx += a; nz += b; }
+    const l = Math.hypot(nx, nz); return l < 1e-3 ? null : [nx / l, nz / l];
+  }
+  /** 這裡站得下嗎。 */
+  free(x: number, z: number, r: number): boolean { return this.walkable(x, z) && !this.solid(x, z, r); }
   /** 這個圓是否壓在障礙上（容許貼著）。 */
   private solid(x: number, z: number, r: number): boolean {
     const g = this.near(x, z); if (!g) return false; const m = r - 0.02;
