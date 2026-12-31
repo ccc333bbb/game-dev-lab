@@ -116,8 +116,9 @@
   /* 交手時牽掛收起，教學紙片往上靠，不擋住對手 */
   .teach.high, .t-on .teach.high { top: calc(8.4rem + var(--st)); }
   /* 攤成矮而寬的一條，露出對手的上半身 */
-  .teach.fight, .t-on .teach.fight { right: calc(1.6rem + var(--sr)); max-width: none; font-size: 1.45rem; border-width: round(1.5rem, 1px); }
-  .teach.fight p { margin: .35rem 0; }
+  .teach.fight, .t-on .teach.fight { right: calc(1.6rem + var(--sr)); max-width: none; font-size: 1.45rem; border-width: round(1.1rem, 1px); }
+  .teach.fight p { margin: .3rem 0; }
+  .teach.fight:not(.high), .t-on .teach.fight:not(.high) { top: calc(18rem + var(--st)); } /* 讓出頭目血條底下的架勢線 */
   .t-on .toasts { bottom: 45vh; }
   /* 對話選項佔著中段，拾物字改到上緣 */
   .busy .toasts, .t-on .busy .toasts { bottom: auto; top: calc(2.4rem + var(--st)); }
