@@ -1,7 +1,8 @@
 /* 抬頭資訊：左上是自己（氣血、牽掛），右上是外頭（時辰），右下是手上的本事。底色都來自墨幅與墨漬貼圖。
    直式、橫式、觸控只換位置，不隱藏；藏起來的元素一律 visibility:hidden，免得讀得到字卻按不動。 */
 :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
-.hud { inset: 0; transition: opacity .35s, visibility .35s; }
+.hud { inset: 0; transition: opacity .35s; }
+.hud.hide { transition: opacity .35s, visibility .35s; } /* visibility 只在收起時跟著淡：出現時也跟著淡，第一格會點不到 */
 .hud > * { position: absolute; }
 .hud.hide, .hud .hide { visibility: hidden; }
 
@@ -65,7 +66,8 @@
 @keyframes deny { 20%, 60% { transform: translateX(-.5rem); } 40%, 80% { transform: translateX(.5rem); } }
 
 /* ---- 互動提示 ---- */
-.prompt { transform: translate(-50%, -100%); white-space: nowrap; font-size: 1.8rem; display: flex; align-items: center; gap: .8rem; transition: opacity .18s, visibility .18s; pointer-events: auto; padding: .3rem 2.2rem .4rem; color: #f7f0e0; }
+.prompt { transform: translate(-50%, -100%); white-space: nowrap; font-size: 1.8rem; display: flex; align-items: center; gap: .8rem; transition: opacity .18s; pointer-events: auto; padding: .3rem 2.2rem .4rem; color: #f7f0e0; }
+.prompt.hide { transition: opacity .18s, visibility .18s; }
 .prompt::before { content: ""; position: absolute; inset: -.3rem -1.2rem; background: #15181a; opacity: .88; -webkit-mask: url(/assets/ui/btn.webp) center/100% 100%; mask: url(/assets/ui/btn.webp) center/100% 100%; z-index: -1; }
 .tgt { transform: translate(-50%, -100%) rotate(45deg); box-shadow: 0 0 .5rem #000a; }
 
@@ -94,8 +96,21 @@
 .t-on .quest .way { justify-content: flex-start; }
 .t-on .prompt { min-height: 4.8rem; font-size: 2rem; }
 
+/* 橫拿手機：按鈕往拇指收攏，不頂到上緣的行囊與時辰 */
+@media (max-height: 500px) and (min-aspect-ratio: 1001/1000) {
+  .tb[aria-label=light] { --x: 3; --y: 3; } .tb[aria-label=guard] { --x: 17; --y: 1.8; } .tb[aria-label=heavy] { --x: 14; --y: 11; } .tb[aria-label=dodge] { --x: 23; --y: 10.4; }
+  .tb[aria-label=skill] { --x: 2.4; --y: 16.6; } .tb[aria-label=drink] { --x: 11.2; --y: 19.6; } .tb[aria-label=lock] { --x: 18.4; --y: 19.8; } .tb[aria-label=right] { --x: 24.9; --y: 2; }
+}
+/* 大字與橫拿手機：左右不夠寬，血量數字收進條內，才不會撞上頭目的名字 */
+@media (min-aspect-ratio: 1001/1000) {
+  .big .vit { width: min(31rem, 32vw); } .big .vit .row { height: 2rem; } .big .vit .row.mp { width: 80%; height: 1.5rem; } .big .vit .num { left: auto; right: .9rem; font-size: 1.35rem; } .big .vit .lv { top: 4.2rem; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1001/1000) {
+  .vit { width: min(31rem, 32vw); } .vit .row { height: 2rem; } .vit .row.mp { width: 80%; height: 1.5rem; } .vit .num { left: auto; right: .9rem; font-size: 1.35rem; } .vit .lv { top: 4.2rem; }
+}
 /* 頭目血條夾在自己的氣血與行囊鈕之間 */
 .t-on .boss { left: 61%; top: calc(1.4rem + var(--st)); width: min(46rem, 36vw); }
+@media (max-height: 500px) and (min-aspect-ratio: 1001/1000) { .t-on .boss { left: calc((100vw - 14.2rem + min(31rem, 32vw)) / 2); width: min(46rem, 100vw - 22rem - min(31rem, 32vw)); } }
 /* 教學框在左下角時，拾物字往上讓 */
 @media (min-aspect-ratio: 1/1) { body:not(.t-on) #ui:not(.busy) > .teach:not(.hide):not(.wait) ~ .toasts { bottom: 24rem; } }
 
@@ -111,10 +126,10 @@
   .quest .way { justify-content: flex-start; }
   .tb[aria-label=bag] { right: calc(1.8rem + var(--sr)); top: calc(5rem + var(--st)); }
   .room .tb[aria-label=bag] { top: calc(6.6rem + var(--st)); }
-  .teach, .t-on .teach { left: calc(1.6rem + var(--sl)); top: calc(17rem + var(--st)); bottom: auto; transform: none; max-width: 64vw; }
+  .teach, .t-on .teach { left: calc(1.6rem + var(--sl)); top: var(--qb, calc(17rem + var(--st))); bottom: auto; transform: none; max-width: 64vw; }
   .boss, .t-on .boss { left: 50%; top: calc(11.8rem + var(--st)); width: 84vw; }
   /* 交手時牽掛收起，教學紙片往上靠，不擋住對手 */
-  .teach.high, .t-on .teach.high { top: calc(8.4rem + var(--st)); }
+  .teach.high, .t-on .teach.high { top: calc(11.2rem + var(--st)); }
   /* 攤成矮而寬的一條，露出對手的上半身 */
   .teach.fight, .t-on .teach.fight { right: calc(1.6rem + var(--sr)); max-width: none; font-size: 1.45rem; border-width: round(1.1rem, 1px); }
   .teach.fight p { margin: .3rem 0; }
@@ -127,4 +142,14 @@
   .talk .who, .talk .tx { left: 3.4rem; right: 3.4rem; } .talk .more { right: 4rem; }
   .tb[aria-label=light] { --x: 2.4; --y: 4; } .tb[aria-label=guard] { --x: 14.8; --y: 2.8; } .tb[aria-label=dodge] { --x: 14; --y: 11.4; } .tb[aria-label=heavy] { --x: 4.4; --y: 16.4; }
   .tb[aria-label=skill] { --x: 13; --y: 20.4; } .tb[aria-label=drink] { --x: 4.4; --y: 25.6; } .tb[aria-label=lock] { --x: 13; --y: 30; } .tb[aria-label=right] { --x: 4.4; --y: 33; }
+}
+/* 直拿的矮畫面（小手機、瀏覽器還帶著網址列）：按鈕往下收，上面才留得出位置給字 */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .tb[aria-label=light] { --y: 3.4; } .tb[aria-label=guard] { --y: 2.4; } .tb[aria-label=dodge] { --y: 10.6; } .tb[aria-label=heavy] { --x: 3.6; --y: 15.4; }
+  .tb[aria-label=skill] { --x: 12.4; --y: 19; } .tb[aria-label=drink] { --x: 4; --y: 23.8; } .tb[aria-label=lock] { --x: 11.4; --y: 26.8; } .tb[aria-label=right] { --x: 4; --y: 30.6; }
+  .boss, .t-on .boss { top: calc(8.4rem + var(--st)); } .boss .nm { font-size: 1.9rem; } .teach.fight:not(.high), .t-on .teach.fight:not(.high) { top: calc(13.4rem + var(--st)); }
+  .teach, .t-on .teach { font-size: 1.55rem; border-width: round(1.5rem, 1px); }
+  /* 教格擋的那張卡亮著時先不出「換」，位置不夠 */
+  .teaching .tb[aria-label=right] { visibility: hidden; }
+  .t-on .toasts { bottom: max(45vh, 34rem); }
 }

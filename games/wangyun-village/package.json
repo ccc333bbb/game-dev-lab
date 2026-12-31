@@ -21,6 +21,7 @@
     "perf": "node tools/perf.mjs",
     "walls": "node tools/walls.mjs",
     "camera": "node tools/camera.mjs",
+    "layout": "node tools/layout.mjs",
     "audio": "node tools/audio.mjs",
     "clip": "node tools/clip.mjs"
   },

@@ -3,6 +3,8 @@
 export type Act = 'light' | 'heavy' | 'dodge' | 'skill' | 'drink' | 'lock' | 'interact' | 'menu' | 'back' | 'tabL' | 'tabR' | 'up' | 'down' | 'left' | 'right' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'map' | 'journal' | 'bag';
 export type Device = 'keys' | 'touch' | 'pad';
 const KEYS: Record<string, Act> = { KeyJ: 'light', KeyK: 'heavy', KeyF: 'heavy', Space: 'dodge', KeyU: 'skill', KeyQ: 'skill', KeyH: 'drink', KeyR: 'drink', Tab: 'lock', KeyT: 'lock', KeyE: 'interact', Enter: 'interact', Escape: 'back', KeyI: 'bag', KeyC: 'bag', KeyM: 'map', KeyN: 'journal', Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', BracketLeft: 'tabL', BracketRight: 'tabR' };
+/** 選單與對話裡，WASD 也當方向鍵。 */
+const WASD: Record<string, Act> = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 /** 手把標準配置：A 閃避 B 飲藥 X 輕擊 Y 重擊 LB 格擋 RB 劍意 LT 奔跑 RT 互動 右搖桿鎖定。 */
 const PAD: Record<number, Act> = { 0: 'dodge', 1: 'drink', 2: 'light', 3: 'heavy', 5: 'skill', 7: 'interact', 8: 'map', 9: 'menu', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
@@ -23,7 +25,7 @@ export class Input {
   private keys = new Set<string>(); private q: Act[] = []; private look: [number, number] = [0, 0]; private wheel = 0; private walk = false;
   private stick: Stick | null = null; private cam: { id: number; x: number; y: number } | null = null; private tguard = false;
   private locked = false; private noLock = false; private drag: { x: number; y: number; t: number; far: number } | null = null; private mguard = false;
-  private padPrev: boolean[] = [];
+  private padPrev: boolean[] = []; private held: Act | 'walk' | null = null; private heldT = 0;
 
   constructor(private el: HTMLElement) { this.device_(); this.keyboard(); this.mouse(); this.touch(); this.second(); }
 
@@ -41,7 +43,7 @@ export class Input {
     addEventListener('keydown', e => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return; this.use('keys');
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return;
-      this.keys.add(e.code); const a = KEYS[e.code]; if (a) this.q.push(a); if (e.code === 'CapsLock') this.walk = !this.walk;
+      this.keys.add(e.code); const a = KEYS[e.code] ?? (this.active ? undefined : WASD[e.code]); if (a) this.q.push(a); if (e.code === 'CapsLock') this.walk = !this.walk;
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.reset()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
@@ -103,11 +105,16 @@ export class Input {
     const pad = navigator.getGamepads?.()?.find(p => p?.connected);
     if (pad) {
       const [ax, ay] = shape(pad.axes[0] ?? 0, pad.axes[1] ?? 0, DEAD.pad), [rx, ry] = shape(pad.axes[2] ?? 0, pad.axes[3] ?? 0, DEAD.pad);
-      if (ax || ay) { x = ax; y = -ay; run = true; if (pad.buttons[6]?.pressed) { const l = Math.hypot(x, y); x /= l; y /= l; } this.use('pad'); }
+      this.tilt(ax, ay, dt); if (ax || ay) { x = ax; y = -ay; run = true; if (pad.buttons[6]?.pressed) { const l = Math.hypot(x, y); x /= l; y /= l; } this.use('pad'); }
       if (rx || ry) this.use('pad'); const e = Math.hypot(rx, ry); this.look[0] += rx * e * LOOK.pad[0] * dt; this.look[1] += ry * e * LOOK.pad[1] * dt; if (pad.buttons[4]?.pressed) guard = true;
       pad.buttons.forEach((b, i) => { if (b.pressed && !this.padPrev[i]) { this.use('pad'); const a = PAD[i]; if (a) this.q.push(a); if (i === 1) this.q.push('back'); if (i === 0) this.q.push('interact'); if (i === 4) this.q.push('tabL'); if (i === 5) this.q.push('tabR'); } this.padPrev[i] = b.pressed; });
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.mx = x; this.my = y; this.run = run; this.guard = guard;
+  }
+  /** 選單與對話裡，左搖桿也能挑：推過一半走一格，按住就連著走。走路時一路推進來的要先放開，不然一開口選項就亂跳。 */
+  private tilt(x: number, y: number, dt: number) {
+    const d: Act | null = Math.max(Math.abs(x), Math.abs(y)) < 0.5 ? null : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
+    if (this.active) this.held = 'walk'; else if (!d) this.held = null; else if (this.held !== 'walk' && (d !== this.held || (this.heldT -= dt) <= 0)) { this.heldT = d === this.held ? 0.13 : 0.42; this.held = d; this.q.push(d); }
   }
   takeLook(): [number, number, number] { const r: [number, number, number] = [this.look[0] * this.sens, this.look[1] * this.sens * (this.invert ? -1 : 1), this.wheel]; this.look = [0, 0]; this.wheel = 0; return r; }
   take(): Act[] { const r = this.q; this.q = []; return r; }

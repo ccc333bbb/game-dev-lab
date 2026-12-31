@@ -47,7 +47,7 @@
 |---|---|---|
 | 鍵鼠、觸控、手把都能從頭玩到尾 | 達標，手把**待實機驗證** | `npm run play`、`-- --touch`、`-- --portrait`（直拿手機）、`-- --pad`。手把是用程式模擬 `navigator.getGamepads()`，不是真手把 |
 | 相機遮擋、平滑、鎖定構圖 | 做了，手感**待實機驗證** | `npm run camera` 貼著牆與柱子逐個機位數主角露出的像素：1,344 個機位只有 1 個看不到；`camera.test.ts` 守住俯仰範圍、距離、鎖定與對話取景；`boss_*` 與頭目短片 |
-| HUD 退到最少；全部面板共用水墨元件；裝備欄 3D 紙娃娃 | 達標 | `panel_*`、`hud_dawn`；直式 390×844 另有版位，見 [PLAYTEST-FIXES.md](PLAYTEST-FIXES.md) 第 2 項 |
+| HUD 退到最少；全部面板共用水墨元件；裝備欄 3D 紙娃娃 | 達標 | `panel_*`、`hud_dawn`；`npm run layout`：1,680 種「畫面 × 視窗 × 字級」沒有疊字、出框或按不到的按鈕；直式 390×844 另有版位，見 [PLAYTEST-FIXES.md](PLAYTEST-FIXES.md) 第 2 項 |
 | 對話按鍵推進、不自動消失、手機點按只關對話 | 達標 | `tools/playthrough.mjs` 全程照此操作 |
 | 標題、引導、存讀檔、死亡重試、結局、製作名單與署名 | 達標 | `title`、`panel_save`、`ending_*`；名錄由 `render-data.test.ts` 核對外部來源 |
 

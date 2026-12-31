@@ -22,6 +22,16 @@ describe('方向', () => {
     finger('touchend', 1, 200, 246); expect(axes().map(Math.abs)).toEqual([0, 0]); finger('touchstart', 2, 200, 300); finger('touchmove', 2, 227, 300); const half = axes()[0]!; expect(half).toBeGreaterThan(0.3); expect(half).toBeLessThan(0.6);
   });
 });
+describe('選單與對話裡挑選', () => {
+  const stick = () => { const pad = { connected: true, axes: [0, 0, 0, 0], buttons: [] as { pressed: boolean }[] }; vi.stubGlobal('navigator', { getGamepads: () => [pad] }); return pad.axes; };
+  const hold = (n: number) => { for (let i = 0; i < n; i++) input.poll(1 / 60); return input.take(); };
+  it('WASD 跟方向鍵一樣；走路時不會誤送', () => { input.active = false; for (const [k, want] of [['KeyW', 'up'], ['KeyS', 'down'], ['KeyA', 'left'], ['KeyD', 'right']] as const) { key(k); key(k, false); expect(input.take()).toEqual([want]); } input.active = true; key('KeyW'); expect(input.take()).toEqual([]); });
+  it('左搖桿：推一下走一格，按住接著走；輕碰不算', () => {
+    input.active = false; const a = stick(); a[1] = 0.4; expect(hold(30)).toEqual([]); a[1] = 1; expect(hold(20)).toEqual(['down']); const more = hold(40); expect(more.length).toBeGreaterThan(2); expect(more.length).toBeLessThan(7); expect(new Set(more)).toEqual(new Set(['down']));
+    a[1] = 0; hold(1); a[1] = -1; expect(hold(5)).toEqual(['up']); a[1] = 0; a[0] = 1; expect(hold(5)).toEqual(['right']); a[0] = -1; expect(hold(5)).toEqual(['left']);
+  });
+  it('推著搖桿走過去開口：放開之前選項不亂跳', () => { const a = stick(); a[1] = -1; hold(10); input.active = false; expect(hold(120)).toEqual([]); a[1] = 0; hold(2); a[1] = 1; expect(hold(3)).toEqual(['down']); });
+});
 describe('兩根手指', () => {
   // 按鈕上的觸控會冒泡到 window；touches 是畫面上所有手指
   const press = (type: string, t: { identifier: number; clientX: number; clientY: number; target: object }, n: number) => fire(win, type, { changedTouches: [t], touches: Array.from({ length: n }) });
