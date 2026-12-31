@@ -52,15 +52,17 @@ export class Input {
     el.addEventListener('mousedown', e => {
       if (!this.active) return;
       if (e.button === 1) { this.q.push('lock'); e.preventDefault(); } else if (e.button === 2) this.mguard = true;
-      else if (e.button === 0) { if (this.locked) { this.q.push('light'); return; } this.drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0 }; if (this.noLock) return; try { const p = el.requestPointerLock?.() as Promise<void> | undefined; if (!el.requestPointerLock) this.noLock = true; p?.catch?.(() => { this.noLock = true; }); } catch { this.noLock = true; } }
+      else if (e.button === 0) { if (this.locked) { this.q.push('light'); return; } this.drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0 }; this.grab(); }
     });
     /* 有些內嵌瀏覽器不給鎖游標：那就拖曳看四周，原地點一下算出劍 */
     addEventListener('mouseup', e => { if (e.button === 2) this.mguard = false; if (e.button !== 0) return; const d = this.drag; this.drag = null; if (d && this.noLock && this.active && d.far < 6 && e.timeStamp - d.t < 300) this.q.push('light'); });
     addEventListener('mousemove', e => { const d = this.drag; if (!this.locked && !(d && this.active)) return; if (d) d.far += Math.abs(e.movementX) + Math.abs(e.movementY); this.look[0] += e.movementX * LOOK.mouse[0]; this.look[1] += e.movementY * LOOK.mouse[1]; });
     el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('wheel', e => { this.wheel += Math.sign(e.deltaY) * 0.1; e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerlockerror', () => { this.noLock = true; });
-    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; this.drag = null; if (was && !this.locked && this.active) this.q.push('menu'); });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; this.drag = null; if (this.locked) this.noLock = false; if (was && !this.locked && this.active) this.q.push('menu'); });
   }
+  /** 每次點擊都再要一次游標：剛按過 Esc 的一秒多內瀏覽器會拒絕，那不代表以後都不給。 */
+  private grab() { const no = () => { this.noLock = true; }; if (!this.el.requestPointerLock) { no(); return; } try { (this.el.requestPointerLock() as Promise<void> | undefined)?.catch?.(no); } catch { no(); } }
   // ---------- 觸控 ----------
   private touch() {
     const el = this.el, each = (e: TouchEvent, f: (t: Touch) => void) => Array.from(e.changedTouches).forEach(f);

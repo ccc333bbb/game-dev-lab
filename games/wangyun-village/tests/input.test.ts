@@ -56,4 +56,9 @@ describe('視角', () => {
     fire(el, 'mousedown', { button: 0, clientX: 5, clientY: 5 }); fire(win, 'mousemove', { movementX: 100, movementY: 0 }); fire(win, 'mouseup', { button: 0 }); expect(input.takeLook()[0]).toBeCloseTo(100 * LOOK.mouse[0], 6); expect(input.take()).toEqual([]);
     fire(el, 'mousedown', { button: 0, clientX: 5, clientY: 5 }); fire(win, 'mouseup', { button: 0 }); expect(input.take()).toEqual(['light']);
   });
+  it('剛按過 Esc 會被拒絕一次；下一次點擊照樣鎖住游標，不會從此只能拖曳', async () => {
+    const d = doc as unknown as { pointerLockElement: unknown }; let asked = 0; (el as unknown as { requestPointerLock: () => Promise<void> }).requestPointerLock = () => { asked++; if (asked === 1) return Promise.reject(new Error('剛剛才離開')); d.pointerLockElement = el; fire(doc, 'pointerlockchange'); return Promise.resolve(); };
+    const click = async () => { fire(el, 'mousedown', { button: 0, clientX: 5, clientY: 5 }); await Promise.resolve(); await Promise.resolve(); fire(win, 'mouseup', { button: 0 }); };
+    await click(); input.take(); await click(); expect(asked).toBe(2); expect(input.take(), '這一下只是鎖住游標').toEqual([]); fire(win, 'mousemove', { movementX: 100, movementY: 0 }); expect(input.takeLook()[0], '不必按著就能看四周').toBeCloseTo(100 * LOOK.mouse[0], 6); await click(); expect(asked).toBe(2); expect(input.take()).toEqual(['light']);
+  });
 });

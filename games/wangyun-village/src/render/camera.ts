@@ -175,7 +175,5 @@ export class Rig {
     }
     const da = angDiff(this.yaw, base + off(this.wide) * this.ls); if (Math.abs(da) > 0.1) this.yaw += da * (1 - Math.exp(-dt * 4.2)); this.pitch = damp(this.pitch, cl(0.36 - d * 0.012, 0.18, 0.36), 2.4, dt); return far;
   }
-  /** 對話機位留在屋裡。 */
-  private clampRoom(e: THREE.Vector3, o: View, indoor: boolean) { if (!indoor) return; const [x0, z0, x1, z1] = o.zone.bounds; e.x = cl(e.x, x0 + 0.04, x1 - 0.04); e.z = cl(e.z, z0 + 0.04, z1 + 0.06); e.y = cl(e.y, 0.4, 2.75); }
   private ease(eye: THREE.Vector3, look: THREE.Vector3, dt: number, rate: number) { if (this.snap || this.pos.distanceTo(eye) > 14) { this.pos.copy(eye); this.look.copy(look); return; } const k = 1 - Math.exp(-dt * rate); this.pos.lerp(eye, k); this.look.lerp(look, Math.min(1, k * 1.25)); }
 }
