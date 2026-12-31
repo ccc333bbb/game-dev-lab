@@ -7,6 +7,8 @@ import { steer } from '../sim/steer.ts';
 export type Mode = 'follow' | 'talk' | 'shot' | 'doll';
 const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+/** 機位是照橫式定的；直式照搬會切掉兩側的人物，把視野放寬到至少看得見原本一半的寬度。 */
+const wider = (fov: number, aspect: number) => 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.max(1, 0.72 / aspect)) * 180 / Math.PI;
 export class Rig {
   yaw = Math.PI / 2; pitch = 0.16; dist = 4.4; wantDist = 4.4; mode: Mode = 'follow'; target = new THREE.Vector3(); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private sh = 0; private seed = 0; private kick = new THREE.Vector3(); fov = 50; private fovK = 0; private snap = true; private near = 1; private room = 9; shake01 = 1;
   shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number; eye2?: THREE.Vector3; look2?: THREE.Vector3; dur: number; t: number } | null = null; talk: { a: THREE.Vector3; b: THREE.Vector3; speaker: 'a' | 'b' } | null = null; private side = 1; private idle = 9;
@@ -34,7 +36,7 @@ export class Rig {
     this.talk = { a: a.clone(), b: b.clone(), speaker: 'b' }; this.mode = 'talk'; }
   update(dt: number, hero: THREE.Vector3, vel: THREE.Vector3, o: { lock: THREE.Vector3 | null; space: Space | null; ground: (x: number, z: number) => number; zone: Zone; fight: boolean; auto: boolean; height?: number }) {
     const indoor = o.zone.kind === 'interior'; let eye = new THREE.Vector3(), look = new THREE.Vector3(), fov = this.fov, rate = 14; this.idle += dt;
-    if (this.mode === 'shot' && this.shot) { const s = this.shot; s.t += dt; const k0 = cl(s.t / Math.max(0.01, s.dur), 0, 1), k = k0 * k0 * (3 - 2 * k0); eye.copy(s.eye); look.copy(s.look); if (s.eye2) eye.lerp(s.eye2, k); if (s.look2) look.lerp(s.look2, k); fov = s.fov; this.pos.copy(eye); this.look.copy(look); }
+    if (this.mode === 'shot' && this.shot) { const s = this.shot; s.t += dt; const k0 = cl(s.t / Math.max(0.01, s.dur), 0, 1), k = k0 * k0 * (3 - 2 * k0); eye.copy(s.eye); look.copy(s.look); if (s.eye2) eye.lerp(s.eye2, k); if (s.look2) look.lerp(s.look2, k); fov = wider(s.fov, this.cam.aspect); this.pos.copy(eye); this.look.copy(look); }
     else if (this.mode === 'talk' && this.talk) {
       const { a, b, speaker } = this.talk, onB = speaker === 'b', tall = this.tallView; [eye, look] = tall ? this.upright(onB ? b : a, onB ? a : b, this.side) : this.frameOf(onB, this.side, this.back, this.off, a, b); fov = tall ? 44 : this.back > 2 ? 36 : 31; rate = 5; if (o.space) { const from = onB === tall ? b : a, k = o.space.raycast(from.x, from.z, eye.x, eye.z, 0.12, 1.2); if (k < 1) { eye.x = from.x + (eye.x - from.x) * k; eye.z = from.z + (eye.z - from.z) * k; } } this.clampRoom(eye, o, indoor); this.ease(eye, look, dt, rate);
     } else {
