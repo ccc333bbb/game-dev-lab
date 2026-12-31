@@ -52,7 +52,7 @@ function engage(b: Battle, a: Actor): boolean {
   }
   const facing = Math.abs(wrap(toPlayer(b, a) - a.face)) < 1.4, see = def.aggro * (facing ? 1 : 0.6);
   if (a.alert || (d < see && (d < see * 0.5 || !busy(b, a)) && b.space.raycast(a.x, a.z, b.player.x, b.player.z) === 1)) {
-    br.mode = 'engage'; a.alert = true; br.rest = b.frame + 30 + Math.floor(rnd(b) * 30); br.dir = rnd(b) < 0.5 ? 1 : -1; b.events.push({ type: 'alert', id: a.id });
+    br.mode = 'engage'; a.alert = true; br.rest = b.frame + 30 + Math.floor(rnd(b) * 30); br.dir = rnd(b) < 0.5 ? 1 : -1; b.events.push({ type: 'alert', id: a.id }); if (def.boss) b.core.dispatch({ type: 'event', name: 'alert_' + a.kind });
     const g = groupOf(b, a); // 同夥一起警覺
     if (g) for (const o of b.foes) if (o !== a && !o.alert && groupOf(b, o) === g) { o.alert = true; }
     return true;

@@ -1,4 +1,4 @@
-import { Battle } from '../src/sim/battle.ts';
+import { Battle, NO_INPUT } from '../src/sim/battle.ts';
 import { spaceOf } from '../src/sim/layout.ts';
 import { goalsOn } from '../src/sim/goals.ts';
 import { describe, expect, it } from 'vitest';
@@ -110,5 +110,10 @@ describe('頭目戰封路', () => {
     b.step(idle); expect(b.sealed).toBe(false); expect(b.player.z).toBeGreaterThan(seal.z);
     b.player.z = seal.z - 2; b.step(idle); expect(b.sealed).toBe(true); b.player.z = seal.z + 1; b.step(idle); expect(b.player.z).toBeLessThanOrEqual(seal.z);
     c.state.vars.global.boss_active = false; b.player.z = seal.z + 1; b.step(idle); expect(b.sealed).toBe(false); expect(b.player.z).toBeGreaterThan(seal.z);
+  });
+  it('倒下之後再戰：走近了才開打，一開打就跟第一次一樣封住', () => {
+    const c = newGame(); c.state.zone = 'arena'; c.state.quests.main = 'tomb'; Object.assign(c.state.vars.global, { boss_ready: true, boss_active: true }); c.dispatch({ type: 'hurt', amount: 9999, by: 'lu' }); c.dispatch({ type: 'revive', zone: 'arena', spawn: 'gate' });
+    const b = new Battle(c, { zone: 'arena', space: spaceOf('arena', DATA.zones.arena!), seed: 3 }), g = c.state.vars.global; for (let i = 0; i < 300; i++) b.step(NO_INPUT); expect([g.boss_active, b.inCombat, b.sealed]).toEqual([false, false, false]);
+    b.player.x = 0; b.player.z = 3; for (let i = 0; i < 90; i++) { c.state.hp = c.stats.hp; b.step(NO_INPUT); } expect([g.boss_active, b.inCombat, b.sealed]).toEqual([true, true, true]);
   });
 });
