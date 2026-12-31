@@ -16,7 +16,7 @@ export class Hud {
   el: HTMLElement; vit: HTMLElement; quest: HTMLElement; private hp = bar('.hp'); private mp = bar('.mp'); private lv = h('div.lv.shadow'); private hour = h('span'); private exArrow = h('i.arw'); private exText = h('span'); /** 屋裡：出口在哪個方向、幾步遠 */ private exit = h('div.exit', null, this.exArrow, this.exText); private clock = h('div.clock.shadow', null, this.hour, this.exit);
   private qName = h('b'); private qText = h('span'); private qArrow = h('i.arw'); private qDist = h('span'); private qWay = h('div.way.hide', null, this.qArrow, this.qDist); private qid = 'main'; private qKey = ''; private goal: { x: number; z: number } | null = null; private goalT = 0; /** 剛更新的牽掛亮一陣子 */ private fresh = 0;
   private skill: HTMLElement; private skRing = h('div.ring.msk.m-ring'); private skIc = h('span'); private skCd = h('b.cd2.shadow'); private skCap = h('div.cap.shadow'); private tonic: HTMLElement; private tnIc = h('span'); private tnCap = h('div.cap.shadow'); private kitKey = '';
-  prompt = h('button.prompt.hide'); private mark = h('i.tgt.hide'); private promptKey = '';
+  prompt = h('button.prompt.hide'); mark = h('i.tgt.hide'); private promptKey = '';
   private stickEl: HTMLElement; private stickK = h('div.k.msk.m-blot'); private tbSkill: HTMLElement; private tbTonic: HTMLElement; private tbSwap: HTMLElement; private tbLock: HTMLElement; private tbIc = h('span'); private tbCd = h('i.cd'); private tbName = h('small'); private tbCount = h('small');
   private calmT = 0; /** 正在調息的劍意 */ private wait = ''; private g!: Game; private v = new THREE.Vector3(); private sig = new Map<HTMLElement, string>();
 

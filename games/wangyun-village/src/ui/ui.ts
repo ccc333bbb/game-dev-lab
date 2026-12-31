@@ -42,6 +42,7 @@ export class Ui {
     this.place(e, this.barkT > 0 && !fight && near && !(touch && teach) ? p : null, g); if (e.classList.contains('hide')) return;
     const w = e.offsetWidth / 2 + 10, x = parseFloat(e.style.left) || 0, R = touch && innerWidth > innerHeight ? innerWidth * 0.67 : innerWidth; e.style.left = Math.max(w, Math.min(R - w, x)) + 'px';
     if (teach) { const a = e.getBoundingClientRect(), c = this.teachEl.getBoundingClientRect(); if (a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) e.classList.add('hide'); }
+    if (g.target?.id === this.barkId && !e.classList.contains('hide')) this.hd.mark.classList.add('hide'); // 字泡已經指出是誰，頭上的記號會壓到字
   }
   private place(e: HTMLElement, p: THREE.Vector3 | null, g: Game) { const q = p ? g.dir.project(p) : null; const on = !!q?.on; e.classList.toggle('hide', !on); if (on) { e.style.left = Math.max(90, Math.min(innerWidth - 90, q!.x)) + 'px'; e.style.top = Math.max(70, q!.y) + 'px'; } }
   private drawWorld(dt: number, g: Game) {
