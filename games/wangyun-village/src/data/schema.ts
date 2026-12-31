@@ -180,6 +180,7 @@ export type Quest = z.infer<typeof Quest>;
 export const DialogueNode = z.strictObject({
   speaker: z.string().optional(),          // 省略 = 對話者；'—' = 旁白
   lines: z.array(z.string()).min(1),
+  back: z.boolean().optional(),            // 開頭的旁白說完、真的開口之前，人不轉過來
   onEnter: z.array(Effect).optional(),
   options: z.array(z.strictObject({
     label: z.string(),

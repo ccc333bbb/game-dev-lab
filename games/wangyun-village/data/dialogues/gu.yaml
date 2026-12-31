@@ -8,8 +8,9 @@ entries:
   - { node: hub }
 nodes:
   hub: { lines: [ ……你也感覺到了？山裡的霧，比往年重。, 夜裡我在橋頭。有話，夜裡說。 ] }
-  silent: { lines: [ （他沒有回頭。劍尖垂著，霧就停在劍尖前三寸。） ] }
+  silent: { back: true, lines: [ （他沒有回頭。劍尖垂著，霧就停在劍尖前三寸。） ] }
   bridge:
+    back: true
     lines:
       - （霧在橋上爬，爬到他腳邊，停住。）
       - 你腰上的東西，哪來的。

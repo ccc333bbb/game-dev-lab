@@ -3,7 +3,7 @@ import type { DialogueNode } from '../data/schema.ts';
 import type { GameCore } from './core.ts';
 import { evalCondition } from './dsl.ts';
 
-export interface DialogueView { speaker: string | null; text: string; options: { index: number; label: string; ink: 'red' | 'plain' }[]; last: boolean }
+export interface DialogueView { speaker: string | null; text: string; options: { index: number; label: string; ink: 'red' | 'plain' }[]; last: boolean; /** 這一句還是背對著人的旁白 */ aside: boolean }
 
 export class DialogueRunner {
   readonly core: GameCore; readonly file: string; readonly npc: string | null;
@@ -28,7 +28,7 @@ export class DialogueRunner {
     const last = this.line >= n.lines.length - 1;
     const options = last ? (n.options ?? []).map((o, index) => ({ o, index })).filter(({ o }) => evalCondition(o.when, this.core.state))
       .map(({ o, index }) => ({ index, label: o.label, ink: o.ink ?? 'plain' as const })) : [];
-    return { speaker: n.speaker ?? null, text: n.lines[this.line]!, options, last };
+    const text = n.lines[this.line]!; return { speaker: n.speaker ?? null, text, options, last, aside: !!n.back && /^（[^）]*）$/.test(text) };
   }
   /** 推進一句；有選項時必須用 choose()。回傳是否仍在對話。 */
   advance(): boolean {

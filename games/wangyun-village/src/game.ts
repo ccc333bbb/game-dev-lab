@@ -55,7 +55,7 @@ export class Game {
     this.input.sens = this.opt.sens; this.input.invert = this.opt.invert; this.dir.rig.shake01 = this.opt.shake; this.input.poll(dt); const acts = this.input.take(), look = this.input.takeLook();
     if (this.mode === 'play') { this.dir.rig.orbit(look[0], look[1]); if (look[2]) this.dir.rig.zoom(look[2]); this.stepPlay(dt, acts); } else if (this.ui.credOn) this.ui.nav(acts); else if (this.mode === 'talk') this.stepTalk(acts); else if (this.mode === 'pages') { if (acts.some(a => ADV.has(a))) void this.nextPage(); } else if (this.mode === 'menu' || this.mode === 'title' || this.mode === 'dead') this.ui.nav(acts);
     this.walkUp(dt); this.flush(); const b = this.battle, talkLine = this.runner?.view(); const heroTalk = this.mode === 'talk' && talkLine?.speaker === '沈雲歸';
-    this.dir.gfx.flash *= this.opt.flash; this.dir.frame(this.core, { dt, alpha: this.acc * HZ, clock: this.now, battle: b, lock: this.lock, talking: this.talkNpc, heroTalk, heroWalk: !!this.stride, auto: this.opt.autoCam && this.input.device !== 'keys', paused: this.mode !== 'play' && this.mode !== 'dead' });
+    this.dir.gfx.flash *= this.opt.flash; this.dir.frame(this.core, { dt, alpha: this.acc * HZ, clock: this.now, battle: b, lock: this.lock, talking: this.talkNpc, back: this.back, heroTalk, heroWalk: !!this.stride, auto: this.opt.autoCam && this.input.device !== 'keys', paused: this.mode !== 'play' && this.mode !== 'dead' });
     this.audio.update(dt, { hour: timeOfDay(this.now) / 60, rain: this.dir.rain, combat: !!b?.inCombat, boss: !!b?.foes.some(f => f.def?.boss && f.alert && f.state !== 'dead'), indoor: this.zone.kind === 'interior', wind: 1, pos: this.dir.heroAt, yaw: this.dir.rig.moveYaw, spots: this.dir.view ? this.dir.sounds(this.talkNpc) : [] }); this.ui.update(dt, this); this.watch(dt);
   }
   private stepPlay(dt: number, acts: Act[]) {
@@ -92,11 +92,12 @@ export class Game {
       const S = this.dir.view!.space, to = S.approach(p.x, p.z, n.x, n.z, 1.5, p.radius), h = this.dir.hero.head(new THREE.Vector3()), q = n.h.head(new THREE.Vector3()); h.x += to.x - p.x; h.z += to.z - p.z; h.y += S.height(to.x, to.z) - S.height(p.x, p.z);
       this.core.dispatch({ type: 'sync', pos: [to.x, to.z], face: Math.atan2(n.x - to.x, n.z - to.z) }); p.face = this.core.state.face; this.stride = to; this.dir.rig.startTalk(h, q, S, this.zone.kind === 'interior' ? this.zone.bounds : null);
     }
-    this.runner = new DialogueRunner(this.core, file, npc); this.ui.hud(false); this.runner.start(); this.showLine();
+    this.runner = new DialogueRunner(this.core, file, npc); this.back = true; this.ui.hud(false); this.runner.start(); this.showLine();
   }
   /** 對話中主角走到定位；戰鬥模擬停著，由這裡推。 */
   private walkUp(dt: number) { const s = this.stride, b = this.battle; if (!s || !b) return; const p = b.player, dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), v = 2.4; if (d <= v * dt || this.mode !== 'talk') { p.x = s.x; p.z = s.z; p.vx = p.vz = 0; this.stride = null; } else { p.vx = dx / d * v; p.vz = dz / d * v; p.x += p.vx * dt; p.z += p.vz * dt; } this.dir.capture(b); }
-  private showLine() { const r = this.runner!, v = r.view(); if (!v) { this.endTalk(); return; } const who = v.speaker === '—' ? null : (v.speaker ?? (r.npc ? this.data.npcs[r.npc]!.name : null)); if (this.dir.rig.talk) this.dir.rig.talk.speaker = who === '沈雲歸' ? 'a' : 'b'; this.lineT = performance.now(); this.ui.say(who, v.text, v.options, v.last && !v.options.length, (i: number) => this.choose(i), () => this.advance()); if (who) this.audio.voice(r.npc ?? 'player'); }
+  /** 對話的人還背對著（節點標了 back 的開頭旁白）；開口之後就一直面對著。 */ private back = false;
+  private showLine() { const r = this.runner!, v = r.view(); if (!v) { this.endTalk(); return; } if (!v.aside) this.back = false; const who = v.speaker === '—' ? null : (v.speaker ?? (r.npc ? this.data.npcs[r.npc]!.name : null)); if (this.dir.rig.talk) this.dir.rig.talk.speaker = who === '沈雲歸' ? 'a' : 'b'; this.lineT = performance.now(); this.ui.say(who, v.text, v.options, v.last && !v.options.length, (i: number) => this.choose(i), () => this.advance()); if (who) this.audio.voice(r.npc ?? 'player'); }
   private stepTalk(acts: Act[]) { for (const a of acts) { if (this.mode !== 'talk') return; if (a === 'up' || a === 'down') { this.ui.pick(a === 'up' ? -1 : 1); this.audio.ui('tick'); } else if (/^skill[1-4]$/.test(a)) this.ui.choose(Number(a[5]) - 1); else if (a === 'interact' || a === 'dodge' || a === 'light') this.ui.confirm(); } }
   advance() { if (this.mode !== 'talk' || !this.runner || performance.now() - this.lineT < 120) return; this.audio.ui('page'); this.runner.advance(); this.showLine(); }
   private choose(i: number) { this.audio.ui('choose'); this.runner!.choose(i); this.showLine(); }

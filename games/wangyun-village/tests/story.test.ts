@@ -1,6 +1,7 @@
 import { Battle, NO_INPUT } from '../src/sim/battle.ts';
 import { spaceOf } from '../src/sim/layout.ts';
 import { goalsOn } from '../src/sim/goals.ts';
+import { DialogueRunner } from '../src/sim/dialogue.ts';
 import { describe, expect, it } from 'vitest';
 import { GameCore } from '../src/sim/core.ts';
 import { stateHash } from '../src/sim/state.ts';
@@ -103,6 +104,14 @@ describe('地圖朱印', () => {
   it('問過的人不再標', () => { const c = newGame(); c.state.quests = { main: 'ask' }; const n = goalsOn(DATA, c.state, 'village').length; c.state.vars.npc.water_fog = true; expect(goalsOn(DATA, c.state, 'village').length).toBe(n - 1); });
 });
 
+describe('背對著人開口', () => {
+  it('守劍人與橋上的顧長亭：旁白時不轉身，說出第一句話才轉過來', () => {
+    const c = newGame(); c.state.quests.main = 'tomb'; const lu = new DialogueRunner(c, 'lu', 'lu'); lu.start(); expect(lu.view()).toMatchObject({ aside: true }); lu.advance(); expect(lu.view()).toMatchObject({ aside: false });
+    c.state.quests.main = 'night'; c.state.clock = toMin('21:00'); const gu = new DialogueRunner(c, 'gu', 'gu'); gu.start(); expect(gu.nodeId).toBe('bridge'); expect(gu.view()!.aside).toBe(true); gu.advance(); expect(gu.view()!.aside).toBe(false);
+    for (const [k, d] of Object.entries(DATA.dialogues)) for (const [n, q] of Object.entries(d.nodes)) if (q.back) expect(q.lines[0], `${k}:${n} 標了 back，第一句就要是旁白`).toMatch(/^（.*）$/);
+  });
+  it('守劍人站著等的時候望著巨劍，不是看著上來的路', () => { const c = newGame(); c.state.quests.main = 'tomb'; const p = npcPose(DATA, 'lu', c.state)!, gate = DATA.zones.arena!.spawns.gate!.pos; expect(Math.cos(p.face - Math.atan2(gate[0] - p.x, gate[1] - p.z))).toBeLessThan(-0.95); });
+});
 describe('頭目戰封路', () => {
   it('進到劍塚裡面才封；封上後退不下階梯，頭目倒下就解開', () => {
     const c = newGame(); c.state.zone = 'arena'; c.state.pos = [0, 22]; c.state.quests.main = 'tomb'; Object.assign(c.state.vars.global, { boss_ready: true, boss_active: true });
