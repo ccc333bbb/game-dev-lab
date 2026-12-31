@@ -5,6 +5,8 @@
 > 不採信宣稱的模型名稱與生成方式。沿用 lab 判準：截圖/演示保真度 ≠ 可玩範圍，demo 折扣適用。
 > 授權分級沿用 `ASSETS.md`：🟢 CC0/MIT/Apache 可商用、🟡 CC-BY/有條件需登記、🔴 SA/GPL/NC/ND 只學想法。
 
+[技術方案與驗收方法](README.md) · E0 真機通過前暫停後續實驗。
+
 ## 一句話結論
 
 這類效果**不需要新模型**：分割摳像（matting）+ 單目深度 + 姿態追蹤 + 相機運動估計，
@@ -47,7 +49,7 @@
 | MediaPipe Tasks Vision（Selfie Segmenter / Pose / Hand / Face Landmarker） | 分割+姿態+手+臉，一站式 | 🟢 Apache-2.0（模型卡同） | 瀏覽器 WASM/GPU、手機 | 第一版主力；分割是硬邊緣 mask，非髮絲 alpha |
 | Robust Video Matting（RVM） | 時序摳像，髮絲 alpha | 🔴 GPL-3.0 | PyTorch/ONNX/TF.js | 效果最好但 GPL：lab 內部實驗可用，**進正式產品要換**；權重授權聲明不獨立，勿分發 |
 | MODNet | 輕量人像摳像 | 🟡 CC BY-NC-SA（非商用） | ONNX | 只作效果對照，不進產品 |
-| RMBG-2.0（BRIA） | 通用摳圖（非人主體） | 🟢 Apache-2.0（v1.4 是 NC，勿用錯版） | ONNX/瀏覽器 | 摳金毛/道具/建築照片用 |
+| RMBG-2.0（BRIA） | 通用摳圖（非人主體） | 🔴 [公開權重限非商用](https://huggingface.co/briaai/RMBG-2.0) | ONNX/瀏覽器 | 排除於產品管線 |
 | Depth Anything V2 **Small** | 單目相對深度 | 🟢 Apache-2.0（Base/Large 是 CC-BY-NC 🔴） | ONNX/瀏覽器、95MB | 只准用 Small；相對深度無單位 |
 | MiDaS / ZoeDepth | 深度備選 | 🟢 MIT（repo 已封存） | ONNX | 老但穩，作對照組 |
 | SAM 2（Meta） | 任意物體視頻分割追蹤 | 🟢 Apache-2.0 | PyTorch（重） | 點選追蹤任意主體；離線批處理用，非即時 |
@@ -59,7 +61,7 @@
 | OBS + 虛擬攝影機 | 直播/會議輸出 | 🟢 GPL（OBS 本體；使用不傳染產出） | 桌面 | 把合成結果餵給會議/直播 |
 
 **選型原則**：即時互動走 MediaPipe（瀏覽器、Apache）；離線高質量走 RVM/SAM2 批處理但產出只作
-參考/素材驗證，產品化前換 Apache 路線（MediaPipe 分割 + 邊緣精修，或 RMBG-2.0）。
+參考/素材驗證，產品化前換 Apache 路線（MediaPipe 分割 + 邊緣精修）。
 
 ## 硬體現實（本 lab）
 
@@ -146,7 +148,7 @@
 - 做法：視頻 → RVM/SAM2 摳像 → 逐幀 alpha PNG → 降採樣像素化 → sprite sheet；
   骨骼點同步匯出 JSON（對接 VfxSmith 的 rig-binding 思路）。
 - 驗收：一套揮劍動作 12 幀 sheet + 骨骼 JSON，能在像素試稿台播放。
-- 授權：產出素材的管線含 GPL 工具時只作驗證；產品素材改走 MediaPipe/RMBG 路線重跑。
+- 授權：產出素材的管線含 GPL 工具時只作驗證；產品素材改走 授權核實的 MediaPipe 路線重跑。
 
 ## 還能幹什麼（能力矩陣，未排期）
 

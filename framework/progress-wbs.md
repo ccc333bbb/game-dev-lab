@@ -60,6 +60,11 @@ flowchart LR
   D --> D4[塔防 ⏳]
 ```
 
+## L2 表現層實驗 · [MR Video Lab](../experiments/mr-video/README.md)
+
+- 🔄 E0 即時換景與效能量測，待 iPhone 13 Pro Max 驗收。
+- ⏳ 基礎對照 E1、E2，應用 E4、E3、E9，擴展 E5、E6、E7、E8、E10。詳見[決策順序](../experiments/mr-video/TEST-PLAN.md)。
+
 ## L2 蜀山村莊結構塊
 
 ```mermaid
