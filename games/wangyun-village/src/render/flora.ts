@@ -38,7 +38,7 @@ export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
 }
 export function trunkMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.MeshStandardMaterial {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'trunk', uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet, uMoss: U.uMoss, uHero: U.uHero }, vPars: 'uniform vec3 uHero; attribute float aBend; attribute vec4 color; attribute vec4 aC; attribute float aL; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY,vCane;', vMain: `vC=aC; vM=uv; vL=aL; vAo=color.r; vY=position.y; vCane=aBend; ${WINDV('color.b,color.a*.34')} ${BEND}`,
-    fPars: `${TILE_PARS} uniform float uWet,uMoss,uSeeK; uniform vec3 uHero; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY,vCane; vec4 tCol; vec2 tNxy;`, fMap: `{ if(uSeeK>.01){ /* 樹幹擋在鏡頭與主角之間：整棵一起淡（實例顏色 1..2 帶著淡出值，見 Flora.veil）；竹叢只讓視線周圍的竿子化開 */ float f_=vColor.r-1.; if(vCane>.5&&uHero.y>-50.){ vec3 e_=cameraPosition,s_=uHero+vec3(0.,1.05,0.)-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); vec3 o_=vW-e_-s_*t_; o_.y*=.45; f_=max((1.-smoothstep(.5,1.,length(o_)))*smoothstep(.95,.86,t_),1.-smoothstep(.7,1.5,length(vW-e_))); } if(f_*uSeeK>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02) discard; } float l=floor(vL+.5); tCol=texture(tA,vec3(vM,l)); tNxy=texture(tN,vec3(vM,l)).ra*2.-1.; vec3 c=tCol.rgb*pow(vC.rgb,vec3(2.2)); float m=smoothstep(1.05-uMoss*.7,1.2-uMoss*.5,fbm3(vW.xz*2.+vW.y*.8)+.5*exp(-max(vY,0.)*.7)); if(l<${LAYER.linen}.-.5||l>${LAYER.linen}.+.5) c=mix(c,vec3(.075,.11,.035),m*.6); diffuseColor.rgb=c*(1.-.35*uWet)/vColor.rgb; }`,
+    fPars: `${TILE_PARS} uniform float uWet,uMoss,uSeeK; uniform vec3 uHero; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY,vCane; vec4 tCol; vec2 tNxy;`, fMap: `{ if(uSeeK>.01){ /* 樹幹擋在鏡頭與主角之間：整棵一起淡（實例顏色 1..2 帶著淡出值，見 Flora.veil）；竹叢只讓視線周圍的竿子化開 */ float f_=max(vColor.r-1.,1.-smoothstep(.45,1.2,length(vW-cameraPosition))); /* 緊貼鏡頭的不等整棵淡完，先化開 */ if(vCane>.5&&uHero.y>-50.){ vec3 e_=cameraPosition,s_=uHero+vec3(0.,1.05,0.)-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); vec3 o_=vW-e_-s_*t_; o_.y*=.45; f_=max((1.-smoothstep(.5,1.,length(o_)))*smoothstep(.95,.86,t_),1.-smoothstep(.7,1.5,length(vW-e_))); } if(f_*uSeeK>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02) discard; } float l=floor(vL+.5); tCol=texture(tA,vec3(vM,l)); tNxy=texture(tN,vec3(vM,l)).ra*2.-1.; vec3 c=tCol.rgb*pow(vC.rgb,vec3(2.2)); float m=smoothstep(1.05-uMoss*.7,1.2-uMoss*.5,fbm3(vW.xz*2.+vW.y*.8)+.5*exp(-max(vY,0.)*.7)); if(l<${LAYER.linen}.-.5||l>${LAYER.linen}.+.5) c=mix(c,vec3(.075,.11,.035),m*.6); diffuseColor.rgb=c*(1.-.35*uWet)/vColor.rgb; }`,
     fRough: 'roughnessFactor=mix(tCol.a,tCol.a*.45,uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,vM,tNxy,1.);', fAO: '{ float a_=vAo*vAo; reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; }' });
 }
 interface Species { trunk?: THREE.BufferGeometry; leaf?: THREE.BufferGeometry; trunk_lo?: THREE.BufferGeometry; leaf_lo?: THREE.BufferGeometry }
@@ -52,11 +52,13 @@ export function speciesOf(g: GLTF): Record<string, Species> {
 }
 interface Pool { mesh: THREE.InstancedMesh; n: number }
 interface Tree extends Item { m: THREE.Matrix4; /** 淡出程度 */ v: number; at: Pool | null; i: number }
-/** 樹幹的中軸：由根往上每四分之一公尺取一點（跟著主幹走，不被枝條帶偏），歪脖子樹也算得準。 */
+/** 樹幹的中軸：由根往上每四分之一公尺取一點（跟著主幹走，不被枝條帶偏），歪脖子樹也算得準；大枝另外每半公尺取一點，免得主幹沒擋到、一截橫枝卻杵在鏡頭前。 */
 const spines = new WeakMap<THREE.BufferGeometry, { x: number; y: number; z: number; r: number }[]>();
 function spineOf(g: THREE.BufferGeometry) {
   let s = spines.get(g); if (s) return s; s = []; const p = g.getAttribute('position'); let cx = 0, cz = 0;
   for (let y = 0; y < 4; y += 0.25) { let n = 0, sx = 0, sz = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.3 && Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) < 0.75) { n++; sx += p.getX(i); sz += p.getZ(i); } if (!n) { if (s.length) break; continue; } cx = sx / n; cz = sz / n; let r = 0; for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i) - cx, p.getZ(i) - cz); if (Math.abs(p.getY(i) - y) < 0.3 && d < 0.75) r += d / n; } s.push({ x: cx, y, z: cz, r: Math.min(0.5, r) }); }
+  const limb = new Map<string, number[]>(), main = s.slice(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = main[Math.min(main.length - 1, Math.round((y - (main[0]?.y ?? 0)) / 0.25))]; if (y > 9 || (q && y < 4 && Math.hypot(x - q.x, z - q.z) < q.r * 1.6 + 0.12)) continue; const k = `${Math.round(x * 2)},${Math.round(y * 2)},${Math.round(z * 2)}`, c = limb.get(k) ?? [0, 0, 0, 0]; c[0]! += x; c[1]! += y; c[2]! += z; c[3]!++; limb.set(k, c); }
+  for (const [x, y, z, n] of limb.values() as Iterable<[number, number, number, number]>) s.push({ x: x / n, y: y / n, z: z / n, r: 0.1 });
   spines.set(g, s); return s;
 }
 const VA = new THREE.Vector3(), VB = new THREE.Vector3(), VC = new THREE.Vector3();
@@ -71,10 +73,10 @@ export class Flora {
   add(i: Item) { const t: Tree = { ...i, m: Flora.mat(i), v: 0, at: null, i: 0 }; this.trees.push(t); if (this.sp[i.sp]?.trunk && !i.sp.startsWith('bamboo')) this.boles.push(t); }
   /** 每格更新：樹幹擋在鏡頭與主角之間、或貼在鏡頭前，整棵樹幹一起淡掉（只挖視線那一段會剩半截浮在空中）。 */
   veil(eye: THREE.Vector3, hero: THREE.Vector3, dt: number, on: boolean) {
-    const dirty = new Set<Pool>(), k = Math.min(1, dt * 7); VA.copy(hero); VA.y += 1.05; VB.copy(VA).sub(eye); const L = Math.max(0.01, VB.lengthSq());
+    const dirty = new Set<Pool>(), k = Math.min(1, dt * 7), kIn = Math.min(1, dt * 20); /* 淡掉要快（流光時鏡頭一格就甩出半公尺），長回來可以慢 */ VA.copy(hero); VA.y += 1.05; VB.copy(VA).sub(eye); const L = Math.max(0.01, VB.lengthSq());
     for (const t of this.boles) {
       let to = 0; if (on && Math.hypot(t.x - eye.x, t.z - eye.z) < 11) for (const q of spineOf(this.sp[t.sp]!.trunk!)) { VC.set(q.x, q.y, q.z).applyMatrix4(t.m).sub(eye); const r = q.r * t.s, u = Math.max(0, VC.dot(VB) / L); if (VC.length() - r < 0.8 || (u < 0.94 && VC.addScaledVector(VB, -u).length() - r < 0.36)) { to = 1; break; } }
-      if (to === t.v) continue; t.v += (to - t.v) * k; if (Math.abs(to - t.v) < 0.01) t.v = to; if (t.at) { t.at.mesh.instanceColor!.setXYZ(t.i, 1 + t.v, 1 + t.v, 1 + t.v); dirty.add(t.at); }
+      if (to === t.v) continue; t.v += (to - t.v) * (to > t.v ? kIn : k); if (Math.abs(to - t.v) < 0.01) t.v = to; if (t.at) { t.at.mesh.instanceColor!.setXYZ(t.i, 1 + t.v, 1 + t.v, 1 + t.v); dirty.add(t.at); }
     } for (const p of dirty) p.mesh.instanceColor!.needsUpdate = true;
   }
   /** 樹根落在腳下最低的一側，斜坡與崖壁上才不會露出平切的樹腳。 */

@@ -54,10 +54,14 @@
 .act .cd2 { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 400; font-size: 2.6rem; }
 .act .cap { display: flex; align-items: center; gap: .55rem; font-size: 1.6rem; white-space: nowrap; }
 .act .cap small { font-size: 1.25rem; opacity: .85; }
+.act.tonic .cap { font-size: 1.4rem; }
 .act.tonic.dim .cap { opacity: .6; }
 .act.cast .orb, .tb.cast { animation: cast .38s ease-out; }
-.act.deny .orb, .tb.deny { animation: deny .3s linear; }
+.act.deny .orb, .tb.deny, .vit .row.deny { animation: deny .3s linear; }
+.vit .row.deny .num { color: #ef8a72; }
+.act.ready .orb, .tb.ready { animation: ready .6s ease-out; }
 @keyframes cast { 25% { transform: scale(1.22); filter: brightness(1.7); } }
+@keyframes ready { 30% { transform: scale(1.12); filter: brightness(1.9) drop-shadow(0 0 .8rem #efe6d0); } }
 @keyframes deny { 20%, 60% { transform: translateX(-.5rem); } 40%, 80% { transform: translateX(.5rem); } }
 
 /* ---- 互動提示 ---- */

@@ -16,6 +16,14 @@ const dist = (r: Rig, hero: THREE.Vector3) => r.cam.position.distanceTo(new THRE
 const elev = (r: Rig) => { const d = r.cam.getWorldDirection(new THREE.Vector3()); return -Math.asin(d.y); };
 const lab = (c: ConstructorParameters<typeof Space>[0]) => new Space(c, flat, () => true);
 
+describe('跟隨', () => {
+  it('流光一瞬衝出六公尺，不管往哪個方向，主角都留在畫面裡（直式也是）', () => {
+    for (const aspect of [16 / 9, 9 / 16, 9 / 19.5]) for (let dir = 0; dir < 6.28; dir += 0.52) {
+      const r = rig(aspect), h = new THREE.Vector3(), v = view({ fight: true }); run(r, h, v, 60);
+      for (let i = 0; i < 40; i++) { if (i < 10) h.add(new THREE.Vector3(Math.sin(dir) * 0.6, 0, Math.cos(dir) * 0.6)); r.update(DT, h, i < 10 ? new THREE.Vector3(Math.sin(dir) * 36, 0, Math.cos(dir) * 36) : still, v); const lean = i < 10 ? 0.6 : 0, q = new THREE.Vector3(h.x + Math.sin(dir) * lean, h.y + 0.9, h.z + Math.cos(dir) * lean), d = q.distanceTo(r.cam.position); /* 衝刺姿勢：胸口在腳前六十公分 */ q.project(r.cam); expect(Math.abs(q.x), `寬高比 ${aspect.toFixed(2)} 方向 ${dir.toFixed(2)} 第 ${i} 格`).toBeLessThan(0.95); expect(d).toBeGreaterThan(1.5); }
+    }
+  });
+});
 describe('俯仰', () => {
   it('拖再久也停在範圍內：戶外最多約 41 度，室內約 24 度', () => {
     for (const [zone, R] of [[OPEN, PITCH.out], [ROOM, PITCH.in]] as const) { const r = rig(), h = new THREE.Vector3(), v = view({ zone }); run(r, h, v, 5); r.orbit(0, 9); run(r, h, v); expect(r.pitch).toBeCloseTo(R[1], 5); expect(elev(r)).toBeLessThan(0.76); r.orbit(0, -9); run(r, h, v); expect(r.pitch).toBeCloseTo(R[0], 5); }

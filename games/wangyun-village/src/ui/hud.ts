@@ -18,7 +18,7 @@ export class Hud {
   private skill: HTMLElement; private skRing = h('div.ring.msk.m-ring'); private skIc = h('span'); private skCd = h('b.cd2.shadow'); private skCap = h('div.cap.shadow'); private tonic: HTMLElement; private tnIc = h('span'); private tnCap = h('div.cap.shadow'); private kitKey = '';
   prompt = h('button.prompt.hide'); private mark = h('i.tgt.hide'); private promptKey = '';
   private stickEl: HTMLElement; private stickK = h('div.k.msk.m-blot'); private tbSkill: HTMLElement; private tbTonic: HTMLElement; private tbSwap: HTMLElement; private tbLock: HTMLElement; private tbIc = h('span'); private tbCd = h('i.cd'); private tbName = h('small'); private tbCount = h('small');
-  private calmT = 0; private g!: Game; private v = new THREE.Vector3(); private sig = new Map<HTMLElement, string>();
+  private calmT = 0; /** 正在調息的劍意 */ private wait = ''; private g!: Game; private v = new THREE.Vector3(); private sig = new Map<HTMLElement, string>();
 
   constructor(private data: GameData, ...inside: HTMLElement[]) {
     this.vit = h('div.vit', null, this.hp.el, this.mp.el, this.lv); this.quest = h('div.quest.shadow.hide', null, this.qName, this.qText, this.qWay);
@@ -65,13 +65,14 @@ export class Hud {
   }
   // ---------- 劍意與傷藥 ----------
   private drawKit(g: Game) {
-    const s = g.core.state, b = g.battle, id = s.activeSkill, sk = this.data.skills[id]!, cd = b?.cooldownLeft(id) ?? 0, full = Math.max(0.1, sk.cooldown), t = b?.bestTonic() ?? null, n = t ? (s.inventory[t] ?? 0) : 0, K = HINT[g.input.device], k = `${id}|${t}|${n}`;
-    if (k !== this.kitKey) { this.kitKey = k; this.skIc.replaceChildren(icon(sk.element)); this.skCap.replaceChildren(key(K.skill!), sk.name, h('small', null, `真氣 ${sk.mp}`)); this.tnIc.replaceChildren(...(t ? [icon(this.data.items[t]!.icon)] : [])); this.tnCap.replaceChildren(key(K.drink!), t ? `×${n}` : '無藥'); this.tbIc.replaceChildren(icon(sk.element)); this.tbName.textContent = sk.name; this.tbCount.textContent = t ? `×${n}` : ''; this.tonic.classList.toggle('dim', !t); this.tbTonic.classList.toggle('dim', !t); this.tbSwap.classList.toggle('none', Object.keys(s.skills).length < 2); }
+    const s = g.core.state, b = g.battle, id = s.activeSkill, sk = this.data.skills[id]!, cd = b?.cooldownLeft(id) ?? 0, full = Math.max(0.1, sk.cooldown + (b?.mod('cooldown', id) ?? 0)), t = b?.bestTonic() ?? null, n = t ? (s.inventory[t] ?? 0) : 0, K = HINT[g.input.device], k = `${id}|${t}|${n}`;
+    if (k !== this.kitKey) { this.kitKey = k; this.skIc.replaceChildren(icon(sk.element)); this.skCap.replaceChildren(key(K.skill!), sk.name, h('small', null, `真氣 ${sk.mp}`)); this.tnIc.replaceChildren(...(t ? [icon(this.data.items[t]!.icon)] : [])); this.tnCap.replaceChildren(key(K.drink!), ...(t ? [this.data.items[t]!.name, h('small', null, `×${n}`)] : ['無藥'])); this.tbIc.replaceChildren(icon(sk.element)); this.tbName.textContent = sk.name; this.tbCount.textContent = t ? `×${n}` : ''; this.tonic.classList.toggle('dim', !t); this.tbTonic.classList.toggle('dim', !t); this.tbSwap.classList.toggle('none', Object.keys(s.skills).length < 2); }
     this.skRing.style.setProperty('--k', `${Math.round((1 - cd / full) * 100)}%`); this.tbCd.style.setProperty('--k', `${Math.round(cd / full * 100)}%`); txt(this.skCd, cd > 0.05 ? String(Math.ceil(cd)) : ''); const off = s.mp < sk.mp || cd > 0; this.skill.classList.toggle('dim', off); this.tbSkill.classList.toggle('dim', off);
+    if (this.wait && this.wait === id && cd <= 0) { this.fx('skill', 'ready'); if (b?.inCombat) g.audio.ui('ready'); } this.wait = cd > 0 ? id : '';
     this.tbLock.classList.toggle('none', !b?.foes.some(f => f.state !== 'dead' && f.state !== 'yield' && f.def?.brain !== 'dummy' && Math.hypot(f.x - b.player.x, f.z - b.player.z) < 17));
   }
-  /** 劍意按下去的回應：出手亮一下；冷卻中或真氣不足就搖頭。 */
-  skillFx(k: 'cast' | 'deny') { for (const e of [this.skill, this.tbSkill]) { e.classList.remove('cast', 'deny'); void e.offsetWidth; e.classList.add(k); } }
+  /** 按下去的回應：用出來了亮一下，用不出來就搖頭，調息完了再亮一圈。 */
+  fx(what: 'skill' | 'drink' | 'mp', k: 'cast' | 'deny' | 'ready') { for (const e of { skill: [this.skill, this.tbSkill], drink: [this.tonic, this.tbTonic], mp: [this.mp.el] }[what]) { e.classList.remove('cast', 'deny', 'ready'); void e.offsetWidth; e.classList.add(k); } }
   // ---------- 互動提示 ----------
   /** 一次只有一個提示，寫明按什麼、做什麼。沒有對象時連文字一起清掉，不留一個看得到卻按不動的提示。 */
   private setPrompt(tg: Game['target']) {

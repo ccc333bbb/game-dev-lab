@@ -58,7 +58,9 @@ export type BattleEvent =
   | { type: 'crash'; id: string }
   | { type: 'yield'; id: string; kind: string } | { type: 'duel_lost'; id: string }
   | { type: 'shoot'; pid: number; move: string } | { type: 'hazard'; hid: number; move: string }
-  | { type: 'no_mp' } | { type: 'cooldown' } | { type: 'player_down' };
+  /** 按了卻沒用出來，都要說得出原因：真氣不夠、還在調息、沒帶藥、不需要喝。 */
+  | { type: 'no_mp'; skill: string; need: number } | { type: 'cooldown'; skill: string; left: number } | { type: 'no_tonic'; full: boolean }
+  | { type: 'player_down' };
 
 export interface BattleOptions { zone: string; space: Space; seed: number; onlyDuel?: string }
 const angDiff = (a: number, b: number) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -155,6 +157,7 @@ export class Battle {
     if (input.lock !== undefined) this.lock = input.lock;
     if (this.lock) { const t = this.find(this.lock); if (!t || t.state === 'dead' || t.state === 'yield') this.lock = null; }
     for (const act of ['light', 'heavy', 'dodge', 'skill', 'drink'] as const) if (input[act]) this.buffer = { act, at: this.frame };
+    if (this.buffer && p.state === 'hurt' && (this.buffer.act === 'dodge' || this.buffer.act === 'skill')) this.buffer.at = this.frame; // 挨打時按下的閃避與劍意留到能動的那一刻，不會白按
     if (this.buffer && this.frame - this.buffer.at > BUFFER_FRAMES) this.buffer = null;
     if (p.freeze > 0) { p.freeze--; p.vx = p.vz = 0; return; }
     if (p.state === 'dead') { p.t++; return; }
@@ -191,8 +194,8 @@ export class Battle {
       }
       if (b.act === 'skill' && canCancel('skill')) {
         this.buffer = null; const id = this.core.state.activeSkill, sk = this.core.data.skills[id]!;
-        if (this.cooldownLeft(id) > 0) { this.events.push({ type: 'cooldown' }); return; }
-        if (this.core.state.mp < sk.mp) { this.events.push({ type: 'no_mp' }); return; }
+        if (this.cooldownLeft(id) > 0) { this.events.push({ type: 'cooldown', skill: id, left: this.cooldownLeft(id) }); return; }
+        if (this.core.state.mp < sk.mp) { this.events.push({ type: 'no_mp', skill: id, need: sk.mp }); return; }
         this.core.dispatch({ type: 'mp', by: -sk.mp });
         this.cooldowns[id] = this.frame + Math.round((sk.cooldown + this.mod('cooldown')) * HZ);
         this.aim(input, 9); this.begin(p, sk.move, Math.max(4, this.core.data.moves[sk.move]!.startup + this.mod('startup'))); return;
@@ -209,7 +212,8 @@ export class Battle {
         this.aim(input, 4.2); this.begin(p, move); return;
       }
       if (b.act === 'drink' && s === 'free') {
-        this.buffer = null; const item = this.bestTonic(); if (item) { this.set(p, 'drink'); p.brain.item = item; this.events.push({ type: 'drink', id: p.id }); } return;
+        this.buffer = null; const item = this.bestTonic(); if (!item || !this.helps(item)) { this.events.push({ type: 'no_tonic', full: !!item }); return; }
+        this.set(p, 'drink'); p.brain.item = item; this.events.push({ type: 'drink', id: p.id }); return;
       }
     }
     if (input.guard) {
@@ -222,12 +226,14 @@ export class Battle {
   }
   private comboFrom: string | null = null; private comboAt = -99;
   private remember(p: Actor): void { this.comboFrom = p.move?.next ?? null; this.comboAt = this.frame; }
+  /** 快捷鍵會喝哪一帖：補體力的裡面挑分量最接近缺口的；體力滿了就改挑補真氣的。 */
   bestTonic(): string | null {
-    const inv = this.core.state.inventory, need = this.core.stats.hp - this.core.state.hp;
-    const list = Object.keys(inv).filter(i => this.core.data.items[i]?.kind === 'consumable' && this.core.data.items[i]!.heal)
-      .sort((a, b) => Math.abs((this.core.data.items[a]!.heal ?? 0) - need) - Math.abs((this.core.data.items[b]!.heal ?? 0) - need));
-    return list[0] ?? null;
+    const s = this.core.state, D = this.core.data.items, st = this.core.stats, k = s.hp < st.hp ? 'heal' : 'mp', need = k === 'heal' ? st.hp - s.hp : st.mp - s.mp;
+    const all = Object.keys(s.inventory).filter(i => D[i]?.kind === 'consumable' && D[i]!.heal), some = all.filter(i => D[i]![k]), gap = (i: string) => Math.abs((D[i]![k] ?? 0) - need);
+    return (some.length ? some : all).sort((a, b) => gap(a) - gap(b))[0] ?? null;
   }
+  /** 現在喝下去有沒有用。什麼都不缺還喝，等於把藥倒掉。 */
+  private helps(item: string): boolean { const it = this.core.data.items[item]!, s = this.core.state, st = this.core.stats; return (!!it.heal && s.hp < st.hp) || (!!it.mp && s.mp < st.mp); }
   mod(key: string, id = this.core.state.activeSkill): number {
     const lv = this.core.state.skills[id] ?? 1; let v = 0;
     for (const r of this.core.data.skills[id]!.ranks.slice(0, lv - 1)) v += r.mods[key] ?? 0; return v;
@@ -308,12 +314,15 @@ export class Battle {
       this.events.push({ type: 'swing', id: a.id, move: a.moveId! });
       const sh = m.shape; if (sh.type === 'projectile') this.shoot(a, m, sh); else if (sh.type === 'zone') this.placeHazard(a, m, sh);
     }
-    if (a.t > a.startup && a.t <= end && m.shape.type !== 'projectile' && m.shape.type !== 'zone' && a.moveId !== 'skill_water')
+    // 穿身的招（流光）人一衝出去就算數：位移比判定早四格起步，只等判定幀的話，貼身的敵人在那之前就被越過去了，永遠打不到
+    const live = m.lunge && m.iframes ? a.startup - 4 : a.startup;
+    if (a.t > live && a.t <= end && m.shape.type !== 'projectile' && m.shape.type !== 'zone' && a.moveId !== 'skill_water')
       for (const v of foe ? [this.player] : this.foes) if (!a.hitSet.has(v.id) && v.state !== 'dead' && v.state !== 'yield' && this.inShape(a, m.shape, v)) { a.hitSet.add(v.id); this.resolve(a, v, m); }
+    if (a.t === end + 1 && a.moveId === 'skill_wind') this.noteSkillEnd(); // 人一穿過去就算數，收招被下一劍取消也不會落空
     if (a.t >= end + m.recovery) {
       const next = m.next, brain = a.brain;
       if (foe && next && brain.chain > 0) { brain.chain--; this.begin(a, next); return; }
-      if (!foe) { this.remember(a); if (a.moveId === 'skill_wind') this.noteSkillEnd(); }
+      if (!foe) this.remember(a);
       this.set(a, 'free'); if (foe) brain.rest = this.frame + 24 + Math.floor(nextRandom(this.rng) * 40);
     }
   }
@@ -362,7 +371,7 @@ export class Battle {
       if (v.poise <= 0) { v.poise = 0; v.stun = 62; this.set(v, 'stagger'); this.events.push({ type: 'break', id: v.id }); }
       return;
     }
-    if (v.team === 'foe' && v.state === 'guard' && facing && m.guardable && m.poise < 25) {
+    if (v.team === 'foe' && v.state === 'guard' && facing && m.guardable && m.poise < 25 && m.scale !== 'ling') { // 劍意花了真氣，不會被一把架住就白放
       this.events.push({ type: 'block', id: v.id, by, x: (ax + v.x) / 2, z: (az + v.z) / 2 }); v.freeze = 3; if (a) a.freeze = 4; this.hurtPoise(v, m.poise * 0.8); return;
     }
     this.damage(a, v, m, by, from);
