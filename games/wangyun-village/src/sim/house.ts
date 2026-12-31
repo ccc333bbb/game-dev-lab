@@ -38,8 +38,8 @@ const SHED: Record<string, (b: Building) => [number, number][]> = { smithy: b =>
 
 /** 牆、台基邊緣與門前陳設的碰撞體。矮台基踩得上去，只有牆擋人；祠堂的高台基整圈擋住，只留台階。 */
 export function houseColliders(b: Building): Collider[] {
-  const f = frameOf(b), c = Math.cos(b.rot), s = Math.sin(b.rot), at = (u: number, v: number): [number, number] => [b.x + u * c + v * s, b.z - u * s + v * c], out: Collider[] = [], box = (u: number, v: number, w: number, d: number, h: number) => { const [x, z] = at(u, v); out.push({ box: [x, z, w, d], rot: b.rot, h }); };
-  box(0, 0, b.w + 0.12, b.d + 0.12, 3.2 * b.floors + 2);
+  const f = frameOf(b), c = Math.cos(b.rot), s = Math.sin(b.rot), at = (u: number, v: number): [number, number] => [b.x + u * c + v * s, b.z - u * s + v * c], out: Collider[] = [], box = (u: number, v: number, w: number, d: number, h: number, wall = false) => { const [x, z] = at(u, v); out.push({ box: [x, z, w, d], rot: b.rot, h, ...(wall ? { wall } : {}) }); };
+  box(0, 0, b.w + 0.12, b.d + 0.12, 3.2 * b.floors + 2, true);
   if (f.tall) {
     const hw = b.w / 2 + LEDGE.side, gap = f.stepW / 2 + 0.03; box(0, -LEDGE.side / 2, hw * 2, b.d + LEDGE.side, f.P);
     for (const q of [-1, 1]) { box(q * (gap + hw) / 2, b.d / 2 + LEDGE.front / 2, hw - gap, LEDGE.front, f.P); box(q * (f.stepW / 2 + 0.16), b.d / 2 + LEDGE.front + 0.9, 0.26, 1.9, f.P * 0.8); }

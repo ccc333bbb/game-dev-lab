@@ -1,21 +1,35 @@
-// 第三人稱相機：環繞、鎖定取景、遮擋回拉、室內夾在房內、震動、過場機位。
+// 第三人稱相機：環繞、鎖定取景、遮擋、對話與過場機位、震動。
+// 規矩：俯仰只改角度，不改距離；只有實牆、大石與山壁會把鏡頭推近，柱子、樹幹、家具交給 see.ts 淡出。
 import * as THREE from 'three';
 import type { Zone } from '../data/schema.ts';
 import type { Space } from '../sim/space.ts';
 import { steer } from '../sim/steer.ts';
 
 export type Mode = 'follow' | 'talk' | 'shot' | 'doll';
-const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
+/** 平時俯仰的範圍（弧度，正值是由上往下看）。拖到底也只有四十度出頭，不會翻到頭頂。 */
+export const PITCH: Record<'out' | 'in', readonly [number, number]> = { out: [-0.14, 0.72], in: [-0.08, 0.42] };
+/** 鏡頭到主角的距離：滾輪可調的範圍、室內的上限、戶外背後是牆時最近貼到多近。 */
+export const DIST = { min: 2.6, max: 7, start: 4.4, room: 3.2, near: 1.05 };
+/** 背後是陡坡時鏡頭會自己抬高，連同玩家的俯仰最多到這個角度。 */
+const STEEP = 0.95, LIFTS = [0, 0.12, 0.24, 0.36, 0.48, 0.6];
+/** 室內的牆背面不畫，鏡頭可以退到牆外看進來：小房間裡也能維持固定距離。 */
+export const OUTSIDE = 1.7;
+/** 山壁的背面同樣不畫：貼著峭壁時鏡頭可以退進岩壁裡這麼深，不必擠到主角臉上。 */
+const SINK = 1.5;
+const cl = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, smooth = THREE.MathUtils.smoothstep;
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** 機位是照橫式定的；直式照搬會切掉兩側的人物，把視野放寬到至少看得見原本一半的寬度。 */
 const wider = (fov: number, aspect: number) => 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.max(1, 0.72 / aspect)) * 180 / Math.PI;
+export interface View { lock: THREE.Vector3 | null; space: Space | null; ground: (x: number, z: number) => number; zone: Pick<Zone, 'kind' | 'bounds'>; fight: boolean; auto: boolean; height?: number }
+/** 從主角指向鏡頭的方向。 */
+const aim = (yaw: number, pitch: number) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 export class Rig {
-  yaw = Math.PI / 2; pitch = 0.16; dist = 4.4; wantDist = 4.4; mode: Mode = 'follow'; target = new THREE.Vector3(); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private sh = 0; private seed = 0; private kick = new THREE.Vector3(); fov = 50; private fovK = 0; private snap = true; private near = 1; private room = 9; shake01 = 1;
+  yaw = Math.PI / 2; pitch = 0.16; /** 玩家用滾輪選的距離。 */ wantDist = DIST.start; mode: Mode = 'follow'; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private sh = 0; private seed = 0; private kick = new THREE.Vector3(); fov = 50; private fovK = 0; private snap = true; private near = 1; private room = 9; shake01 = 1; private range = PITCH.out;
   shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number; eye2?: THREE.Vector3; look2?: THREE.Vector3; dur: number; t: number } | null = null; talk: { a: THREE.Vector3; b: THREE.Vector3; speaker: 'a' | 'b' } | null = null; private side = 1; private idle = 9;
   constructor(public cam: THREE.PerspectiveCamera) {}
   /** 玩家轉動視角（弧度）。 */
-  orbit(dx: number, dy: number) { this.yaw -= dx; this.pitch = cl(this.pitch + dy, -0.42, 1.05); this.idle = 0; }
-  zoom(d: number) { this.wantDist = cl(this.wantDist * (1 + d), 2.4, 8); }
+  orbit(dx: number, dy: number) { this.yaw -= dx; this.pitch = cl(this.pitch + dy, this.range[0], this.range[1]); this.idle = 0; }
+  zoom(d: number) { this.wantDist = cl(this.wantDist * (1 + d), DIST.min, DIST.max); }
   shake(k: number, dx = 0, dz = 0) { this.sh = Math.min(1, this.sh + k * this.shake01); this.kick.x += dx * k * 0.10 * this.shake01; this.kick.z += dz * k * 0.10 * this.shake01; }
   punch(k: number) { this.fovK = Math.max(this.fovK, k); }
   cut() { this.snap = true; }
@@ -34,30 +48,65 @@ export class Rig {
     if (this.tallView) { let bs = -1e9; for (const s of [1, -1]) { let v = 0; for (const [q, p, w] of [[b, a, 2], [a, b, 1]] as const) { const [e] = this.upright(q, p, s); if (space) v += (space.raycast(q.x, q.z, e.x, e.z, 0.16, 1.2) - 1) * 4 * w; if (this.veiled(e, q)) v -= 3 * w; if (q === b) v -= Math.abs(angDiff(this.yaw, Math.atan2(e.x - b.x, e.z - b.z))) * 0.3; } if (v > bs) { bs = v; this.side = s; } } }
     else {let bs = -1e9; for (const s of [1, -1]) for (const [back, off] of [[0.30, 0.68], [0.05, 0.95], [1.15, 1.02], [0.7, 1.2], [1.5, 0.75], [3, -0.75], [3, 0.2]] as const) { let v = back === 0.30 ? 0.9 : back === 0.05 ? 0.5 : back > 2 ? (Math.abs(a.y - b.y) > 0.2 ? 1.2 : -0.6) : 0; for (const onB of [true, false]) { const [e] = this.frameOf(onB, s, back, off, a, b), t = onB ? b : a, w = onB ? 2 : 1; if (space) v += (space.raycast(t.x, t.z, e.x, e.z, 0.16, 1.2) - 1) * 4 * w; if (this.veiled(e, t)) v -= 3 * w; if (onB) v -= Math.abs(angDiff(this.yaw, Math.atan2(e.x - b.x, e.z - b.z))) * 0.3; } if (v > bs) { bs = v; this.side = s; this.back = back; this.off = off; } } }
     this.talk = { a: a.clone(), b: b.clone(), speaker: 'b' }; this.mode = 'talk'; }
-  update(dt: number, hero: THREE.Vector3, vel: THREE.Vector3, o: { lock: THREE.Vector3 | null; space: Space | null; ground: (x: number, z: number) => number; zone: Zone; fight: boolean; auto: boolean; height?: number }) {
+  update(dt: number, hero: THREE.Vector3, vel: THREE.Vector3, o: View) {
     const indoor = o.zone.kind === 'interior'; let eye = new THREE.Vector3(), look = new THREE.Vector3(), fov = this.fov, rate = 14; this.idle += dt;
     if (this.mode === 'shot' && this.shot) { const s = this.shot; s.t += dt; const k0 = cl(s.t / Math.max(0.01, s.dur), 0, 1), k = k0 * k0 * (3 - 2 * k0); eye.copy(s.eye); look.copy(s.look); if (s.eye2) eye.lerp(s.eye2, k); if (s.look2) look.lerp(s.look2, k); fov = wider(s.fov, this.cam.aspect); this.pos.copy(eye); this.look.copy(look); }
     else if (this.mode === 'talk' && this.talk) {
       const { a, b, speaker } = this.talk, onB = speaker === 'b', tall = this.tallView; [eye, look] = tall ? this.upright(onB ? b : a, onB ? a : b, this.side) : this.frameOf(onB, this.side, this.back, this.off, a, b); fov = tall ? 44 : this.back > 2 ? 36 : 31; rate = 5; if (o.space) { const from = onB === tall ? b : a, k = o.space.raycast(from.x, from.z, eye.x, eye.z, 0.12, 1.2); if (k < 1) { eye.x = from.x + (eye.x - from.x) * k; eye.z = from.z + (eye.z - from.z) * k; } } this.clampRoom(eye, o, indoor); this.ease(eye, look, dt, rate);
     } else {
-      const h = (o.height ?? 1.7), lk = o.lock; if (lk) { const dx = lk.x - hero.x, dz = lk.z - hero.z, d = Math.hypot(dx, dz), base0 = Math.atan2(-dx, -dz), cur = angDiff(base0, this.yaw); /* 斜後方取景，越近讓得越開，主角才不會擋住對手；往現在比較靠近的那側讓 */ this.hold -= dt; if (cur * this.ls < -0.2 && this.hold <= 0) this.ls = -this.ls; this.facing = base0; const o1 = cl(1.16 - d * 0.17, 0.24, 0.94), off = (w: boolean) => w ? 1.2 : o1;
-        if (o.space && !indoor) { /* 背後是山壁：與其貼到主角臉上，不如繞到另一側，或轉到兩人的側面 */
-          const sp = o.space, clear = (y: number) => { const p = this.pitch + 0.28, dx = Math.sin(y) * Math.cos(p) * this.wantDist, dz = Math.cos(y) * Math.cos(p) * this.wantDist, dy = Math.sin(p) * this.wantDist; let k = sp.raycast(hero.x, hero.z, hero.x + dx, hero.z + dz, 0.24, 1.7); for (let i = 1; i <= 6; i++) if (hero.y + 1.15 + dy * i / 6 < o.ground(hero.x + dx * i / 6, hero.z + dz * i / 6) + 0.35) { k = Math.min(k, (i - 1) / 6); break; } return k; };
-          const now = clear(base0 + off(this.wide) * this.ls); this.stuck = now < 0.6 ? this.stuck + dt : 0;
-          if (this.stuck > 0.15) { let best = now + 0.15, bl = this.ls, bw = this.wide; for (const l of [this.ls, -this.ls]) for (const w of [false, true]) { const k = clear(base0 + off(w) * l); if (k > best) { best = k; bl = l; bw = w; } } this.ls = bl; this.wide = bw; this.hold = 1.5; this.stuck = 0; }
-          else if (this.wide && this.hold <= 0 && clear(base0 + o1 * this.ls) > 0.9) this.wide = false;
-        }
-        const want = base0 + off(this.wide) * this.ls; const da = angDiff(this.yaw, want); if (Math.abs(da) > 0.1) this.yaw += da * (1 - Math.exp(-dt * 4.2)); this.pitch = damp(this.pitch, cl(0.36 - d * 0.012, 0.18, 0.36), 2.4, dt); this.wantDist = damp(this.wantDist, cl(4.7 + d * 0.16, 4.7, 6.6), 2, dt); }
-      else this.facing = null; if (!lk && o.auto && this.idle > 1.6 && vel.length() > 1.2) { const want = Math.atan2(-vel.x, -vel.z), da = angDiff(this.yaw, want); if (Math.abs(da) < 2.4) this.yaw += da * (1 - Math.exp(-dt * 0.9)); }
-      const base = indoor ? Math.min(3.1, this.wantDist) : this.wantDist, t = hero.clone(); t.y += h * (lk ? 0.66 : 0.86); if (lk) { const m = lk.clone(); m.y += 0.9; t.lerp(m, 0.24); } const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); /* 背後沒有空間時改成越肩：人往左讓、鏡頭略抬，前方才看得見 */ const tight = cl((1 - this.room / 2.5) / 0.55, 0, 1); t.y += 0.16 * tight; t.addScaledVector(right, ((indoor ? 0.22 : 0.36) + 0.46 * tight) * (lk ? 0.4 : 1)); const aim = (p: number) => new THREE.Vector3(Math.sin(this.yaw) * Math.cos(p), Math.sin(p), Math.cos(this.yaw) * Math.cos(p)); let dir = aim(this.pitch + this.lift), k = 1;
-      if (o.space) { const e = t.clone().addScaledVector(dir, base); k = o.space.raycast(t.x, t.z, e.x, e.z, 0.24, 1.7); }
-      const rise = (d: THREE.Vector3) => { for (let i = 1; i <= 8; i++) { const q = i / 8; if (q > k) break; const p = t.clone().addScaledVector(d, base * q); if (p.y < o.ground(p.x, p.z) + 0.35) return Math.max(0.16, (i - 1) / 8); } return k; };
-      if (!indoor) { /* 背後是上坡：先把鏡頭抬高越過坡面，真的抬不過去才拉近，腳才不會出鏡 */ let up = 0; for (const a of [0, 0.14, 0.28, 0.42, 0.56]) { up = a; if (rise(aim(this.pitch + a)) >= Math.min(k, 0.98)) break; } this.lift = damp(this.lift, up, up > this.lift ? 6 : 1.6, this.snap ? 9 : dt); dir = aim(this.pitch + this.lift); } else this.lift = 0;
-      k = rise(dir);
-      this.near = k < this.near || this.snap ? k : damp(this.near, k, 2.6, dt); eye.copy(t).addScaledVector(dir, Math.max(0.9, base * this.near)); eye.y = Math.max(eye.y, o.ground(eye.x, eye.z) + 0.35); this.clampRoom(eye, o, indoor); this.room = damp(this.room, eye.distanceTo(t), this.snap ? 1e3 : 5, dt + 1e-3); look.copy(t); look.y += this.near < 0.45 ? 0.12 : 0; if (indoor) fov += 6; this.ease(eye, look, dt, o.fight ? 11 : 13);
+      [eye, look] = this.follow(dt, hero, vel, o, indoor); if (indoor) fov += 6;
+      /* 從對話切回來：帶著剛才的機位慢慢歸零，平時轉動視角則不拖泥帶水 */ if (this.was !== 'follow' && !this.snap && this.pos.distanceTo(eye) < 14) { this.offP.copy(this.pos).sub(eye); this.offL.copy(this.look).sub(look); } if (this.snap) { this.offP.set(0, 0, 0); this.offL.set(0, 0, 0); }
+      this.offP.multiplyScalar(Math.exp(-dt * 7)); this.offL.multiplyScalar(Math.exp(-dt * 8)); this.pos.copy(eye).add(this.offP); this.look.copy(look).add(this.offL);
     }
-    this.sh = Math.max(0, this.sh - dt * 2.6); this.fovK = Math.max(0, this.fovK - dt * 4.5); this.kick.multiplyScalar(Math.exp(-dt * 9)); this.seed += dt * 34; const s2 = this.sh * this.sh, n = (i: number) => Math.sin(this.seed * (1 + i * 0.31) + i * 7.7) * Math.cos(this.seed * 0.73 + i * 3.1); const c = this.cam; c.position.copy(this.pos).add(this.kick); c.position.x += n(1) * s2 * 0.16; c.position.y += n(2) * s2 * 0.14; c.lookAt(this.look.x + n(3) * s2 * 0.12, this.look.y + n(4) * s2 * 0.12, this.look.z); c.rotateZ(n(5) * s2 * 0.03); const f = fov - this.fovK * 5; if (Math.abs(c.fov - f) > 0.01) { c.fov = this.snap ? f : damp(c.fov, f, 9, dt); c.updateProjectionMatrix(); } this.snap = false; c.updateMatrixWorld();
+    this.was = this.mode; this.sh = Math.max(0, this.sh - dt * 2.6); this.fovK = Math.max(0, this.fovK - dt * 4.5); this.kick.multiplyScalar(Math.exp(-dt * 9)); this.seed += dt * 34; const s2 = this.sh * this.sh, n = (i: number) => Math.sin(this.seed * (1 + i * 0.31) + i * 7.7) * Math.cos(this.seed * 0.73 + i * 3.1); const c = this.cam; c.position.copy(this.pos).add(this.kick); c.position.x += n(1) * s2 * 0.16; c.position.y += n(2) * s2 * 0.14; c.lookAt(this.look.x + n(3) * s2 * 0.12, this.look.y + n(4) * s2 * 0.12, this.look.z); c.rotateZ(n(5) * s2 * 0.03); const f = fov - this.fovK * 5; if (Math.abs(c.fov - f) > 0.01) { c.fov = this.snap ? f : damp(c.fov, f, 9, dt); c.updateProjectionMatrix(); } this.snap = false; c.updateMatrixWorld();
   }
-  private clampRoom(e: THREE.Vector3, o: { zone: Zone }, indoor: boolean) { if (!indoor) return; const [x0, z0, x1, z1] = o.zone.bounds; e.x = cl(e.x, x0 + 0.04, x1 - 0.04); e.z = cl(e.z, z0 + 0.04, z1 + 0.06); e.y = cl(e.y, 0.4, 2.75); }
+  private was: Mode = 'follow'; private offP = new THREE.Vector3(); private offL = new THREE.Vector3();
+  /** 平滑後的水平角、俯仰、距離、注視點。分開平滑，甩得再快鏡頭也沿著圓弧走，不會抄近路忽遠忽近。 */
+  private sy = Math.PI / 2; private sp = 0.16; private sd = DIST.start; private at = new THREE.Vector3(); private lead = new THREE.Vector3(); private lockK = 0; private foe = new THREE.Vector3();
+  private follow(dt: number, hero: THREE.Vector3, vel: THREE.Vector3, o: View, indoor: boolean): [THREE.Vector3, THREE.Vector3] {
+    const R = indoor ? PITCH.in : PITCH.out, ex = (l: number) => (this.snap ? 1 : 1 - Math.exp(-dt * l)), h = o.height ?? 1.7, lk = o.lock; this.range = R; let far = Math.min(this.wantDist, indoor ? DIST.room : DIST.max);
+    if (lk) far = this.duel(dt, hero, lk, o, indoor); else { this.facing = null; if (o.auto && this.idle > 1.6 && vel.length() > 1.2) { const da = angDiff(this.yaw, Math.atan2(-vel.x, -vel.z)); if (Math.abs(da) < 2.4) this.yaw += da * (1 - Math.exp(-dt * 0.9)); } }
+    this.sy += angDiff(this.sy, this.yaw) * ex(28); this.sp += (cl(this.pitch, R[0], R[1]) - this.sp) * ex(28); this.sd += (far - this.sd) * ex(lk ? 2.4 : 6);
+    // 注視點：水平跟得緊、上下跟得鬆；跑動時往前多看一點，交手時不加，免得閃避時晃
+    this.lockK = this.snap ? +!!lk : damp(this.lockK, lk ? 1 : 0, 6, dt); if (lk) this.foe.copy(lk).setY(lk.y + 0.9); const run = lk || o.fight || indoor || vel.length() > 7 ? 0 : 0.17; this.lead.x += (vel.x * run - this.lead.x) * ex(3); this.lead.z += (vel.z * run - this.lead.z) * ex(3);
+    const K = this.lockK, t = new THREE.Vector3(hero.x + this.lead.x, hero.y + h * (0.86 - 0.2 * K), hero.z + this.lead.z); if (K > 0.001) t.lerp(this.foe, 0.24 * K); const kh = this.at.distanceTo(t) > 6 ? 1 : ex(13); this.at.x += (t.x - this.at.x) * kh; this.at.z += (t.z - this.at.z) * kh; this.at.y += (t.y - this.at.y) * (kh === 1 ? 1 : ex(9));
+    // 主角略偏左，看得到前方；背後沒有空間時再往旁邊讓一些、鏡頭略抬。直式畫面窄，偏得少
+    const tight = cl((1 - this.room / 2.5) / 0.55, 0, 1), rx = Math.cos(this.sy), rz = -Math.sin(this.sy), a = this.at; let side = ((indoor ? 0.22 : 0.36) + 0.46 * tight) * (1 - 0.6 * K) * cl(this.cam.aspect / 1.2, 0.35, 1); side = Math.min(side, 0.45 * this.room * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect); /* 鏡頭貼得近時別把主角推到畫面邊上 */
+    if (!indoor) { if (o.space) side = Math.max(0, Math.min(side, (side + 0.3) * o.space.sight(a.x, a.y, a.z, a.x + rx * (side + 0.3), a.y, a.z + rz * (side + 0.3), 0) - 0.3)); while (side > 0 && o.ground(a.x + rx * (side + 0.2), a.z + rz * (side + 0.2)) > a.y - 0.2) side = Math.max(0, side - 0.08); } /* 旁邊就是牆或山壁：注視點不能跑進去 */ side = this.beside = this.snap ? side : damp(this.beside, side, side < this.beside ? 14 : 4, dt);
+    const p = new THREE.Vector3(a.x + rx * side, a.y + 0.16 * tight, a.z + rz * side), D = this.sd; let k = 1, sunk = 0;
+    if (indoor) {
+      /* 正對著牆退出去看不出破綻；斜著退，畫面旁邊會露出屋外的黑。越斜就越往屋裡平移，視線方向不變，只是主角偏向靠牆那一側 */
+      const d = aim(this.sy, this.sp), flat = Math.hypot(d.x, d.z), [x0, z0, x1, z1] = o.zone.bounds, w = Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect, s = w / Math.hypot(1, w); this.lift = 0;
+      const inside = (at: number, q: number, lo: number, hi: number) => { const out = q > 0 ? at + q * D - hi : lo - at - q * D, over = out - OUTSIDE * smooth(Math.abs(q) / flat, s * 0.72, s * 1.15); return over > 0 ? at - Math.sign(q) * over : at; }; p.x = inside(p.x, d.x, x0, x1); p.z = inside(p.z, d.z, z0, z1);
+    }
+    else {
+      // 背後是上坡：先抬高越過坡面；怎麼抬都過不去就挑看得最遠的角度，再拉近
+      let up = 0, bs = -1; for (const q of LIFTS) { if (q && this.sp + q > STEEP) break; const r = this.reach(p, this.sy, this.sp + q, D, o), clear = r >= 0.98 || r >= this.wallAt - 0.02, v = r - q * 0.3; if (clear) { up = q; break; } if (v > bs) { bs = v; up = q; } }
+      this.lift = this.snap ? up : damp(this.lift, up, up > this.lift ? 6 : 1.6, dt); const pt = this.sp + this.lift; k = this.reach(p, this.sy, pt, D, o); sunk = this.sunk;
+      /* 兩側各探兩條：快轉到牆邊時提早開始靠近，不會忽然跳進去 */ for (const q of [0.11, 0.22]) for (const s of [-1, 1]) k = Math.min(k, this.reach(p, this.sy + q * s, pt, D, o) + q * 3.2);
+    }
+    this.near = this.snap ? k : k < this.near ? this.near + (k - this.near) * ex(20) : damp(this.near, k, 2.4, dt); const len = Math.max(DIST.near, D * this.near), eye = p.clone().addScaledVector(aim(this.sy, this.sp + this.lift), len);
+    eye.y = Math.max(eye.y, indoor ? 0.4 : sunk > 0.05 ? hero.y + 0.6 : o.ground(eye.x, eye.z) + 0.35); this.room = this.snap ? len : damp(this.room, len, 5, dt); return [eye, p];
+  }
+  /** 從注視點朝 (水平角, 俯仰) 退 D 公尺，碰到實牆、大石或地面前能退多遠（0..1）。陡壁可以再退進去一段。 */
+  private reach(p: THREE.Vector3, yaw: number, pitch: number, D: number, o: View): number {
+    const d = aim(yaw, pitch).multiplyScalar(D), G = o.ground, top = (this.wallAt = o.space ? o.space.sight(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, 0.24) : 1), low = (q: number) => p.y + d.y * q < G(p.x + d.x * q, p.z + d.z * q) + 0.35; this.sunk = 0;
+    for (let i = 1, a = 0; i <= 10; i++) { const q = Math.min(top, i / 10); if (low(q)) { let b = q; for (let j = 0; j < 4; j++) { const m = (a + b) / 2; if (low(m)) b = m; else a = m; } const x = p.x + d.x * b, z = p.z + d.z * b, g = Math.hypot(G(x + 0.4, z) - G(x - 0.4, z), G(x, z + 0.4) - G(x, z - 0.4)) / 0.8; this.sunk = Math.min(top - a, SINK / D) * smooth(g, 0.9, 1.7) * D; return a + this.sunk / D; } if (q >= top) break; a = q; } return top;
+  }
+  private sunk = 0; private beside = 0.36;
+  private wallAt = 1;
+  /** 鎖定對手：斜後方取景，越近讓得越開，主角才不會擋住對手。回傳想要的距離。 */
+  private duel(dt: number, hero: THREE.Vector3, lk: THREE.Vector3, o: View, indoor: boolean): number {
+    const dx = lk.x - hero.x, dz = lk.z - hero.z, d = Math.hypot(dx, dz), base = Math.atan2(-dx, -dz), cur = angDiff(base, this.yaw), slim = cl(this.cam.aspect / 1.3, 0.5, 1), o1 = cl(1.0 - d * 0.13, 0.24, 0.76) * slim, off = (w: boolean) => (w ? 1.2 * slim : o1), far = cl(4.7 + d * 0.16, 4.7, 6.6); this.facing = base;
+    /* 往現在比較靠近的那側讓 */ this.hold -= dt; if (cur * this.ls < -0.2 && this.hold <= 0) this.ls = -this.ls;
+    if (!indoor) { /* 背後是山壁：與其貼到主角臉上，不如繞到另一側，或轉到兩人的側面 */
+      const p = new THREE.Vector3(hero.x, hero.y + 1.15, hero.z), clear = (y: number) => this.reach(p, y, this.pitch + 0.2, far, o), now = clear(base + off(this.wide) * this.ls); this.stuck = now < 0.6 ? this.stuck + dt : 0;
+      if (this.stuck > 0.15) { let best = now + 0.15, bl = this.ls, bw = this.wide; for (const l of [this.ls, -this.ls]) for (const w of [false, true]) { const k = clear(base + off(w) * l); if (k > best) { best = k; bl = l; bw = w; } } this.ls = bl; this.wide = bw; this.hold = 1.5; this.stuck = 0; }
+      else if (this.wide && this.hold <= 0 && clear(base + o1 * this.ls) > 0.9) this.wide = false;
+    }
+    const da = angDiff(this.yaw, base + off(this.wide) * this.ls); if (Math.abs(da) > 0.1) this.yaw += da * (1 - Math.exp(-dt * 4.2)); this.pitch = damp(this.pitch, cl(0.36 - d * 0.012, 0.18, 0.36), 2.4, dt); return far;
+  }
+  /** 對話機位留在屋裡。 */
+  private clampRoom(e: THREE.Vector3, o: View, indoor: boolean) { if (!indoor) return; const [x0, z0, x1, z1] = o.zone.bounds; e.x = cl(e.x, x0 + 0.04, x1 - 0.04); e.z = cl(e.z, z0 + 0.04, z1 + 0.06); e.y = cl(e.y, 0.4, 2.75); }
   private ease(eye: THREE.Vector3, look: THREE.Vector3, dt: number, rate: number) { if (this.snap || this.pos.distanceTo(eye) > 14) { this.pos.copy(eye); this.look.copy(look); return; } const k = 1 - Math.exp(-dt * rate); this.pos.lerp(eye, k); this.look.lerp(look, Math.min(1, k * 1.25)); }
 }

@@ -83,7 +83,8 @@ export function doorView(z: number, up = 0): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.4).rotateY(Math.PI).translate(0, 2.2, z), new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }', fragmentShader: /* glsl */`${NOISE}
 varying vec3 vP; uniform vec3 uFogCol,uFogSun,uEye,uSunCol; uniform float uLamp,uUp,uWet;
 float roof(vec2 p,float x0,float w,float y,float h){ float q=abs(p.x-x0)/w; float e=y+h*(1.-pow(min(q,1.),.72))+.35*smoothstep(.75,1.,q); return step(q,1.)*smoothstep(.03,-.03,p.y-e)*step(y-.12-.0,p.y); }
-void main(){ vec3 E=uEye+vec3(0.,uUp,0.),P=vP+vec3(0.,uUp,0.),d=normalize(P-E); float dz=max(d.z,.02); vec3 fog=mix(uFogCol,uFogSun,.35); vec3 c=mix(fog*1.08,fog*.86,smoothstep(0.,.55,d.y));
+void main(){ { /* 只從門洞看得到：鏡頭退到牆外時，不能從旁邊露出這塊景片 */ float q_=(z0_-uEye.z)/(vP.z-uEye.z); if(uEye.z>z0_-.02||abs(uEye.x+(vP.x-uEye.x)*q_)>1.55) discard; }
+  vec3 E=uEye+vec3(0.,uUp,0.),P=vP+vec3(0.,uUp,0.),d=normalize(P-E); float dz=max(d.z,.02); vec3 fog=mix(uFogCol,uFogSun,.35); vec3 c=mix(fog*1.08,fog*.86,smoothstep(0.,.55,d.y));
   float night=uLamp, dayK=mix(.62,.10,night);
   { vec2 h=(E+d*(90./dz)).xy; float r=18.+9.*fbm3(vec2(h.x*.02,2.))*2.+4.*vn(vec2(h.x*.09,5.)); c=mix(c,fog*vec3(.72,.80,.88),smoothstep(1.5,-1.5,h.y-r)*.55); }
   { vec2 h=(E+d*(38./dz)).xy; float r=6.2+3.4*vn(vec2(h.x*.22,1.))+1.3*vn(vec2(h.x*1.3,7.))+.5*vn(h*vec2(3.1,2.7)); c=mix(c,fog*vec3(.44,.54,.50),smoothstep(.5,-.5,h.y-r)*.7); }

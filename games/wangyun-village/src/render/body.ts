@@ -39,7 +39,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   /* 毛順著頸根往外、往下長：橫向用繞頸角度，縱向用離頸的距離 */
   else if(kd==9.){ float hx=atan(vR.x,vR.z+.03)*.20, al_=length(vR.xz)+1.6-vR.y; float tf=vn(vec2(hx*62.+vn(vec2(hx*20.,al_*7.))*1.4,al_*13.)); float s=vn(vec2(hx*210.+tf*2.,al_*18.))*.6+vn(vec2(hx*430.+tf*3.,al_*26.))*.4; hB=s*2.2+tf*5.; c=base*(.42+.62*s+.38*tf)*(.84+.32*vn(vR.xz*11.)); c=mix(c,vec3(dot(c,vec3(.33))),.25); }
   else c=base*(.86+.26*vn(rp*40.));
-  if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ float nd=smoothstep(.65,1.65,length(vViewPosition)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
+  if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.); if(n*.98+.01<uDis) discard; } if(uDis<0.){ /* -1 貼近鏡頭的部分化開；-1 到 -2 再整個人一起變淡；-3 是主角自己，離得更近才化開 */ float l_=length(vViewPosition), nd=uDis<-2.5? smoothstep(.3,.75,l_) : min(smoothstep(.65,1.65,l_),2.+uDis); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd-.02) discard; }
   if(!gl_FrontFacing&&(kd==1.||kd==7.)) c*=.46; /* 袖口與下襬的內裡壓暗，開口才看得出是開口 */
   if(kd!=5.) c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,kd<.5? .80 : .74); c*=1.-.38*uWet*step(.5,kd); if(al<.03) discard; diffuseColor=vec4(c,al); /* 不用內建的 alphaTest：它會把覆蓋率壓回全有全無 */ }`,
     fRough: `roughnessFactor=kd<.5? mix(.66,.52,smoothstep(.35,.9,cAo)) : (kd==2.||kd==10.)? .60-.22*aT.r : kd==3.? .58 : kd==4.? .36 : kd==5.? .10 : kd==6.? .5 : .90; metalnessFactor=kd==4.? .85 : 0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.5,uWet*step(.5,kd));`,

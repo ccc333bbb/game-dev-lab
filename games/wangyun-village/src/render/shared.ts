@@ -10,7 +10,9 @@ export const U = {
   uFog: { value: new THREE.Vector4(0.008, 0.05, 0, 3.5) },   // 遠霧密度、地霧密度、地霧底高、地霧衰減高
   uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.2 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
   uWin: { value: new THREE.Color(0, 0, 0) }, uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
-  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時擋在鏡頭與對手之間的道具要化開：xyz 對手胸口、w 強度
+  uSeeK: { value: 0 }, uSeeN: { value: 0 },   // 擋住主角的東西要化開：強度（固定機位與對話時為 0）、整件淡出的道具數
+  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時多顧一條到對手的視線：xyz 對手胸口、w 強度
+  uRoom: { value: new THREE.Vector4(-99, -99, 99, 99) }, uCut: { value: new THREE.Vector4() },   // 室內四面牆的內緣（西北東南）與各自化開的程度
   uSeeA: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uSeeB: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, -1)) }, uSeeY: { value: Array.from({ length: 10 }, () => new THREE.Vector2()) },   // 整件淡出的小道具外框，見 see.ts
   uRim: { value: new THREE.Vector4(0.34, 0.52, 0.86, 0) },   // 夜裡替人物勾邊的月光：rgb、w 強度
   uFoes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // 敵人腳邊的草要伏下去：xyz 位置、w 強度

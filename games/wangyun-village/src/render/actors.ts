@@ -83,6 +83,8 @@ export class Human {
   private g: GLTF;
   /** 掛件：手（握把座標）或任意骨頭。 */
   attach(slot: string, geo: THREE.BufferGeometry | null, bone: string, m: THREE.Matrix4 | null, mat: THREE.Material = this.cl.held) { const o = this.held.get(slot); if (o) { o.removeFromParent(); this.held.delete(slot); } if (!geo) return null; const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; if (m) { m.decompose(me.position, me.quaternion, me.scale); } this.body.by.get(bone)!.add(me); this.held.set(slot, me); return me; }
+  /** 人貼到鏡頭前會化開，手上的東西也要一起收掉；離開後交還給動作決定拿不拿。 */
+  bare(on: boolean, act?: () => void) { if (this.hid && !on) for (const o of this.held.values()) o.visible = true; act?.(); if (on) for (const o of this.held.values()) o.visible = false; this.hid = on; } hid = false;
   hand(n: string | null, s: 'l' | 'r' = 'r', slot = 'hand', tweak?: THREE.Matrix4) { const g = gripOf(this.g)[s]!.clone(); if (tweak) g.multiply(tweak); return this.attach(slot, n ? heldGeo(n) : null, 'hand_' + s, g); }
   /** 佩劍：鞘掛左腰，未出鞘時劍在鞘裡。 */
   equipSword(n: string | null) { if (this.sword === n) return; this.sword = n; this.attach('sheath', null, 'pelvis', null); this.attach('hip', null, 'pelvis', null); this.attach('hand', null, 'hand_r', null); if (!n) return; const hip = this.hipFrame(); this.attach('sheath', sheathGeo(n), 'pelvis', hip); this.attach('hip', heldGeo(n), 'pelvis', hip.clone().multiply(new THREE.Matrix4().makeRotationZ(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(0, -0.085, 0))); this.hand(n); this.showSword(); }

@@ -239,8 +239,8 @@ export type Ending = z.infer<typeof Ending>;
 
 // ---------- 區域 ----------
 export const Collider = z.union([
-  z.strictObject({ box: z.tuple([z.number(), z.number(), z.number(), z.number()]), rot: z.number().optional(), h: z.number().optional() }), // cx cz w d
-  z.strictObject({ circle: z.tuple([z.number(), z.number(), z.number()]), h: z.number().optional() }),
+  z.strictObject({ box: z.tuple([z.number(), z.number(), z.number(), z.number()]), rot: z.number().optional(), h: z.number().optional(), wall: z.boolean().optional() }), // cx cz w d；wall 是鏡頭穿不過的實牆
+  z.strictObject({ circle: z.tuple([z.number(), z.number(), z.number()]), h: z.number().optional(), wall: z.boolean().optional() }),
 ]);
 export type Collider = z.infer<typeof Collider>;
 export const Zone = z.strictObject({

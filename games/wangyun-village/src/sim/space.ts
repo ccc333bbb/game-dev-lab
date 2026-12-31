@@ -1,8 +1,9 @@
 // 空間查詢：碰撞滑動與高度。模擬與渲染共用同一份擺放資料，碰撞不會和畫面脫節。
 import type { Collider } from '../data/schema.ts';
 
-export interface Obb { x: number; z: number; hw: number; hd: number; c: number; s: number; h: number }
-export interface Circle { x: number; z: number; r: number; h: number }
+/** wall：鏡頭穿不過、也淡不掉的實牆與大石；其餘（柱、樹、道具）擋到主角時改由畫面淡出。top 是頂面的世界高度。 */
+export interface Obb { x: number; z: number; hw: number; hd: number; c: number; s: number; h: number; wall: boolean; top: number }
+export interface Circle { x: number; z: number; r: number; h: number; wall: boolean; top: number }
 export interface MoveResult { x: number; z: number; hit: boolean }
 
 /** 找邊界法線時往四周探的十六個方向。 */
@@ -24,10 +25,10 @@ export class Space {
   add(c: Collider): void {
     if ('box' in c) {
       const [x, z, w, d] = c.box, a = c.rot ?? 0;
-      const o: Obb = { x, z, hw: w / 2, hd: d / 2, c: Math.cos(a), s: Math.sin(a), h: c.h ?? 4 };
+      const o: Obb = { x, z, hw: w / 2, hd: d / 2, c: Math.cos(a), s: Math.sin(a), h: c.h ?? 4, wall: !!c.wall, top: this.height(x, z) + (c.h ?? 4) };
       this.boxes.push(o); this.insert(x, z, Math.hypot(w, d) / 2, g => g.b.push(o));
     } else {
-      const [x, z, r] = c.circle; const o: Circle = { x, z, r, h: c.h ?? 4 };
+      const [x, z, r] = c.circle; const o: Circle = { x, z, r, h: c.h ?? 4, wall: !!c.wall, top: this.height(x, z) + (c.h ?? 4) };
       this.circles.push(o); this.insert(x, z, r, g => g.c.push(o));
     }
   }
@@ -131,7 +132,19 @@ export class Space {
     }
     return { x, z };
   }
-  /** 視線：給弓手瞄準、鎖定與相機遮擋用。回傳 0..1 的可達比例。minH 以下的矮物不擋。 */
+  /** 鏡頭的視線：從 a 往 b 拉開，碰到實牆或大石前能退多遠（0..1）。越過頂面就不算擋。 */
+  sight(ax: number, ay: number, az: number, bx: number, by: number, bz: number, pad: number): number {
+    let best = 1; const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const hit = (t0: number, t1: number, top: number) => { if (t0 > t1 || t0 <= 0 || t0 >= best) return; if (ay + dy * t0 < top + pad) best = t0; else if (ay + dy * t1 < top + pad) best = Math.min(best, (top + pad - ay) / dy); };
+    for (const b of this.boxes) {
+      if (!b.wall) continue; const ox = (ax - b.x) * b.c - (az - b.z) * b.s, oz = (ax - b.x) * b.s + (az - b.z) * b.c, vx = dx * b.c - dz * b.s, vz = dx * b.s + dz * b.c; let t0 = -1e9, t1 = 1e9;
+      for (const [o, v, h] of [[ox, vx, b.hw + pad], [oz, vz, b.hd + pad]] as const) { if (Math.abs(v) < 1e-9) { if (Math.abs(o) > h) t1 = -1e9; continue; } const p = (-h - o) / v, q = (h - o) / v; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
+      hit(t0, t1, b.top);
+    }
+    for (const c of this.circles) { if (!c.wall) continue; const fx = ax - c.x, fz = az - c.z, a = dx * dx + dz * dz, h = fx * dx + fz * dz, disc = h * h - a * (fx * fx + fz * fz - (c.r + pad) ** 2); if (disc < 0 || a < 1e-9) continue; const q = Math.sqrt(disc); hit((-h - q) / a, (-h + q) / a, c.top); }
+    return best;
+  }
+  /** 視線：給弓手瞄準、鎖定與對話取景用。回傳 0..1 的可達比例。minH 以下的矮物不擋。 */
   raycast(ax: number, az: number, bx: number, bz: number, pad = 0, minH = 0): number {
     let best = 1; const dx = bx - ax, dz = bz - az;
     for (const b of this.boxes) {

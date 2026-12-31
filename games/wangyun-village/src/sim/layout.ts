@@ -33,7 +33,7 @@ const STONES: { c: [number, number]; r: number; along: [number, number]; y: numb
 /** 石頭的碰撞體：貼著實際外形的一或兩個圓。露出地面不到一掌高的不擋路。 */
 export function stoneFeet(q: Stone): Collider[] {
   const g = STONES[((q.i % 6) + 6) % 6]!, h = (g.y - q.sink) * q.s; if (h < 0.3) return []; const a = q.rot + q.i * 1.7, c = Math.cos(a), s = Math.sin(a), long = Math.hypot(...g.along) > 0;
-  return (long ? [-1, 1] : [0]).map(d => { const u = (g.c[0] + g.along[0] * d) * q.s, v = (g.c[1] + g.along[1] * d) * q.s; return { circle: [q.x + u * c + v * s, q.z - u * s + v * c, g.r * q.s], h }; });
+  return (long ? [-1, 1] : [0]).map(d => { const u = (g.c[0] + g.along[0] * d) * q.s, v = (g.c[1] + g.along[1] * d) * q.s; return { circle: [q.x + u * c + v * s, q.z - u * s + v * c, g.r * q.s], h, ...(g.r * q.s > 0.9 && h > 1.6 ? { wall: true } : {}) }; });
 }
 /** 擺在場景資料裡的大石與泉眼石圈。 */
 const stonesOf = (p: Prop, i: number): Stone[] => { const s = p.s ?? 1, rot = p.rot ?? 0, v = p.v as number | undefined; if (p.k === 'rock_l') return [{ x: p.x, z: p.z, i: v ?? i, s: 2.6 * s, rot, sink: 0.12 }]; if (p.k === 'rock_m') return [{ x: p.x, z: p.z, i: v ?? i + 2, s: 1.55 * s, rot, sink: 0.12 }]; const set = p.k === 'spring' ? SPRING : p.k === 'sword_giant' ? GIANT : null; return set ? set.map(q => ({ ...q, x: p.x + (q.x * Math.cos(rot) + q.z * Math.sin(rot)) * s, z: p.z + (-q.x * Math.sin(rot) + q.z * Math.cos(rot)) * s, s: q.s * s, rot: q.rot + rot })) : []; };
@@ -131,7 +131,7 @@ export function spaceOf(zoneId: string, zone: Zone, layout = layoutOf(zoneId, zo
   const G = layout.terrain.ground, cs: Collider[] = [...zone.colliders, ...layout.props.flatMap(feetOf), ...layout.stones.flatMap(stoneFeet)];
   for (const b of layout.buildings) if (!b.open) cs.push(...houseColliders(b));
   for (const t of layout.trees) cs.push(...feetOf({ k: t.k, x: t.x, z: t.z, s: t.s, rot: t.rot }, 0)); // 竹子撥得開，不擋路
-  if (zone.kind === 'village') for (const sx of [-1, 1]) cs.push({ box: [STEPS.x + sx * (STEPS.w / 2 + 8.52), -17.4, 16.84, 0.86], h: 3 }, { box: [STEPS.x + sx * (STEPS.w / 2 + 0.25), -15, 0.5, 5.2], h: 3 }, { box: [BRIDGE.x + sx * (BRIDGE.w / 2 + 0.1), BRIDGE.z, 0.24, BRIDGE.len], h: 1 });
+  if (zone.kind === 'village') for (const sx of [-1, 1]) cs.push({ box: [STEPS.x + sx * (STEPS.w / 2 + 8.52), -17.4, 16.84, 0.86], h: 3, wall: true }, { box: [STEPS.x + sx * (STEPS.w / 2 + 0.25), -15, 0.5, 5.2], h: 3 }, { box: [BRIDGE.x + sx * (BRIDGE.w / 2 + 0.1), BRIDGE.z, 0.24, BRIDGE.len], h: 1 });
   // 台基踩得上去：腳要落在磚面，邊緣留一階緩坡。
   const decks = layout.buildings.map(b => deckOf(b, G)), pv = layout.props.filter(p => p.k === 'pavilion').map(p => ({ x: p.x, z: p.z, c: Math.cos(p.rot ?? 0), s: Math.sin(p.rot ?? 0), y: G(p.x, p.z) + 0.43 })), base = layout.terrain.height;
   const height = !pv.length && !decks.length ? base : (x: number, z: number) => { let y = base(x, z); for (const q of decks) y = deckHeight(q, x, z, y); for (const q of pv) { const dx = x - q.x, dz = z - q.z, e = Math.max(Math.abs(dx * q.c - dz * q.s), Math.abs(dx * q.s + dz * q.c)); if (e < 2.95) y = Math.max(y, e < 2.5 ? q.y : y + (q.y - y) * (2.95 - e) / 0.45); } return y; };

@@ -1,0 +1,65 @@
+// 相機規矩（試玩報告 P1-6）：俯仰夾在合理範圍且不改變距離、實牆才推近鏡頭、柱子與樹幹不推、室內不貼臉、鎖定時兩人都在畫面裡。
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { DIST, PITCH, Rig, type View } from '../src/render/camera.ts';
+import { spaceOf } from '../src/sim/layout.ts';
+import { Space } from '../src/sim/space.ts';
+import { DATA } from './helpers.ts';
+
+const flat = () => 0, DT = 1 / 60, still = new THREE.Vector3();
+const OPEN = { kind: 'village', bounds: [-60, -60, 60, 60] } as View['zone'], ROOM = { kind: 'interior', bounds: [-4.5, -3.8, 4.5, 3.8] } as View['zone'];
+const view = (o: Partial<View> = {}): View => ({ lock: null, space: null, ground: flat, zone: OPEN, fight: false, auto: false, height: 1.7, ...o });
+function rig(aspect = 16 / 9): Rig { const r = new Rig(new THREE.PerspectiveCamera(50, aspect, 0.1, 200)); r.shake01 = 0; return r; }
+const run = (r: Rig, hero: THREE.Vector3, v: View, n = 90, vel = still) => { for (let i = 0; i < n; i++) r.update(DT, hero, vel, v); };
+/** 鏡頭到注視點（主角肩上）的距離。 */
+const dist = (r: Rig, hero: THREE.Vector3) => r.cam.position.distanceTo(new THREE.Vector3(hero.x, hero.y + 1.7 * 0.86, hero.z));
+const elev = (r: Rig) => { const d = r.cam.getWorldDirection(new THREE.Vector3()); return -Math.asin(d.y); };
+const lab = (c: ConstructorParameters<typeof Space>[0]) => new Space(c, flat, () => true);
+
+describe('俯仰', () => {
+  it('拖再久也停在範圍內：戶外最多約 41 度，室內約 24 度', () => {
+    for (const [zone, R] of [[OPEN, PITCH.out], [ROOM, PITCH.in]] as const) { const r = rig(), h = new THREE.Vector3(), v = view({ zone }); run(r, h, v, 5); r.orbit(0, 9); run(r, h, v); expect(r.pitch).toBeCloseTo(R[1], 5); expect(elev(r)).toBeLessThan(0.76); r.orbit(0, -9); run(r, h, v); expect(r.pitch).toBeCloseTo(R[0], 5); }
+    expect(PITCH.out[1]).toBeLessThan(0.8); expect(PITCH.in[1]).toBeLessThan(0.5);
+  });
+  it('只改角度，不改距離', () => {
+    for (const zone of [OPEN, ROOM]) { const r = rig(), h = new THREE.Vector3(), v = view({ zone }), ds: number[] = []; run(r, h, v); r.orbit(0, -9); for (let i = 0; i < 12; i++) { run(r, h, v, 60); ds.push(dist(r, h)); r.orbit(0, 0.08); } const lo = Math.min(...ds), hi = Math.max(...ds); expect(hi / lo).toBeLessThan(1.05); }
+  });
+  it('背後是陡坡會自己抬高，但不會翻成俯視', () => {
+    const slope = (x: number, _z: number) => Math.max(0, -x - 0.5) * 1.1, r = rig(), h = new THREE.Vector3(); r.yaw = -Math.PI / 2; r.orbit(0, 9); run(r, h, view({ ground: slope }), 240); expect(elev(r)).toBeLessThan(0.98); const c = r.cam.position; expect(c.y).toBeGreaterThan(slope(c.x, c.z) + 0.3);
+  });
+});
+describe('距離', () => {
+  it('甩鏡頭時沿著圓弧走，不會抄近路忽遠忽近', () => {
+    const r = rig(), h = new THREE.Vector3(), v = view(); run(r, h, v); const d0 = dist(r, h); let lo = 1e9, hi = 0; for (let i = 0; i < 60; i++) { r.orbit(0.12, 0); r.update(DT, h, still, v); const d = dist(r, h); lo = Math.min(lo, d); hi = Math.max(hi, d); } expect(lo).toBeGreaterThan(d0 * 0.95); expect(hi).toBeLessThan(d0 * 1.05);
+  });
+  it('背後是實牆就平順拉近，不穿牆；離開後回到原距離', () => {
+    const s = lab([{ box: [-2.2, 0, 0.6, 40], h: 3, wall: true }]), r = rig(), h = new THREE.Vector3(6, 0, 0), v = view({ space: s }); r.yaw = -Math.PI / 2; run(r, h, v); const far = dist(r, h); let prev = far, jump = 0;
+    for (let i = 0; i < 180; i++) { h.x = Math.max(0, h.x - 5 * DT); r.update(DT, h, new THREE.Vector3(-5, 0, 0), v); const d = dist(r, h); jump = Math.max(jump, Math.abs(d - prev)); prev = d; expect(r.cam.position.x).toBeGreaterThan(-2.0); }
+    expect(prev).toBeLessThan(far * 0.6); expect(jump).toBeLessThan(0.3); for (let i = 0; i < 240; i++) { h.x = Math.min(6, h.x + 5 * DT); r.update(DT, h, still, v); } expect(dist(r, h)).toBeGreaterThan(far * 0.97);
+  });
+  it('柱子、樹幹不會把鏡頭推到臉上（交給淡出處理）', () => {
+    const s = lab([{ circle: [-2, 0, 0.3], h: 6 }, { box: [-3, 0.4, 0.4, 0.4], h: 4 }]), a = rig(), b = rig(), h = new THREE.Vector3(); a.yaw = b.yaw = -Math.PI / 2; run(a, h, view({ space: s })); run(b, h, view()); expect(dist(a, h)).toBeCloseTo(dist(b, h), 2);
+  });
+  it('背貼峭壁：鏡頭退進岩壁裡看，仍離主角兩公尺以上，也不會鑽到腳底下', () => {
+    const cliff = (x: number, _z: number) => (x < -0.6 ? Math.min(9, (-0.6 - x) * 4) : 0); for (const pitch of [-9, 0.1, 9]) { const r = rig(), h = new THREE.Vector3(); r.yaw = -Math.PI / 2; const v = view({ ground: cliff }); run(r, h, v, 5); r.orbit(0, pitch); run(r, h, v, 200); expect(dist(r, h)).toBeGreaterThan(2); expect(r.cam.position.y).toBeGreaterThan(0.5); }
+  });
+  it('小房間裡不管怎麼轉，主角都留在畫面裡', () => {
+    for (const aspect of [16 / 9, 390 / 844]) for (const id of ['inn1', 'wang', 'grocery']) { const z = DATA.zones[id]!, [x0, z0, x1, z1] = z.bounds, s = spaceOf(id, z); for (const x of [x0 + 0.4, x1 - 0.4]) for (const zz of [z0 + 0.4, 0, z1 - 0.4]) for (let i = 0; i < 16; i++) { const r = rig(aspect), h = new THREE.Vector3(x, 0, zz); r.yaw = i / 16 * Math.PI * 2; run(r, h, view({ space: s, zone: z }), 40); r.cam.updateMatrixWorld(); expect(Math.abs(h.clone().setY(1).project(r.cam).x), `${id} ${aspect.toFixed(2)} ${x} ${zz} ${i}`).toBeLessThan(0.72); } }
+  });
+  it('小房間裡不管站哪個角落、朝哪個方向，鏡頭都不貼臉', () => {
+    for (const id of ['inn1', 'wang', 'farmer', 'grocery']) { const z = DATA.zones[id]!, [x0, z0, x1, z1] = z.bounds, s = spaceOf(id, z); let lo = 1e9;
+      for (const x of [x0 + 0.4, 0, x1 - 0.4]) for (const zz of [z0 + 0.4, 0, z1 - 0.4]) for (let i = 0; i < 12; i++) { const r = rig(), h = new THREE.Vector3(x, 0, zz); r.yaw = i / 12 * Math.PI * 2; run(r, h, view({ space: s, zone: z }), 20); lo = Math.min(lo, dist(r, h)); } expect(lo, id).toBeGreaterThan(1.9); }
+  });
+  it('只有房屋、擋土牆與大石算實牆；其他一律淡出', () => {
+    const n: Record<string, number> = {}; for (const [id, z] of Object.entries(DATA.zones)) { const s = spaceOf(id, z), all = [...s.boxes.map(b => ({ size: 2 * Math.min(b.hw, b.hd), h: b.h, wall: b.wall })), ...s.circles.map(c => ({ size: c.r * 2, h: c.h, wall: c.wall }))]; for (const c of all) if (c.wall) { n[id] = (n[id] ?? 0) + 1; expect(c.size, id).toBeGreaterThan(0.5); expect(c.h, id).toBeGreaterThan(1.5); } }
+    expect(n.village).toBeGreaterThan(8); for (const [id, z] of Object.entries(DATA.zones)) if (z.kind === 'interior') expect(n[id] ?? 0, id).toBe(0);
+  });
+});
+describe('鎖定', () => {
+  it('橫式直式、遠近都把兩個人框在畫面裡，而且不重疊', () => {
+    for (const aspect of [16 / 9, 390 / 844]) for (const d of [1.6, 3, 6, 9]) {
+      const r = rig(aspect), h = new THREE.Vector3(), f = new THREE.Vector3(0, 0, -d); r.yaw = 0.2; run(r, h, view({ lock: f, fight: true }), 400); r.cam.updateMatrixWorld(); const P = (p: THREE.Vector3, y: number) => p.clone().setY(p.y + y).project(r.cam), a = P(h, 1.0), b = P(f, 1.0);
+      expect(Math.abs(a.x), `主角 ${aspect.toFixed(2)} ${d}`).toBeLessThan(0.8); expect(Math.abs(b.x), `對手 ${aspect.toFixed(2)} ${d}`).toBeLessThan(0.8); expect(Math.abs(a.x - b.x) * aspect, `錯開 ${aspect.toFixed(2)} ${d}`).toBeGreaterThan(0.12); expect(P(h, 0).y).toBeGreaterThan(-1.05); expect(P(f, 1.9).y).toBeLessThan(0.95);
+    }
+  });
+});

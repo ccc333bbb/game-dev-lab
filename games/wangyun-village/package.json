@@ -20,6 +20,7 @@
     "play": "node tools/playthrough.mjs",
     "perf": "node tools/perf.mjs",
     "walls": "node tools/walls.mjs",
+    "camera": "node tools/camera.mjs",
     "audio": "node tools/audio.mjs",
     "clip": "node tools/clip.mjs"
   },
