@@ -28,12 +28,17 @@ function walk(b: Battle, a: Actor, dir: number, speed: number, faceDir: number |
     if (o === a || o.state === 'dead') continue; const dx = a.x - o.x, dz = a.z - o.z, d = Math.hypot(dx, dz), r = a.radius + o.radius + 1.1;
     if (d < r && d > 1e-3) { const k = (r - d) / r * 1.6; sx += dx / d * k; sz += dz / d * k; }
   }
-  const x = a.x, z = a.z, hit = b.translate(a, sx * DT, sz * DT);
+  const x = a.x, z = a.z, hit = b.translate(a, sx * DT, sz * DT, true);
   if (Math.hypot(a.x - x, a.z - z) < speed * DT * 0.35) { if (++br.stuck > 18) { br.stuck = 0; if (br.detour > 0) br.dir = br.dir === 1 ? -1 : 1; br.detour = 55; } } else if (br.stuck > 0) br.stuck--;
   return hit;
 }
+/** 弓手最多退到離崗位幾公尺。 */
+export const POST = 6;
 const face = (b: Battle, a: Actor, rate = 5) => { a.vx = a.vz = 0; a.face += Math.max(-rate * DT, Math.min(rate * DT, wrap(toPlayer(b, a) - a.face))); };
 
+const groupOf = (b: Battle, a: Actor) => b.core.data.zones[b.zone]!.enemies.find(e => e.id === a.id)?.group;
+/** 玩家正在跟別群交手。這時沒被驚動的敵人要走到一半距離才會發現人，一場才不會滾成三場。 */
+const busy = (b: Battle, a: Actor) => { const g = groupOf(b, a); return b.foes.some(o => o !== a && o.alert && o.state !== 'dead' && o.state !== 'yield' && !(g && groupOf(b, o) === g)); };
 /** 共用：巡遊、警覺、追丟後回巢。回傳 true 表示已進入交戰。 */
 function engage(b: Battle, a: Actor): boolean {
   const br = a.brain, d = dist(b, a), def = a.def!; const fromHome = Math.hypot(a.x - a.home[0], a.z - a.home[1]);
@@ -45,11 +50,11 @@ function engage(b: Battle, a: Actor): boolean {
     const dx = a.home[0] - a.x, dz = a.home[1] - a.z; if (Math.hypot(dx, dz) < 0.8) { br.mode = 'roam'; a.hp = a.maxHp; a.poise = a.maxPoise; }
     else { walk(b, a, Math.atan2(dx, dz), def.run * 0.7); if (d > def.aggro * 0.6) return false; }
   }
-  const facing = Math.abs(wrap(toPlayer(b, a) - a.face)) < 1.4;
-  if (a.alert || (d < def.aggro * (facing ? 1 : 0.6) && b.space.raycast(a.x, a.z, b.player.x, b.player.z) === 1)) {
-    br.mode = 'engage'; a.alert = true; br.rest = b.frame + 30 + Math.floor(rnd(b) * 30); br.dir = rnd(b) < 0.5 ? 1 : -1; b.events.push({ type: 'alert', id: a.id });
-    const g = b.core.data.zones[b.zone]!.enemies.find(e => e.id === a.id)?.group; // 同夥一起警覺
-    if (g) for (const o of b.foes) if (o !== a && !o.alert && b.core.data.zones[b.zone]!.enemies.find(e => e.id === o.id)?.group === g) { o.alert = true; }
+  const facing = Math.abs(wrap(toPlayer(b, a) - a.face)) < 1.4, see = def.aggro * (facing ? 1 : 0.6);
+  if (a.alert || (d < see && (d < see * 0.5 || !busy(b, a)) && b.space.raycast(a.x, a.z, b.player.x, b.player.z) === 1)) {
+    br.mode = 'engage'; a.alert = true; br.rest = b.frame + 30 + Math.floor(rnd(b) * 30); br.dir = rnd(b) < 0.5 ? 1 : -1; b.events.push({ type: 'alert', id: a.id }); if (def.boss) b.core.dispatch({ type: 'event', name: 'alert_' + a.kind });
+    const g = groupOf(b, a); // 同夥一起警覺
+    if (g) for (const o of b.foes) if (o !== a && !o.alert && groupOf(b, o) === g) { o.alert = true; }
     return true;
   }
   if (--br.timer <= 0) { br.timer = 120 + Math.floor(rnd(b) * 200); const r = rnd(b) * 3, t = rnd(b) * 6.283; br.tx = a.home[0] + Math.sin(t) * r; br.tz = a.home[1] + Math.cos(t) * r; }
@@ -100,13 +105,17 @@ export const BRAINS: Record<string, (b: Battle, a: Actor) => void> = {
     if (ready(b, a) && !b.tokens.melee) walk(b, a, toPlayer(b, a), d > 5 ? a.def!.run : a.def!.speed * 1.4); else orbit(b, a, 3.0, 4.6, a.def!.speed);
   },
 
-  // 弓手：保持距離、瞄準線可見；被貼身就蹬開後撤
+  // 弓手：保持距離、瞄準線可見；被貼身就蹬開後撤，但不離開崗位太遠
   archer(b, a) {
     if (!engage(b, a)) return; const d = dist(b, a), m = a.def!.moves, dir = toPlayer(b, a);
     if (d < 2.1 && ready(b, a) && b.takeToken('melee', a.id)) { b.begin(a, m.near!); return; }
     const clear = b.space.raycast(a.x, a.z, b.player.x, b.player.z) === 1;
     if (ready(b, a) && clear && d > 4 && d < 15 && b.takeToken('ranged', a.id)) { b.begin(a, m.main!); a.brain.rest = b.frame + 150; return; }
-    if (d < 6) { if (walk(b, a, dir + Math.PI + 0.5 * a.brain.dir, a.def!.run * 0.75, d < 4 ? null : dir)) a.brain.dir = a.brain.dir === 1 ? -1 : 1; }
+    if (d < 6) {
+      const hx = a.home[0] - a.x, hz = a.home[1] - a.z, in_ = (w: number) => Math.sin(w) * hx + Math.cos(w) * hz; let way = dir + Math.PI + 0.5 * a.brain.dir;
+      if (Math.hypot(hx, hz) > POST && in_(way) < 0) way = dir + (in_(dir + Math.PI / 2) > 0 ? 1 : -1) * Math.PI / 2; // 退到底了就從旁邊繞回去：追得到，也不會把人一路引進下一群
+      if (walk(b, a, way, a.def!.run * 0.75, d < 4 ? null : dir)) a.brain.dir = a.brain.dir === 1 ? -1 : 1;
+    }
     else if (d > 12 || !clear) walk(b, a, dir + (clear ? 0 : 0.7 * a.brain.dir), a.def!.run * 0.7); else orbit(b, a, 7, 11, a.def!.speed * 0.8);
   },
 

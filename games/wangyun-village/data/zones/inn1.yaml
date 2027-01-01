@@ -47,8 +47,8 @@ links:
   - [hearth, hn]
   - [hn, seat_n]
 portals:
-  - { id: out, pos: [0, 4.9], r: 1.2, label: 出門, to: [village, inn1] }
-  - { id: up, pos: [5.6, -1.2], r: 1.2, label: 上樓, to: [inn2, stairs] }
+  - { id: out, pos: [0, 4.9], r: 1.8, verb: 離開, label: 望雲客棧, to: [village, inn1], into: 0 }
+  - { id: up, pos: [5.8, -1.2], r: 1.2, verb: 上樓, label: 客房, to: [inn2, stairs], into: 3.1416 }
 layout:
   style: inn
   props:

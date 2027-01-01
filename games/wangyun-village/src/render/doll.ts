@@ -21,6 +21,8 @@ void main(){ vec2 p=vec2(v.x*uA,v.y); vec3 c=vec3(.70,.655,.545); float n=fbm3(p
   }
   private bg: THREE.ShaderMaterial;
   sync(core: GameCore, cl: CharLib) { const e = core.state.equipment, skin = e.body === 'mianpao' ? 'hero_mianpao' : e.body === 'xuanyi' ? 'hero_xuanyi' : 'hero', key = JSON.stringify(e); if (key === this.key) return; const g = cl.have(skin); if (!g || (e.back === 'suoyi' && !cl.have('gear_suoyi')) || (e.head === 'douli' && !cl.have('gear_douli'))) return; const first = !this.key; this.key = key; if (skin !== this.skin) { this.human?.dispose(); this.human = new Human(cl, skin, g); this.skin = skin; this.scene.add(this.human.body.root); } dressHuman(this.human!, cl, e); if (!first) { this.act = 'show'; this.actT = 0; } }
+  /** 暖機那次不算「換過裝」，不然第一次打開裝備欄就會擺換裝的架勢。 */
+  forget() { this.key = ''; }
   private turn = 0;
   spin(dx: number) { this.vyaw = dx * 9; this.yaw += dx; }
   render(dt: number) {

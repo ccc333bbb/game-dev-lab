@@ -1,0 +1,3 @@
+entries: [ { node: light } ]
+nodes:
+  light: { speaker: —, lines: [ 鍋裡有半瓢水。灶灰裡一前一後兩個腳印，左邊的又只印了半隻鞋。, （火一起來，它就散了。） ], onEnter: [ { set_var: npc.stove_b, value: true }, { fire_event: stove_lit } ] }

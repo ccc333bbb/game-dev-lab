@@ -14,6 +14,10 @@ export const PARRY_FRAMES = 9;             // 精準格擋窗 150ms
 const DODGE = { frames: 27, i0: 2, i1: 15, dist: 3.5, cancelAt: 17 };
 const STAGGER = 130, STAGGER_BONUS = 1.5;
 const RUN = 4.7, WALK = 1.6, STRAFE = 3.4;
+/** 起步、煞車、回頭的加速度（公尺／秒²）：跑起來約 0.15 秒，放手約 0.11 秒停住，回頭先重煞再起步，全程約 0.22 秒。 */
+const ACCEL = 32, BRAKE = 42, REVERSE = 64;
+/** 推桿力道（0..1）→ 速度：半桿以內是走，往上連續加到跑，中間沒有跳階。 */
+export const paceOf = (mag: number, run: boolean, top = RUN): number => !run ? WALK * mag : Math.min(top, mag <= 0.5 ? WALK * mag * 2 : WALK + (RUN - WALK) * (mag - 0.5) * 2);
 
 export type ActorState = 'free' | 'attack' | 'dodge' | 'guard' | 'hurt' | 'stagger' | 'drink' | 'dead' | 'yield';
 export interface PlayerInput {
@@ -54,7 +58,9 @@ export type BattleEvent =
   | { type: 'crash'; id: string }
   | { type: 'yield'; id: string; kind: string } | { type: 'duel_lost'; id: string }
   | { type: 'shoot'; pid: number; move: string } | { type: 'hazard'; hid: number; move: string }
-  | { type: 'no_mp' } | { type: 'cooldown' } | { type: 'player_down' };
+  /** 按了卻沒用出來，都要說得出原因：真氣不夠、還在調息、沒帶藥、不需要喝。 */
+  | { type: 'no_mp'; skill: string; need: number } | { type: 'cooldown'; skill: string; left: number } | { type: 'no_tonic'; full: boolean }
+  | { type: 'player_down' };
 
 export interface BattleOptions { zone: string; space: Space; seed: number; onlyDuel?: string }
 const angDiff = (a: number, b: number) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -70,9 +76,11 @@ export class Battle {
   lock: string | null = null;
   /** 難度：1 = 江湖，0.7 = 遊山（受傷減少、前搖變長）。 */
   assist = 1;
-  private buffer: { act: 'light' | 'heavy' | 'dodge' | 'skill' | 'drink' | 'guard'; at: number } | null = null;
+  private buffer: { act: 'light' | 'heavy' | 'dodge' | 'skill' | 'drink'; at: number } | null = null;
   private guardAt = -999; private lastParryTry = -999; private riposteUntil = -1; private critUntil = -1;
   private nextId = 1;
+  /** 主角腳下的速度，跨幀保留；離開移動狀態就歸零。 */
+  private pace: [number, number] = [0, 0];
   /** 攻擊權杖：同時只有一名近戰、一名遠程在出手，其餘的繞圈等候。 */
   tokens = { melee: null as string | null, ranged: null as string | null, gapUntil: 0 };
 
@@ -100,6 +108,12 @@ export class Battle {
     a.home = [...sp.pos]; if (rec?.hp) a.hp = Math.min(def.hp, rec.hp);
     a.phase = def.phases.filter(ph => a.hp / a.maxHp <= ph.below).length;
     this.foes.push(a); return a;
+  }
+  /** 條件不再成立、又沒在交手的敵人退場：灶都點著了，霧就散；石敢回了家，弟兄們也走了。回傳離開的，畫面拿去淡出。 */
+  retire(): Actor[] {
+    const list = this.core.data.zones[this.zone]!.enemies, gone = this.foes.filter(f => !f.alert && f.state !== 'dead' && f.state !== 'yield' && list.some(e => e.id === f.id && e.when && !evalCondition(e.when, this.core.state)));
+    if (gone.length) this.foes = this.foes.filter(f => !gone.includes(f));
+    return gone;
   }
   /** 存檔前把即時狀態收攏成一條 sync 命令。 */
   sync(): void {
@@ -149,23 +163,27 @@ export class Battle {
     if (input.lock !== undefined) this.lock = input.lock;
     if (this.lock) { const t = this.find(this.lock); if (!t || t.state === 'dead' || t.state === 'yield') this.lock = null; }
     for (const act of ['light', 'heavy', 'dodge', 'skill', 'drink'] as const) if (input[act]) this.buffer = { act, at: this.frame };
-    if (this.buffer && this.frame - this.buffer.at > BUFFER_FRAMES) this.buffer = null;
+    const q = this.buffer; if (q) {
+      if (p.state === 'hurt' && (q.act === 'dodge' || q.act === 'skill')) q.at = this.frame; // 挨打時按下的閃避與劍意留到能動的那一刻，不會白按
+      else if (p.freeze > 0) q.at++; // 頓幀不算時間
+      const landed = p.state === 'attack' && p.hitSet.size > 0 && q.act !== 'drink' && p.move?.cancel[q.act] !== undefined; // 照著命中的節奏按的下一招，不管早晚都等收招一到就接上；揮空才算過期
+      if (!landed && this.frame - q.at > BUFFER_FRAMES) this.buffer = null;
+    }
     if (p.freeze > 0) { p.freeze--; p.vx = p.vz = 0; return; }
     if (p.state === 'dead') { p.t++; return; }
     this.regen(p);
     this.playerActions(input);
-    const mag = Math.min(1, Math.hypot(input.mx, input.mz)); p.vx = p.vz = 0;
+    const mag = Math.min(1, Math.hypot(input.mx, input.mz)), was = p.state, V = this.pace; p.vx = p.vz = 0;
     if (p.state === 'free' || p.state === 'guard' || p.state === 'drink') {
-      const foe = this.lock ? this.find(this.lock) : null, near = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 7.5;
-      const spd = (p.state === 'free' ? (input.run && mag > 0.5 ? (near ? STRAFE : RUN) : WALK + (RUN - WALK) * 0.55 * Math.max(0, mag - 0.5) * 2) : 1.3) * (1 + (st.spd - 10) * 0.012);
-      if (mag > 0.05) {
-        const dir = Math.atan2(input.mx, input.mz);
-        const want = foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir; // 鎖定時面向對手側移，拉開距離才轉身跑
-        p.face += angDiff(p.face, want) * Math.min(1, 14 * DT);
-        this.translate(p, Math.sin(dir) * spd * mag * DT, Math.cos(dir) * spd * mag * DT);
-      } else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }
-    }
+      const foe = this.lock ? this.find(this.lock) : null, near = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) < 7.5, moving = mag > 0.03, dir = moving ? Math.atan2(input.mx, input.mz) : p.face;
+      const spd = moving ? (p.state === 'free' ? paceOf(mag, input.run, near ? STRAFE : RUN) : 1.3 * mag) * (1 + (st.spd - 10) * 0.012) : 0, wx = Math.sin(dir) * spd, wz = Math.cos(dir) * spd;
+      const dx = wx - V[0], dz = wz - V[1], d = Math.hypot(dx, dz), a = (!moving ? BRAKE : wx * V[0] + wz * V[1] < 0 ? REVERSE : ACCEL) * DT; if (d <= a) { V[0] = wx; V[1] = wz; } else { V[0] += dx / d * a; V[1] += dz / d * a; }
+      if (moving) p.face += angDiff(p.face, foe && (near || !input.run) ? Math.atan2(foe.x - p.x, foe.z - p.z) : dir) * Math.min(1, 14 * DT); // 鎖定時面向對手側移，拉開距離才轉身跑
+      else if (this.lock || p.state === 'guard') { const t = this.find(this.lock) ?? this.nearestFoe(6); if (t) p.face += angDiff(p.face, Math.atan2(t.x - p.x, t.z - p.z)) * 0.2; }
+      if (V[0] || V[1]) { const top = Math.hypot(V[0], V[1]); if (this.translate(p, V[0] * DT, V[1] * DT, true)) { /* 撞上東西：只留下沿著牆面的那一份 */ const l = Math.hypot(p.vx, p.vz), k = l > top ? top / l : 1; V[0] = p.vx * k; V[1] = p.vz * k; } }
+    } else V[0] = V[1] = 0;
     this.stepActor(p);
+    if (was === 'dodge' && p.state === 'free' && mag > 0.3 && input.mx * p.dodgeDir[0] + input.mz * p.dodgeDir[1] > 0) { V[0] = p.dodgeDir[0] * STRAFE; V[1] = p.dodgeDir[1] * STRAFE; } // 閃完接著跑，不從零起步
   }
   private playerActions(input: PlayerInput): void {
     const p = this.player, s = p.state;
@@ -186,8 +204,8 @@ export class Battle {
       }
       if (b.act === 'skill' && canCancel('skill')) {
         this.buffer = null; const id = this.core.state.activeSkill, sk = this.core.data.skills[id]!;
-        if (this.cooldownLeft(id) > 0) { this.events.push({ type: 'cooldown' }); return; }
-        if (this.core.state.mp < sk.mp) { this.events.push({ type: 'no_mp' }); return; }
+        if (this.cooldownLeft(id) > 0) { this.events.push({ type: 'cooldown', skill: id, left: this.cooldownLeft(id) }); return; }
+        if (this.core.state.mp < sk.mp) { this.events.push({ type: 'no_mp', skill: id, need: sk.mp }); return; }
         this.core.dispatch({ type: 'mp', by: -sk.mp });
         this.cooldowns[id] = this.frame + Math.round((sk.cooldown + this.mod('cooldown')) * HZ);
         this.aim(input, 9); this.begin(p, sk.move, Math.max(4, this.core.data.moves[sk.move]!.startup + this.mod('startup'))); return;
@@ -204,7 +222,8 @@ export class Battle {
         this.aim(input, 4.2); this.begin(p, move); return;
       }
       if (b.act === 'drink' && s === 'free') {
-        this.buffer = null; const item = this.bestTonic(); if (item) { this.set(p, 'drink'); p.brain.item = item; this.events.push({ type: 'drink', id: p.id }); } return;
+        this.buffer = null; const item = this.bestTonic(); if (!item || !this.helps(item)) { this.events.push({ type: 'no_tonic', full: !!item }); return; }
+        this.set(p, 'drink'); p.brain.item = item; this.events.push({ type: 'drink', id: p.id }); return;
       }
     }
     if (input.guard) {
@@ -217,12 +236,14 @@ export class Battle {
   }
   private comboFrom: string | null = null; private comboAt = -99;
   private remember(p: Actor): void { this.comboFrom = p.move?.next ?? null; this.comboAt = this.frame; }
+  /** 快捷鍵會喝哪一帖：補體力的裡面挑分量最接近缺口的；體力滿了就改挑補真氣的。 */
   bestTonic(): string | null {
-    const inv = this.core.state.inventory, need = this.core.stats.hp - this.core.state.hp;
-    const list = Object.keys(inv).filter(i => this.core.data.items[i]?.kind === 'consumable' && this.core.data.items[i]!.heal)
-      .sort((a, b) => Math.abs((this.core.data.items[a]!.heal ?? 0) - need) - Math.abs((this.core.data.items[b]!.heal ?? 0) - need));
-    return list[0] ?? null;
+    const s = this.core.state, D = this.core.data.items, st = this.core.stats, k = s.hp < st.hp ? 'heal' : 'mp', need = k === 'heal' ? st.hp - s.hp : st.mp - s.mp;
+    const all = Object.keys(s.inventory).filter(i => D[i]?.kind === 'consumable' && D[i]!.heal), some = all.filter(i => D[i]![k]), gap = (i: string) => Math.abs((D[i]![k] ?? 0) - need);
+    return (some.length ? some : all).sort((a, b) => gap(a) - gap(b))[0] ?? null;
   }
+  /** 現在喝下去有沒有用。什麼都不缺還喝，等於把藥倒掉。 */
+  private helps(item: string): boolean { const it = this.core.data.items[item]!, s = this.core.state, st = this.core.stats; return (!!it.heal && s.hp < st.hp) || (!!it.mp && s.mp < st.mp); }
   mod(key: string, id = this.core.state.activeSkill): number {
     const lv = this.core.state.skills[id] ?? 1; let v = 0;
     for (const r of this.core.data.skills[id]!.ranks.slice(0, lv - 1)) v += r.mods[key] ?? 0; return v;
@@ -253,8 +274,8 @@ export class Battle {
     a.startup = startup ?? (a.team === 'foe' ? Math.round(m.startup / this.assist ** 0.5) : m.startup);
     this.events.push({ type: 'start', id: a.id, move: moveId, startup: a.startup });
   }
-  translate(a: Actor, dx: number, dz: number): boolean {
-    const r = this.space.move(a.x, a.z, dx, dz, a.radius);
+  translate(a: Actor, dx: number, dz: number, walk = false): boolean {
+    const r = walk ? this.space.glide(a.x, a.z, dx, dz, a.radius, a === this.player) : this.space.move(a.x, a.z, dx, dz, a.radius);
     a.vx += (r.x - a.x) / DT; a.vz += (r.z - a.z) / DT; a.x = r.x; a.z = r.z; return r.hit;
   }
   private stepActor(a: Actor): void {
@@ -303,12 +324,15 @@ export class Battle {
       this.events.push({ type: 'swing', id: a.id, move: a.moveId! });
       const sh = m.shape; if (sh.type === 'projectile') this.shoot(a, m, sh); else if (sh.type === 'zone') this.placeHazard(a, m, sh);
     }
-    if (a.t > a.startup && a.t <= end && m.shape.type !== 'projectile' && m.shape.type !== 'zone' && a.moveId !== 'skill_water')
+    // 穿身的招（流光）人一衝出去就算數：位移比判定早四格起步，只等判定幀的話，貼身的敵人在那之前就被越過去了，永遠打不到
+    const live = m.lunge && m.iframes ? a.startup - 4 : a.startup;
+    if (a.t > live && a.t <= end && m.shape.type !== 'projectile' && m.shape.type !== 'zone' && a.moveId !== 'skill_water')
       for (const v of foe ? [this.player] : this.foes) if (!a.hitSet.has(v.id) && v.state !== 'dead' && v.state !== 'yield' && this.inShape(a, m.shape, v)) { a.hitSet.add(v.id); this.resolve(a, v, m); }
+    if (a.t === end + 1 && a.moveId === 'skill_wind') this.noteSkillEnd(); // 人一穿過去就算數，收招被下一劍取消也不會落空
     if (a.t >= end + m.recovery) {
       const next = m.next, brain = a.brain;
       if (foe && next && brain.chain > 0) { brain.chain--; this.begin(a, next); return; }
-      if (!foe) { this.remember(a); if (a.moveId === 'skill_wind') this.noteSkillEnd(); }
+      if (!foe) this.remember(a);
       this.set(a, 'free'); if (foe) brain.rest = this.frame + 24 + Math.floor(nextRandom(this.rng) * 40);
     }
   }
@@ -357,7 +381,7 @@ export class Battle {
       if (v.poise <= 0) { v.poise = 0; v.stun = 62; this.set(v, 'stagger'); this.events.push({ type: 'break', id: v.id }); }
       return;
     }
-    if (v.team === 'foe' && v.state === 'guard' && facing && m.guardable && m.poise < 25) {
+    if (v.team === 'foe' && v.state === 'guard' && facing && m.guardable && m.poise < 25 && m.scale !== 'ling') { // 劍意花了真氣，不會被一把架住就白放
       this.events.push({ type: 'block', id: v.id, by, x: (ax + v.x) / 2, z: (az + v.z) / 2 }); v.freeze = 3; if (a) a.freeze = 4; this.hurtPoise(v, m.poise * 0.8); return;
     }
     this.damage(a, v, m, by, from);

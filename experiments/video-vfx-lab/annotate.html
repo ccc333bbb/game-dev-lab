@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>雙劍標記 · Video VFX Lab</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --ink: #edf4fa; --muted: #aabacc; --edge: #2b3b4e; --panel: #111c29;
+  --gold: #ffd092; --sky: #78e3fc; --mono: ui-monospace, "SF Mono", monospace;
+  --height: clamp(320px, 100svh - 325px, 770px);
+}
+body {
+  margin: 0; background: radial-gradient(ellipse at 25% 5%, #192d43, #0a111b 70%);
+  min-height: 100svh; color: var(--ink);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+[hidden] { display: none !important }
+main { width: min(1210px, 94%); margin: auto; padding-bottom: 32px }
+header, .row, .between, .transport { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+header, .between { justify-content: space-between }
+header { min-height: 73px; border-bottom: 1px solid var(--edge); margin-bottom: 19px }
+h1 { margin: 0; font-size: 18px; letter-spacing: .07em; font-weight: 550 }
+h1 small { color: var(--gold); font: 600 14px var(--mono); margin-right: 15px }
+h2 { font-size: 16px; margin: 0 }
+p { color: var(--muted); margin: 0; font-size: 13px }
+button, input {
+  font: inherit; color: inherit; border: 1px solid #364960; background: #19293c;
+  padding: 8px 12px; min-height: 40px; border-radius: 8px;
+}
+button, input[type=checkbox], input[type=range] { cursor: pointer }
+button:not(:disabled):hover { border-color: var(--gold) }
+button:disabled, input:disabled { opacity: .46; cursor: default }
+:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px }
+.primary { color: #201506; background: var(--gold); border-color: var(--gold); font-weight: 600 }
+input:not([type=checkbox]):not([type=range]) {
+  background: #09121d; width: 112px; padding: 8px; font: 14px var(--mono);
+}
+input[type=range] { padding: 0; min-height: 25px; accent-color: var(--gold); margin: 0; width: 100% }
+input[type=checkbox] { width: 17px; min-height: 17px; accent-color: var(--gold); margin: 0 }
+label { display: flex; align-items: center; gap: 8px; font-size: 14px }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 18px; margin-top: 16px }
+.stage {
+  display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 14px;
+  height: calc(var(--height) + 2px); background: #050a11;
+  overflow: hidden; text-align: center;
+}
+canvas { width: min(100%, calc(var(--height) * var(--ratio))); height: auto; cursor: crosshair; touch-action: manipulation }
+#empty strong { color: var(--gold); display: block; margin-bottom: 10px; font-size: 22px; font-weight: 550 }
+#empty { padding: 22px }
+#notice { font-size: 14px; color: var(--gold); padding: 10px 0 2px }
+#notice[data-error=true] { color: #ffad9d }
+#position, output { font: 13px var(--mono); color: var(--sky) }
+.transport { gap: 6px }
+.transport button { flex: 1; font-size: 14px; padding: 7px 5px; white-space: nowrap }
+#play { background: #345271 }
+.seek { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 11px 0 }
+#frame { max-width: 90px }
+aside { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px }
+fieldset { padding: 0; margin: 0; border: 0; min-width: 0 }
+hr { border: 0; border-top: 1px solid var(--edge); margin: 14px 0 }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 9px 0 }
+.actions button { font-size: 14px; padding: 7px }
+#blade0 { --tone: var(--sky) }
+#blade1 { --tone: var(--gold) }
+button[aria-pressed=true] { color: var(--tone); border-color: var(--tone); background: #233247 }
+#keys { display: flex; flex-wrap: wrap; gap: 6px; max-height: 105px; overflow: auto; margin-top: 10px }
+#keys button { min-height: 30px; padding: 3px 9px; font: 13px var(--mono) }
+#keys button[aria-current=true] { color: var(--sky); border-color: var(--sky) }
+#keys button.off { text-decoration: line-through }
+#selection { color: var(--gold) }
+.help { padding-top: 10px }
+@media (max-width: 850px) {
+  :root { --height: clamp(240px, 45svh, 540px) }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  header { padding: 12px 0; margin-bottom: 12px }
+  h1 small { font-size: 12px }
+  button { padding: 7px 9px; font-size: 14px }
+  .row { gap: 7px }
+  #fps, #total { max-width: 95px }
+  aside { padding: 13px }
+  .transport button { font-size: 13px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><small>VIDEO VFX LAB</small>雙劍標記</h1>
+  <p>原片只在本機開啟。關閉前請下載標記，頁面不會自動儲存。</p>
+</header>
+<div class="between">
+  <div class="row">
+    <button id="open">開啟影片</button>
+    <input id="source" type="file" accept="video/mp4" hidden>
+    <label>FPS <input id="fps" value="24" spellcheck="false" placeholder="30000/1001"></label>
+    <label>總幀數 <input type="number" id="total" min="1" disabled></label>
+  </div>
+  <div class="row">
+    <button id="load" disabled>載入 JSON</button>
+    <input id="json" type="file" accept=".json,application/json" hidden>
+    <button class="primary" id="save" disabled>下載標記</button>
+  </div>
+</div>
+<div class="layout">
+  <section>
+    <div class="stage">
+      <video id="video" playsinline muted hidden></video>
+      <div id="empty">
+        <strong>開啟定幀率的 source.mp4</strong>
+        <p>填入準備影片時顯示的 FPS，分數請原樣輸入。<br>總幀數由片長估算，若有差異可手動修改。</p>
+      </div>
+      <canvas id="screen" hidden aria-label="先點劍格，再點劍尖"></canvas>
+    </div>
+    <div class="between"><span id="notice" role="status">等待本機影片</span><span id="position"></span></div>
+    <fieldset id="timeline" disabled>
+      <div class="seek">
+        <input type="range" id="scrub" min="0" max="0" value="0" aria-label="時間軸">
+        <label>第 <input type="number" id="frame" min="0" max="0" value="0"> 幀</label>
+      </div>
+      <div class="transport">
+        <button data-step="-10">−10</button><button data-step="-1">上一幀</button>
+        <button id="play">預覽</button>
+        <button data-step="1">下一幀</button><button data-step="10">+10</button>
+      </div>
+    </fieldset>
+    <p class="help">從第 0 幀開始。← → 逐幀，Shift 加速，空白鍵預覽，Esc 取消第一點。</p>
+  </section>
+  <aside>
+    <div class="between"><h2>劍身軌跡</h2><p id="selection"></p></div>
+    <div class="actions">
+      <button id="blade0" aria-pressed="true">第一把劍</button>
+      <button id="blade1" aria-pressed="false">第二把劍</button>
+    </div>
+    <p>先點劍格（護手），再點劍尖。兩點完成後儲存這一幀，再點一次可重新定位。</p>
+    <hr>
+    <fieldset id="settings" disabled>
+      <div class="row">
+        <label><input id="visible" type="checkbox" checked>顯示</label>
+        <label><input id="behind" type="checkbox">身後</label>
+        <label><input id="airborne" type="checkbox">離手</label>
+      </div>
+      <div class="between" style="margin-top:14px"><label for="gain">亮度</label><output id="amount">100%</output></div>
+      <input id="gain" type="range" min="0" max="1" step="0.01" value="1">
+    </fieldset>
+    <p>調整設定會在目前軌跡上建立或更新關鍵幀。虛線代表身後，離手時劍尖有光環。</p>
+    <div class="actions">
+      <button id="cancel" disabled>取消第一點</button>
+      <button id="remove" disabled>刪除此幀標記</button>
+      <button id="undo" disabled>復原</button>
+      <button id="redo" disabled>重做</button>
+    </div>
+    <hr>
+    <div class="between"><h2>關鍵幀</h2><output id="count">0</output></div>
+    <div id="keys"></div>
+    <p class="help">兩個關鍵幀之間直線插值，設定沿用前一幀。第一點之前與末點之後沒有劍光。預覽只顯示標記，實際遮擋在渲染時套用。</p>
+  </aside>
+</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('screen'), ctx = canvas.getContext('2d');
+const colors = ['#78e3fc', '#ffd092'];
+const defaults = {visible: true, behind: false, airborne: false, gain: 1};
+let rate = '24', fps = 24, total = 0, frame = 0, channel = 0;
+let tracks = [[], []], past = [], future = [];
+let first = null, ready = false, dirty = false, request = 0, callback;
+
+function notice(text, error = false) {
+  $('notice').textContent = text;
+  $('notice').dataset.error = error;
+}
+
+function fraction(value) {
+  const s = String(value).trim();
+  if (!/^\d{1,12}(?:\/\d{1,12}|\.\d{1,12})?$/.test(s)) throw Error('請輸入正確的 FPS，例如 24 或 30000/1001。');
+  const [a, b = ''] = s.split('.');
+  const [n, d] = s.includes('/') ? s.split('/').map(BigInt) : [BigInt(a + b), 10n ** BigInt(b.length)];
+  if (!d || n < d || n > 120n * d) throw Error('FPS 必須介於 1 與 120 之間。');
+  let x = n, y = d;
+  while (y) [x, y] = [y, x % y];
+  return d === x ? String(n / x) : String(n / x) + '/' + String(d / x);
+}
+
+function sample(keys, i) {
+  if (!keys.length || i < keys[0].frame || i > keys.at(-1).frame) return null;
+  let low = 0, high = keys.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (keys[mid].frame <= i) low = mid + 1;
+    else high = mid;
+  }
+  const a = keys[low - 1], b = keys[low] || a;
+  const t = (i - a.frame) / Math.max(1, b.frame - a.frame);
+  const point = name => a[name].map((v, j) => v + (b[name][j] - v) * t);
+  // Invisible keys still provide geometry when editing, but are skipped by draw().
+  return {...defaults, ...a, frame: i, guard: point('guard'), tip: point('tip')};
+}
+
+function draw() {
+  if (!ready || video.readyState < 2) return;
+  const w = canvas.width, h = canvas.height;
+  ctx.drawImage(video, 0, 0, w, h);
+  const px = w / Math.max(1, canvas.getBoundingClientRect().width);
+  function dot(point, radius, fill) {
+    ctx.beginPath();
+    ctx.arc(point[0] * w, point[1] * h, radius * px, 0, 2 * Math.PI);
+    if (fill) ctx.fill();
+    else ctx.stroke();
+  }
+  tracks.forEach((keys, n) => {
+    const mark = sample(keys, frame);
+    if (!mark?.visible) return;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = colors[n];
+    ctx.lineWidth = (channel === n ? 2.5 : 1.6) * px;
+    ctx.shadowColor = '#00101d';
+    ctx.shadowBlur = 4 * px;
+    ctx.globalAlpha = .22 + .78 * mark.gain;
+    if (mark.behind) ctx.setLineDash([6 * px, 4 * px]);
+    ctx.beginPath();
+    ctx.moveTo(mark.guard[0] * w, mark.guard[1] * h);
+    ctx.lineTo(mark.tip[0] * w, mark.tip[1] * h);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    dot(mark.guard, 5, false);
+    dot(mark.tip, 3, true);
+    if (mark.airborne) dot(mark.tip, 8, false);
+    ctx.restore();
+  });
+  if (first) {
+    ctx.lineWidth = 2 * px;
+    ctx.strokeStyle = colors[channel];
+    dot(first, 6, false);
+  }
+}
+
+function refresh(rebuild = false) {
+  const keys = tracks[channel];
+  const current = sample(keys, frame);
+  const exact = keys.some(k => k.frame === frame);
+  $('selection').textContent = exact ? '關鍵幀' : current ? '插值' : '未標記';
+  const active = ready && video.paused && !video.seeking;
+  $('settings').disabled = !active || !!first;
+  $('remove').disabled = !active || !exact;
+  $('cancel').disabled = !first;
+  $('undo').disabled = !active || !past.length;
+  $('redo').disabled = !active || !future.length;
+  $('save').disabled = $('load').disabled = !ready;
+  $('total').disabled = $('timeline').disabled = !ready;
+  $('frame').max = $('scrub').max = Math.max(0, total - 1);
+  $('frame').value = $('scrub').value = frame;
+  $('position').textContent = ready ? (frame / fps).toFixed(3) + ' s' : '';
+  $('play').textContent = video.paused ? '預覽' : '暫停';
+  $('count').textContent = keys.length;
+  $('blade0').setAttribute('aria-pressed', channel === 0);
+  $('blade1').setAttribute('aria-pressed', channel === 1);
+  if (rebuild) {
+    $('keys').replaceChildren();
+    for (const key of keys) {
+      const button = document.createElement('button');
+      button.textContent = key.frame;
+      button.classList.toggle('off', !key.visible);
+      button.onclick = () => seek(key.frame);
+      $('keys').append(button);
+    }
+  }
+  for (const button of $('keys').children) {
+    const chosen = Number(button.textContent) === frame;
+    if (chosen) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+  }
+  const flags = current || (keys.at(-1)?.frame < frame ? keys.at(-1) : defaults);
+  for (const name of ['visible', 'behind', 'airborne']) $(name).checked = flags[name];
+  $('gain').value = flags.gain;
+  $('amount').value = Math.round(flags.gain * 100) + '%';
+  if (ready) notice(!video.paused ? '預覽中' : video.seeking ? '正在定位…' : first ? '第二點 · 點選劍尖' : '第一點 · 點選劍格');
+  draw();
+}
+
+function seek(i) {
+  if (!ready) return;
+  video.pause();
+  first = null;
+  frame = Math.min(total - 1, Math.max(0, Math.round(i)));
+  // Seek inside the frame interval to avoid rounding down at time-base boundaries.
+  video.currentTime = Math.min((frame + .25) / fps, video.duration - .00001);
+  refresh();
+}
+video.onseeked = () => refresh();
+video.onloadeddata = () => refresh();
+
+function clearHistory() {
+  past = [];
+  future = [];
+}
+
+function setRate() {
+  try {
+    const next = fraction($('fps').value);
+    if (tracks.some(keys => keys.length) && next !== rate) throw Error('已有標記，請先下載並重新開啟原片再更改 FPS。');
+    const [n, d = 1] = next.split('/').map(Number);
+    if (rate === next && ready && total) { $('fps').value = next; return; }
+    if (rate !== next) clearHistory();
+    rate = $('fps').value = next;
+    fps = n / d;
+    if (ready) {
+      total = Math.max(1, Math.round(video.duration * fps));
+      $('total').value = total;
+      seek(frame);
+    }
+  } catch (error) {
+    $('fps').value = rate;
+    notice(error.message, true);
+  }
+}
+$('fps').onchange = setRate;
+$('total').onchange = () => {
+  const value = Number($('total').value);
+  if (!Number.isSafeInteger(value) || value < 1 || value > Math.ceil(video.duration * fps)
+      || tracks.some(keys => keys.length && keys.at(-1).frame >= value)) {
+    $('total').value = total;
+    notice('總幀數需涵蓋所有標記，且不得超過片長與 FPS 換算的上限。', true);
+    return;
+  }
+  total = value;
+  clearHistory();
+  seek(frame);
+};
+$('open').onclick = () => $('source').click();
+$('source').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file || (dirty && !confirm('開啟新影片會清空未下載的標記，確定繼續？'))) return;
+  request++;
+  ready = dirty = false;
+  video.pause();
+  if (video.src) URL.revokeObjectURL(video.src);
+  first = null;
+  total = frame = 0;
+  tracks = [[], []];
+  clearHistory();
+  canvas.hidden = true;
+  $('empty').hidden = false;
+  $('total').value = '';
+  refresh(true);
+  notice('正在讀取影片…');
+  video.src = URL.createObjectURL(file);
+};
+video.onerror = () => {
+  ready = false;
+  refresh();
+  notice('瀏覽器無法解碼這支影片，請選擇準備完成的 MP4。', true);
+};
+video.onloadedmetadata = () => {
+  if (!video.videoWidth || !Number.isFinite(video.duration) || video.duration <= 0) return video.onerror();
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.style.setProperty('--ratio', canvas.width / canvas.height);
+  canvas.hidden = false;
+  $('empty').hidden = true;
+  ready = true;
+  setRate();
+};
+
+function playback() {
+  if (!ready) return;
+  if (!video.paused) { seek(frame); return; }
+  first = null;
+  if (frame >= total - 1) seek(0);
+  video.play().catch(error => { if (error.name !== 'AbortError') notice('預覽失敗，請改用逐幀檢視。', true); });
+}
+function tick(_, metadata) {
+  if (!ready || video.paused) return;
+  const i = metadata ? Math.round(metadata.mediaTime * fps) : Math.floor(video.currentTime * fps);
+  frame = Math.min(total - 1, i);
+  refresh();
+  callback = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
+}
+video.onplay = () => tick();
+video.onpause = () => {
+  if (!video.paused || callback == null) return;
+  if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(callback);
+  else cancelAnimationFrame(callback);
+  refresh();
+};
+video.onended = () => seek(total - 1);
+$('play').onclick = playback;
+document.querySelectorAll('[data-step]').forEach(button => {
+  button.onclick = () => seek(frame + Number(button.dataset.step));
+});
+$('frame').onchange = event => seek(Number(event.target.value));
+$('scrub').oninput = event => seek(Number(event.target.value));
+function choose(n) {
+  channel = n;
+  first = null;
+  refresh(true);
+}
+$('blade0').onclick = () => choose(0);
+$('blade1').onclick = () => choose(1);
+$('cancel').onclick = () => { first = null; refresh(); };
+
+function replace(keys, remember = true) {
+  const old = tracks[channel];
+  if (remember) {
+    past.push({channel, frame, before: old, after: keys});
+    if (past.length > 200) past.shift();
+    future = [];
+  }
+  tracks[channel] = keys;
+  dirty = true;
+  first = null;
+  refresh(true);
+}
+function historyStep(undo) {
+  const edit = (undo ? past : future).pop();
+  if (!edit) return;
+  (undo ? future : past).push(edit);
+  channel = edit.channel;
+  replace(undo ? edit.before : edit.after, false);
+  seek(edit.frame);
+}
+$('undo').onclick = () => historyStep(true);
+$('redo').onclick = () => historyStep(false);
+$('remove').onclick = () => replace(tracks[channel].filter(k => k.frame !== frame));
+
+function upsert(guard, tip) {
+  const key = {frame, guard, tip, visible: $('visible').checked, behind: $('behind').checked,
+               gain: Number($('gain').value), airborne: $('airborne').checked};
+  const keys = tracks[channel].filter(k => k.frame !== frame);
+  keys.push(key);
+  replace(keys.sort((a, b) => a.frame - b.frame));
+}
+$('gain').oninput = () => { $('amount').value = Math.round($('gain').value * 100) + '%'; };
+$('settings').onchange = () => {
+  const mark = sample(tracks[channel], frame);
+  if (mark) upsert(mark.guard, mark.tip);
+};
+canvas.onclick = event => {
+  if (!ready || video.seeking || video.readyState < 2 || !video.paused) return;
+  const box = canvas.getBoundingClientRect();
+  const point = [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
+  if (first) upsert(first, point);
+  else {
+    first = point;
+    $('cancel').disabled = false;
+    $('settings').disabled = true;
+    notice('第二點 · 點選劍尖');
+    draw();
+  }
+};
+
+function validate(data) {
+  if (fraction(data?.fps) !== rate) throw Error('JSON 的 FPS 與畫面上設定的值不一致。');
+  if (!Array.isArray(data.tracks) || data.tracks.length !== 2) throw Error('JSON 需要兩條軌跡。');
+  return data.tracks.map(keys => {
+    if (!Array.isArray(keys)) throw Error('每條軌跡都應為陣列。');
+    return keys.map((k, index) => {
+      if (!Number.isInteger(k?.frame) || k.frame < 0 || k.frame >= total ||
+          (index > 0 && keys[index - 1].frame >= k.frame)) throw Error('幀號需遞增且在影片範圍內。');
+      for (const p of [k.guard, k.tip]) {
+        if (!Array.isArray(p) || p.length !== 2 || !p.every(v => Number.isFinite(v) && v >= -.5 && v <= 1.5)) {
+          throw Error('座標應為兩個介於 −0.5 與 1.5 之間的數值。');
+        }
+      }
+      const {frame, guard, tip, visible = true, behind = false, gain = 1, airborne = false} = k;
+      if (![visible, behind, airborne].every(v => typeof v === 'boolean') ||
+          !Number.isFinite(gain) || gain < 0 || gain > 1) throw Error('請檢查顯示、身後、離手與亮度欄位。');
+      return {frame, guard, tip, visible, behind, gain, airborne};
+    });
+  });
+}
+$('load').onclick = () => $('json').click();
+$('json').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const id = ++request;
+  try {
+    const raw = await file.text();
+    if (id !== request) return;
+    const next = validate(JSON.parse(raw));
+    if (dirty && !confirm('載入後會取代目前的標記，確定繼續？')) return;
+    tracks = next;
+    clearHistory();
+    dirty = false;
+    choose(next[0].length ? 0 : 1);
+    seek(tracks[channel][0]?.frame || 0);
+  } catch (error) { notice('無法載入檔案。' + error.message, true); }
+};
+$('save').onclick = () => {
+  if (first) { notice('請先點選劍尖，或取消第一點。', true); return; }
+  const json = JSON.stringify({fps: rate, tracks}, null, 2);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
+  link.download = 'cues.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  dirty = false;
+};
+window.addEventListener('beforeunload', event => {
+  if (dirty) { event.preventDefault(); event.returnValue = ''; }
+});
+document.addEventListener('keydown', event => {
+  if (!ready || event.target.matches('input') || event.altKey) return;
+  const key = event.key;
+  if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'z') {
+    (event.shiftKey ? $('redo') : $('undo')).click();
+  } else if (event.ctrlKey || event.metaKey) return;
+  else if (key === 'ArrowLeft' || key === 'ArrowRight') seek(frame + (key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 10 : 1));
+  else if (key === 'Escape') $('cancel').click();
+  else if (key === ' ' && !event.target.matches('button')) playback();
+  else if (key === '1' || key === '2') choose(Number(key) - 1);
+  else return;
+  event.preventDefault();
+});
+</script>
+</body>
+</html>

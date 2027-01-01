@@ -11,7 +11,7 @@ nodes:
       - { label: 告辭 }
   rain: { lines: [ 進來躲躲。茶樹喝飽了，人也歇一歇。 ], options: *hub }
   fog:
-    lines: [ 別人罵霧，我不罵。望雲的茶，靠的就是這口霧。, 我爹說過，山頂壓著東西。壓得住，霧是茶；壓不住，霧就是霧。, 這兩年，茶淡了。你明白我的意思？ ]
+    lines: [ 別人罵霧，我不罵。望雲的茶，靠的就是這口霧。, 山頂壓著把劍。劍風一轉，霧落在茶尖，養活了我。霧翻過山梁，苦了石匠村。, 這兩年，有人催我多收幾斤茶。我倒盼那把劍歇一歇。 ]
     onEnter: [ { set_var: npc.farmer_fog, value: true }, { set_var: global.hint_tea, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
   tea:
     lines: [ 摘，三把。一芽兩葉，掐，別扯。, 亮著露水的那幾叢正好。扯壞一棵，我記你三年。 ]

@@ -81,6 +81,9 @@
 - [ ] BH 試玩回饋處理（v8 已發 BH 的 Muse）
 
 ## 已完成（節錄）
+- [x] 望雲村正式版 V2 試玩修復、遊戲內手冊、繁體字型、配音、三結局及收支模擬。[證據與真機複驗清單](games/wangyun-village/PLAYTEST-FIXES.md) · [設計案例](framework/cases/wangyun-playtest.md)
+- [x] 望雲村正式版：試玩報告 11 項修復、新區域石匠村（證據見 `games/wangyun-village/PLAYTEST-FIXES.md`）
+- [x] Video VFX Lab 與通用 Cloudflare 臨時站工具（Codex，2026-12-31，`task/video-vfx-lab`）。[可重跑的離線驗收與限制](experiments/video-vfx-lab/VALIDATION.md)
 - [x] v17 封套利 + v16 NPC 配音 + v15 直式修復、放置原型、像素工坊試產（9c1c453）
 - [x] v14 後處理（Bloom/GTAO/SMAA）+ Tempo 儀表板（e8254f2）
 - [x] v13 戰鬥數值接線（武器/防禦/真氣/前搖）+ fetch-assets 新克隆修復（1b4d323）

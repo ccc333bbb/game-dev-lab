@@ -3,7 +3,7 @@ import { layoutOf, spaceOf } from '../src/sim/layout.ts';
 import { findPath, npcPose } from '../src/sim/schedule.ts';
 import type { Space } from '../src/sim/space.ts';
 import { terrainOf } from '../src/sim/terrain.ts';
-import { rainWindow, toMin } from '../src/sim/clock.ts';
+import { rainWindow, secondsBetween, toMin } from '../src/sim/clock.ts';
 import { DATA, newGame } from './helpers.ts';
 
 const R = 0.36, spaces: Record<string, Space> = Object.fromEntries(Object.entries(DATA.zones).map(([k, z]) => [k, spaceOf(k, z)]));
@@ -49,7 +49,7 @@ describe('村民作息', () => {
     const c = newGame(); c.state.quests = { main: 'night', thief: 'active' };
     for (const id of Object.keys(DATA.npcs)) {
       let prev: ReturnType<typeof npcPose> = null;
-      for (let t = 1440; t < 1440 * 4; t += 1) { const p = npcPose(DATA, id, c.state, t); if (p && prev && p.zone === prev.zone && p.moving && prev.moving) { const d = Math.hypot(p.x - prev.x, p.z - prev.z); if (d > DATA.npcs[id]!.speed * 1.6 + 0.01) throw new Error(`${id} 在 ${t} 跳了 ${d.toFixed(2)} 米`); } if (p) expect(DATA.zones[p.zone]).toBeTruthy(); prev = p; }
+      for (let t = 1440; t < 1440 * 4; t += 1) { const p = npcPose(DATA, id, c.state, t); if (p && prev && p.zone === prev.zone && p.moving && prev.moving) { const d = Math.hypot(p.x - prev.x, p.z - prev.z); if (d > DATA.npcs[id]!.speed * secondsBetween(t - 1, t) * 1.6 + 0.01) throw new Error(`${id} 在 ${t} 跳了 ${d.toFixed(2)} 米`); } if (p) expect(DATA.zones[p.zone]).toBeTruthy(); prev = p; }
     }
   });
   it('同一時刻不會有兩個人站在或坐在同一處', () => {
@@ -57,7 +57,7 @@ describe('村民作息', () => {
     for (let t = 1440; t < 1440 * 4; t += 5) { const at = new Map<string, string>(); for (const id of Object.keys(DATA.npcs)) { const p = npcPose(DATA, id, c.state, t); if (!p || p.moving) continue; const k = p.zone + ':' + p.place, o = at.get(k); if (o) e.add(`${o} 與 ${id} 都在 ${k}`); at.set(k, id); } }
     bad([...e]);
   });
-  it('第一日午後下雨，有避雨設定的村民都離開露天處', () => {
+  it('第一日下雨時，有避雨設定的村民都離開露天處', () => {
     const c = newGame(), w = rainWindow(1)!; for (const [id, n] of Object.entries(DATA.npcs)) { if (!n.rain) continue; const p = npcPose(DATA, id, c.state, w[0] + 75)!; const under = p.zone !== 'village' || p.place.startsWith('under_eaves'); expect(under, `${id} 還在 ${p.zone}:${p.place}`).toBe(true); }
   });
   it('入夜後顧長亭在橋上，清晨離開', () => { const c = newGame(); expect(npcPose(DATA, 'gu', c.state, 1440 + toMin('21:00'))!.place).toBe('bm'); expect(npcPose(DATA, 'gu', c.state, 1440 + toMin('08:00'))!.zone).toBe('inn1'); });

@@ -1,0 +1,3 @@
+entries: [ { node: cats } ]
+nodes:
+  cats: { speaker: —, lines: [ 牆根下蹲著一排小石獅。越往右，越像貓。, 最右邊那隻底下刻著「榴」。木字旁，最後一點，往上挑。 ] }

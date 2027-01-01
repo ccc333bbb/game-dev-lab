@@ -1,4 +1,4 @@
-name: 劍塚
+name: 藏聲劍塚
 sub: 萬劍無聲，霧起於此
 kind: arena
 bounds: [-20, -20, 20, 28]
@@ -8,11 +8,12 @@ surface: stone
 spawns:
   gate: { pos: [0, 24], face: 3.14 }
 places:
-  center: { pos: [0, -4], face: 0 }
+  center: { pos: [0, -4], face: 3.14 } # 望著巨劍，背對上來的人
   sword_side: { pos: [1.6, -11.2], face: 0 }
   gu_side: { pos: [4.6, 13], face: -2.6 }
 portals:
-  - { id: d_trail, pos: [0, 26.6], r: 1.8, label: 下山, to: [trail, arena], when: { not: { var: global.boss_active, value: true } } }
+  - { id: d_trail, pos: [0, 26.6], r: 1.8, verb: 下山, label: 問鞘山道, to: [trail, arena], when: &calm { not: { var: global.boss_active, value: true } } }
+  - { id: d_trail_on, pos: [0, 39.8], r: 14, label: 問鞘山道, to: [trail, arena], auto: true, when: *calm }
 seal: { x: [-4.6, 4.6], z: 16.3, when: { var: global.boss_active, value: true } }
 enemies:
   - { id: lu, kind: lu, pos: [0, -6], face: 0, when: { and: [{ var: global.boss_ready, value: true }, { not: { var: global.boss_down, value: true } }] } }

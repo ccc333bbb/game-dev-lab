@@ -8,7 +8,7 @@
 
 | 資料夾 | 遊戲 | 狀態 | 入口 |
 |---|---|---|---|
-| `wangyun-village/` | 望雲村正式版 | 主線；大改版在外進行，合併回來前**不要動**（本地目前只有 PLAYTEST-REPORT.md，正式版源碼以合併進來的為準） | 合併後定 |
+| `wangyun-village/` | 望雲村正式版 | 主線；大改版已併入，改了什麼見 `games/wangyun-village/PLAYTEST-FIXES.md` | `cd games/wangyun-village && npm start`（Vite，不能直接開檔案） |
 | `wangyun-idle/` | 望雲村放置 | 第二主線，單機原型 | `wangyun-idle.html` |
 | `golden-island/` | 金毛小島 · 星星燈籠祭典 | 第三，約一半，擱置 | `golden-island-v3.html`（最新；`golden-island.html`/`-map2` 為舊版，`build_game*.py` 為產生器） |
 | `bangkok-lunch/` | 曼谷午餐保衛戰 | 早期塔防，擱置練功 | `bangkok-lunch-td.html` |
@@ -27,6 +27,8 @@ dashboard、film、[mr-video](../experiments/mr-video/README.md)、ground-splat�
 pixel-building、rpg-core、shushan-village（各 atelier +
 village-v18 凍結參考 + archive/ 舊版）、slashfx、spec-builder、
 tts-test、ui-panels、vegetation、void-scythe、water-shader。
+
+[video-vfx-lab](../experiments/video-vfx-lab/README.md) 是可獨立運行的離線短片試稿台。共用發布工具放在 [scripts/cf-temporary](../scripts/cf-temporary/README.md)。
 
 試稿台長成遊戲時，整包移入 `games/<slug>/` 並在本文件登記，
 不要在 experiments/ 裡繼續長大（idle 原型即因此移出）。

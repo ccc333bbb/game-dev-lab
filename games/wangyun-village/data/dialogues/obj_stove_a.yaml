@@ -1,0 +1,3 @@
+entries: [ { node: light } ]
+nodes:
+  light: { speaker: —, lines: [ 灶膛是冷的。灶旁的灰上，一大一小兩個腳印。小的那個，只印了半邊鞋底。, （火石敲了三下。火起來了，煙走得很直。） ], onEnter: [ { set_var: npc.stove_a, value: true }, { fire_event: stove_lit } ] }

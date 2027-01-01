@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1017">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="雙劍光軌 · Video VFX Lab">
+<meta property="og:description" content="一段動作，兩種光景。觀看實景、合成與半速對照。">
+<title>雙劍光軌 · Video VFX Lab</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --ink: #f4f3ed;
+  --quiet: #a8b7c9;
+  --gold: #f7ce93;
+  --line: #2b3746;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 24% 24%, #1b2f43, #0d1621 50%, #090e16 91%);
+  color: var(--ink);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+[hidden] { display: none !important }
+button, a {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button { padding: 0; border: none; background: none }
+button:focus-visible, a:focus-visible { outline: 3px solid #94e2ee; outline-offset: 4px }
+svg {
+  width: 19px; height: 19px;
+  fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.wrap { width: min(1110px, 92%); margin: auto }
+header, .brand, .share, .save, .lead, .line { display: flex; align-items: center }
+header, .line { justify-content: space-between }
+header { height: 76px; border-bottom: 1px solid var(--line) }
+.brand { gap: 12px; font: 600 15px/1.4 var(--mono); letter-spacing: .07em }
+.brand svg { width: 37px; height: 37px; color: var(--gold) }
+.share { gap: 8px; color: #d1dcea; font-size: 14px; padding: 10px 0 10px 8px }
+.share:hover { color: var(--gold) }
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  gap: clamp(30px, 5.4vw, 76px);
+  align-items: center;
+  padding: clamp(24px, 5vh, 48px) 0;
+}
+.stage {
+  height: clamp(504px, calc(100svh - 176px), 810px);
+  border: 1px solid #ffffff1c;
+  border-radius: 18px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #03060b;
+  box-shadow: 0 18px 76px #0005;
+}
+.shade {
+  position: absolute; inset: -60px; z-index: -1;
+  background-size: cover; background-position: center;
+  filter: blur(34px) brightness(.36);
+}
+video { width: 100%; height: 100%; object-fit: contain; display: block }
+.start {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: grid; place-items: center;
+  background: linear-gradient(#0000 62%, #0005);
+}
+.start:focus-visible { outline-offset: -5px }
+.start span {
+  display: grid; place-items: center;
+  border-radius: 50%; width: 68px; height: 68px;
+  background: #09172591; backdrop-filter: blur(8px);
+  border: 1px solid #fffd;
+  box-shadow: 0 2px 20px #0005;
+}
+.stage:not(.wide) .start span { position: relative; top: 19% }
+.start:hover span { background: #0f253ace }
+.start svg { width: 31px; height: 31px; fill: white; stroke: none; margin-left: 4px }
+.info { min-width: 0 }
+.lead {
+  gap: 12px; color: var(--gold);
+  font: 500 11px/1.5 var(--mono); letter-spacing: .18em;
+}
+.lead::before { content: ""; width: 27px; height: 1px; background: currentColor }
+h1 {
+  font: 600 clamp(44px, 4.3vw, 63px)/1.17 "Songti TC", "Noto Serif TC", serif;
+  letter-spacing: .1em;
+  margin: 18px 0 15px;
+}
+.desc { color: #bdc9da; font-size: 15px; line-height: 1.75; min-height: 3.5em; margin: 0 0 16px }
+.list { display: grid; gap: 10px }
+.item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 92px 1fr auto;
+  gap: 16px; width: 100%;
+  padding: 10px 16px 10px 10px;
+  text-align: left;
+  background: #101c2bca;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.item:hover { border-color: #947955 }
+.item[aria-pressed=true] { border-color: #d7b381; color: var(--gold); background: #25252a }
+.item img { width: 100%; height: 60px; object-fit: cover; object-position: 50% 47%; border-radius: 7px }
+.item strong { display: block; letter-spacing: .06em; font-weight: 550 }
+.item small { display: block; color: var(--quiet); font-size: 12px; margin-top: 4px }
+.num { font: 12px var(--mono); color: var(--quiet) }
+.item[aria-pressed=true] .num { color: var(--gold) }
+.save {
+  gap: 9px; justify-content: center;
+  border-radius: 11px; padding: 15px 12px; margin-top: 21px;
+  background: #f4d2a4; color: #241809;
+  font-size: 15px; font-weight: 600;
+}
+.save:hover { background: #ffe0b7 }
+.save small { font-size: 12px; opacity: .76; font-weight: 450 }
+.line { font-size: 12px; color: var(--quiet); gap: 12px; margin-top: 15px }
+#meta { font-family: var(--mono) }
+#error { color: #ffd599 }
+@media (max-width: 780px) {
+  .wrap { width: min(92%, 540px) }
+  header { height: 55px }
+  .brand { gap: 8px; font-size: 13px }
+  .brand svg { width: 30px; height: 30px }
+  main {
+    display: flex; flex-direction: column; align-items: stretch;
+    gap: 14px; padding: 13px 0 max(24px, env(safe-area-inset-bottom));
+  }
+  .stage { height: clamp(265px, 47svh, 560px); border-radius: 13px }
+  .stage.wide { height: auto; aspect-ratio: var(--ratio) }
+  .start span { width: 54px; height: 54px }
+  .start svg { width: 26px; height: 26px }
+  .lead { display: none }
+  h1 { font-size: 29px; margin: 2px 0 8px }
+  .desc { min-height: 0; margin: 0 0 12px; font-size: 13px; line-height: 1.5 }
+  .list { gap: 7px }
+  .item { grid-template-columns: 69px 1fr auto; padding: 6px 12px 6px 6px; gap: 12px; border-radius: 10px }
+  .item strong { font-size: 15px }
+  .item img { height: 43px }
+  .item small { font-size: 11px; margin-top: 1px }
+  .save { margin-top: 12px; padding: 12px }
+  .line { margin-top: 10px }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
+  .wrap { width: 95%; max-width: 980px }
+  header { height: 46px }
+  main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; padding-top: 12px }
+  .stage, .stage.wide { height: 77svh; aspect-ratio: auto }
+  .desc, .line, .lead { display: none }
+  .item { grid-template-columns: 48px 1fr auto; padding: 5px 8px; gap: 7px }
+  .item img { height: 34px }
+  .item small { display: none }
+  h1 { font-size: 24px; margin: 0 0 8px }
+  .save { padding: 9px; margin-top: 10px }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13"/><path d="M3 31 34 7M11 7l23 26M29 4v8M25 8h8"/></svg>
+      VIDEO VFX LAB
+    </div>
+    <button class="share" id="share">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V3m-5 5 5-5 5 5M5 12H3v9h18v-9h-2"/></svg>
+      <span id="shareText" aria-live="polite">分享連結</span>
+    </button>
+  </header>
+  <main>
+    <section class="stage" id="stage" aria-label="影片播放器">
+      <div class="shade" id="shade"></div>
+      <video id="player" playsinline preload="metadata"></video>
+      <button id="start" class="start" aria-label="播放影片">
+        <span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 4v24l21-12Z"/></svg></span>
+      </button>
+    </section>
+    <section class="info">
+      <div class="lead">MOTION STUDY &nbsp; / &nbsp; 01</div>
+      <h1>雙劍光軌</h1>
+      <p id="desc" class="desc" aria-live="polite"></p>
+      <nav class="list" id="list" aria-label="選擇影片版本"></nav>
+      <a class="save" id="save" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        <span id="saveText"></span><small id="size"></small>
+      </a>
+      <div class="line"><span>試映版</span><span id="meta"></span></div>
+      <p id="error" role="alert" hidden>此瀏覽器無法播放，請下載 MP4 觀看。</p>
+    </section>
+  </main>
+</div>
+<script>
+const films = /*FILMS*/[];
+const byId = id => document.getElementById(id);
+const player = byId('player');
+const start = byId('start');
+const list = byId('list');
+const stage = byId('stage');
+let selected;
+let feedback;
+
+for (const [index, film] of films.entries()) {
+  const button = document.createElement('button');
+  button.className = 'item';
+  button.dataset.item = film.id;
+  button.innerHTML = '<img alt=""><span><strong></strong><small></small></span><span class="num"></span>';
+  button.querySelector('img').src = film.id + '.jpg';
+  button.querySelector('strong').textContent = film.title;
+  button.querySelector('small').textContent = film.duration + '　' + film.meta;
+  button.querySelector('.num').textContent = String(index + 1).padStart(2, '0');
+  button.onclick = () => {
+    select(film);
+    if (location.protocol !== 'file:') history.replaceState(null, '', '#' + film.id);
+    begin();
+  };
+  list.appendChild(button);
+}
+
+function select(film) {
+  if (selected === film) return;
+  selected = film;
+  player.pause();
+  player.controls = false;
+  start.hidden = false;
+  byId('error').hidden = true;
+  stage.classList.toggle('wide', film.width > film.height);
+  stage.style.setProperty('--ratio', film.width + '/' + film.height);
+  byId('shade').style.backgroundImage = 'url("' + film.id + '.jpg")';
+  player.poster = film.id + '.jpg';
+  player.src = film.id + '.mp4';
+  player.setAttribute('aria-label', film.title);
+  byId('desc').textContent = film.desc;
+  byId('save').href = film.id + '.mp4';
+  if (location.protocol === 'file:') {
+    byId('save').removeAttribute('download');
+    byId('save').target = '_blank';
+    byId('save').rel = 'noopener noreferrer';
+    byId('saveText').textContent = '開啟' + film.title + ' MP4';
+  } else {
+    byId('save').download = film.id + '.mp4';
+    byId('saveText').textContent = '下載' + film.title;
+  }
+  byId('size').textContent = '· ' + film.mb + ' MB';
+  byId('meta').textContent = film.width + ' × ' + film.height + ' · MP4';
+  for (const button of list.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.item === film.id));
+  }
+}
+
+async function begin() {
+  try { await player.play(); }
+  catch { if (player.paused && !player.error) start.hidden = false; }
+}
+start.onclick = begin;
+player.onplay = () => { start.hidden = true; player.controls = true; };
+player.onended = () => { start.hidden = false; player.controls = false; };
+player.onerror = () => { start.hidden = true; byId('error').hidden = false; };
+
+byId('share').hidden = location.protocol === 'file:';
+byId('share').onclick = async () => {
+  const url = location.origin + location.pathname + '#' + selected.id;
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+      await navigator.share({ title: document.title, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    byId('shareText').textContent = '連結已複製';
+    clearTimeout(feedback);
+    feedback = setTimeout(() => { byId('shareText').textContent = '分享連結'; }, 2200);
+  } catch (error) {
+    if (error.name !== 'AbortError') window.prompt('複製連結', url);
+  }
+};
+
+function fromHash() {
+  select(films.find(film => film.id === location.hash.slice(1)) || films[0]);
+}
+window.addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+entries: [ { node: light } ]
+nodes:
+  light: { speaker: —, lines: [ 灶口晾著孩子的衣裳。地上沒有孩子的腳印。只有一個大人的，左腳拖著半步。, 你把它擰乾，晾在簷下。（火起來了。） ], onEnter: [ { set_var: npc.stove_c, value: true }, { fire_event: stove_lit } ] }

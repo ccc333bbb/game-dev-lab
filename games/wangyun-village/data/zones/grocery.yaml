@@ -19,7 +19,7 @@ links:
   - [g1, g2]
   - [g2, counter]
 portals:
-  - { id: out, pos: [0, 3.7], r: 1.2, label: 出門, to: [village, grocery] }
+  - { id: out, pos: [0, 3.7], r: 1.8, verb: 離開, label: 福記雜貨, to: [village, grocery], into: 0 }
 layout:
   style: shop
   props:

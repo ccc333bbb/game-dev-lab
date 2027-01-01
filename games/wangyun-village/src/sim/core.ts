@@ -31,7 +31,7 @@ export type Command =
 
 export interface LogEntry { tick: number; cmd: Command; checkup: string }
 export interface SaveData {
-  meta: { version: number; seed: number; hash: string; savedAt: number; label?: string };
+  meta: { version: number; rules?: number; seed: number; hash: string; savedAt: number; label?: string };
   snapshot: GameState; logStart: GameState; log: LogEntry[];
 }
 export interface ReplayResult { ok: boolean; commands: number; hash: string; divergedAt?: number; expected?: string; got?: string }
@@ -141,6 +141,11 @@ export class GameCore {
       case 'use_item': {
         const def = d.items[cmd.item];
         if (def?.kind !== 'consumable') throw new Error('不能使用 ' + cmd.item);
+        // 自用先吃救急藥。賣出則只從自備的藥草扣。
+        if (cmd.item === 'herb' && s.aidHerbs) {
+          s.aidHerbs--;
+          if (s.aidHerbs === 0) delete s.aidHerbs;
+        }
         addItem(s, cmd.item, -1); s.hp += def.heal ?? 0; s.mp += def.mp ?? 0; clampVitals(d, s);
         out.push({ type: 'message', text: `使用${def.name}` + (def.heal ? `，體力 +${def.heal}` : '') + (def.mp ? `，真氣 +${def.mp}` : '') });
         this.fire('use_' + cmd.item, out); break;
@@ -163,6 +168,7 @@ export class GameCore {
       case 'sell': {
         const def = d.items[cmd.item];
         if (def?.sell === undefined) throw new Error('賣不掉 ' + cmd.item);
+        if (cmd.item === 'herb' && this.aidOnly()) throw new Error('救急藥不能出售');
         if (Object.values(s.equipment).includes(cmd.item) && s.inventory[cmd.item] === 1) throw new Error('正在使用中');
         this.effects([{ remove_item: cmd.item }, { gold: def.sell }], out); break;
       }
@@ -199,7 +205,11 @@ export class GameCore {
       case 'event': this.fire(cmd.name, out); break;
       case 'revive': {
         s.deaths++;
-        const st = deriveStats(d, s); s.hp = st.hp; s.mp = st.mp; s.inventory.herb = Math.max(2, s.inventory.herb ?? 0); // 倒下的代價是路程，不是藥草見底後越打越難
+        const st = deriveStats(d, s); s.hp = st.hp; s.mp = st.mp; const grant = 2 - (s.inventory.herb ?? 0);
+        if (grant > 0) {
+          addItem(s, 'herb', grant);
+          s.aidHerbs = (s.aidHerbs ?? 0) + grant;
+        } // 倒下的代價是路程，不是藥草見底後越打越難
         applyEffect(d, { teleport: { zone: cmd.zone, spawn: cmd.spawn } }, s, out, n => this.fire(n, out));
         this.fire('revived', out); break;
       }
@@ -223,6 +233,7 @@ export class GameCore {
     const r = this.state.enemies[spawn.id];
     return r?.deadAt === undefined || (spawn.respawn !== undefined && this.state.clock - r.deadAt >= spawn.respawn * 60);
   }
+  aidOnly(): boolean { return !!this.state.aidHerbs && this.state.inventory.herb === this.state.aidHerbs; }
   stockOf(shop: string): { item: string; left: number; price: number }[] {
     const sh = this.data.shops[shop]; if (!sh) throw new Error('未知商店 ' + shop);
     return sh.stock.filter(x => evalCondition(x.when, this.state))
@@ -232,14 +243,19 @@ export class GameCore {
   // ---------- 存讀檔 ----------
   save(label?: string): SaveData {
     return {
-      meta: { version: SAVE_VERSION, seed: this.seed, hash: stateHash(this.state), savedAt: 0, ...(label ? { label } : {}) },
+      meta: { version: SAVE_VERSION, rules: 2, seed: this.seed, hash: stateHash(this.state), savedAt: 0, ...(label ? { label } : {}) },
       snapshot: clone(this.state), logStart: clone(this.logStart), log: clone(this.log),
     };
   }
   load(save: SaveData): void {
     if (save.meta.version !== SAVE_VERSION) throw new Error(`存檔版本不符（${save.meta.version}）`);
     if (stateHash(save.snapshot) !== save.meta.hash) throw new Error('存檔已損毀：雜湊不符');
-    this.state = clone(save.snapshot); this.logStart = clone(save.logStart); this.log = clone(save.log);
+    this.state = clone(save.snapshot);
+    // 舊版日誌裏的復甦沒有區分救急藥，手札也可能是舊版文字。保留驗過的快照，
+    // 僅在舊紀錄無法照新版規則重播時，從此處接著記錄。
+    const rebase = save.meta.rules === undefined && !GameCore.replay(this.data, save).ok;
+    this.logStart = clone(rebase ? save.snapshot : save.logStart);
+    this.log = rebase ? [] : clone(save.log);
   }
   /** 從 logStart 重跑日誌逐條比對；不動到目前這局。 */
   static replay(data: GameData, save: SaveData): ReplayResult {

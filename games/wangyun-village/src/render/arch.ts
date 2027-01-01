@@ -1,15 +1,17 @@
 // 參數化中式建築：台基、柱網、枋樑、格扇、曲面瓦頂（瓦壟、瓦當、滴水、正脊垂脊、起翹）。所有尺寸以公尺計。
+import type { Condition } from '../data/schema.ts';
 import type { Building } from '../sim/layout.ts';
+import { frameOf, LEDGE, PILLAR, PLINTH, TREAD } from '../sim/house.ts';
 import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
-export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; flick?: number; pri?: number; /** 沒有看得見的燈具，不畫光暈 */ halo?: boolean }
+export interface Lamp { x: number; y: number; z: number; c: string; i: number; r: number; night: boolean; /** 大白天剩幾成亮；不寫就是一樣亮 */ day?: number; flick?: number; pri?: number; /** 沒有看得見的燈具，不畫光暈 */ halo?: boolean; /** 只在條件成立時亮 */ on?: Condition | undefined }
 export interface Sign { x: number; y: number; z: number; rot: number; w: number; h: number; text: string; style: 'board' | 'banner' | 'couplet' | 'paper' | 'etch' | 'scroll' | 'label' | 'ink' | 'gilt' | 'carve'; tilt?: number }
-export interface Smoke { x: number; y: number; z: number; k: number }
-export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; flames: { x: number; y: number; z: number; s: number }[]; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string; cut?: boolean }[]; peeks: Peek[]; /** 南窗與門：光束的起點，中心、寬、高 */ shafts: [number, number, number, number, number][] }
+export interface Smoke { x: number; y: number; z: number; k: number; on?: Condition | undefined }
+export interface Out { lamps: Lamp[]; signs: Sign[]; smokes: Smoke[]; flames: { x: number; y: number; z: number; s: number; on?: Condition | undefined }[]; /** 隨劇情出現的幾何 */ alts: Map<string, { on: Condition; kit: Kit }>; cloths: { x: number; y: number; z: number; rot: number; w: number; h: number; c: string; text?: string; cut?: boolean }[]; peeks: Peek[]; /** 南窗與門：光束的起點，中心、寬、高 */ shafts: [number, number, number, number, number][] }
 /** 敞開的門窗：看得進屋裡。fy 為屋內地板高。 */
 export interface Peek { x: number; y: number; z: number; rot: number; w: number; h: number; fy: number }
-export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], flames: [], cloths: [], peeks: [], shafts: [] });
+export const newOut = (): Out => ({ lamps: [], signs: [], smokes: [], flames: [], cloths: [], peeks: [], shafts: [], alts: new Map() });
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WOOD = '#6b4a35', DARK = '#4b362a';
 
@@ -17,6 +19,7 @@ export interface RoofSpec { /** 牆線尺寸與頂高：在牆頂與屋面之間
 /** 曲面屋頂，原點在建築中心、y 為簷口高。tb<1 時為歇山：下段四坡、上段兩坡。t0>0 時只留下圍的腰簷。 */
 export function roof(k: Kit, o: RoofSpec) {
   const W = o.w, D = o.d, H = o.h, tb = o.tb ?? 1, Wg = o.wg ?? W, up = o.up ?? 0.35, t0 = o.t0 ?? 0, hip = tb < 1, tile = S('clay', o.tile ?? '#59646b', { band: true }), thatch = o.kind === 'thatch';
+  k.cover(W / 2, D / 2, o.y, up, hip);
   const Y = (t: number) => o.y + H * (0.56 * (1 - t) + 0.44 * (1 - t) ** 2), half = (t: number) => (!hip || t <= tb ? Wg / 2 : Wg / 2 + (W - Wg) / 2 * (t - tb) / (1 - tb));
   const g = (t: number) => (hip ? Math.max(0, (t - tb * 0.8) / (1 - tb * 0.8)) ** 1.6 : t ** 2.6), lift = (q: number, t: number) => up * sm(0.42, 1, q) ** 1.7 * g(t);
   const main = (s: number, t: number, sg: number): V3 => { const q = Math.min(1, Math.abs(s) / half(t)), l = lift(q, t); return [s + (hip && t > tb ? Math.sign(s) * l * 0.35 : 0), Y(t) + l, sg * (t * D / 2 + l * 0.35)]; }; // 翹角處兩面屋坡同時外擴，戧脊線上才接得起來
@@ -109,22 +112,22 @@ const lamp = (out: Out, k: Kit, x: number, y: number, z: number, c = '#ffb066', 
 const column = (k: Kit, x: number, z: number, y0: number, h: number, r: number, s: Surf) => { k.at_(x, y0, z); k.lathe([[r * 1.55, 0], [r * 1.6, 0.05], [r * 1.7, 0.11], [r * 1.35, 0.17], [r * 1.05, 0.2]], 12, S('block', '#a7a49a')); k.lathe([[r, 0.19], [r * 1.02, h * 0.35], [r * 0.9, h]], 12, s); k.pop(); };
 /** 斗拱（簡化三層）。 */
 function bracket(k: Kit, x: number, y: number, z: number, s: number, c: string) { k.in(x, y, z, 0, () => { const w = S('timber', c, { ao: 0.75 }); k.box(0, 0.06, 0, 0.24, 0.12, 0.24, w, { bevel: 0.025 }); k.box(0, 0.17, 0, 0.62, 0.1, 0.1, w, { bevel: 0.02 }); k.box(0, 0.17, 0.14, 0.1, 0.1, 0.56, w, { bevel: 0.02 }); for (const q of [-1, 0, 1]) k.box(q * 0.26, 0.255, 0, 0.13, 0.08, 0.13, w, { bevel: 0.015 }); k.box(0, 0.255, 0.36, 0.13, 0.08, 0.13, w, { bevel: 0.015 }); k.box(0, 0.33, 0.36, 0.7, 0.08, 0.09, w, { bevel: 0.015 }); }, 0, 0, s); }
-/** 石階：正面 +z，自 y=h 降到 0。 */
-export function steps(k: Kit, x: number, z: number, w: number, h: number, n: number, run = 0.3, s = S('block', '#b0ada2')) { for (let i = 0; i < n; i++) { const y = h * (n - i) / n; k.box(x, y / 2, z + run * (i + 0.5), w, y, run + 0.02, s, { bevel: 0.018, skip: 'yz' }); } }
+/** 石階：正面 +z，自 y=h 降到 0；底下多埋一截，門前地勢低一點也不會懸空。 */
+export function steps(k: Kit, x: number, z: number, w: number, h: number, n: number, run = 0.3, s = S('block', '#b0ada2')) { for (let i = 0; i < n; i++) { const y = h * (n - i) / n; k.box(x, (y - 0.35) / 2, z + run * (i + 0.5), w, y + 0.35, run + 0.02, s, { bevel: 0.018, skip: 'yz' }); } }
 
 export interface Style { plinth: number; fh: number; eave: number; col: string; roofH: number; tile: string; pillar: number }
 export const STYLE: Record<string, Style> = {
-  inn: { plinth: 0.45, fh: 3.05, eave: 1.15, col: '#8a4a33', roofH: 0.56, tile: '#5b6a70', pillar: 0.15 }, shop: { plinth: 0.36, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: 0.125 },
-  smithy: { plinth: 0.26, fh: 2.8, eave: 0.95, col: '#584333', roofH: 0.6, tile: '#50585a', pillar: 0.13 }, home: { plinth: 0.3, fh: 2.6, eave: 0.85, col: '#6a5240', roofH: 0.64, tile: '#626a68', pillar: 0.11 },
-  thatch: { plinth: 0.2, fh: 2.3, eave: 0.95, col: '#77614a', roofH: 0.86, tile: '#cdbb90', pillar: 0.1 }, shrine: { plinth: 0.95, fh: 3.5, eave: 1.5, col: '#7e3426', roofH: 0.6, tile: '#4c5f63', pillar: 0.19 },
+  inn: { plinth: PLINTH.inn!, fh: 3.05, eave: 1.15, col: '#8a4a33', roofH: 0.56, tile: '#5b6a70', pillar: PILLAR.inn! }, shop: { plinth: PLINTH.shop!, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: PILLAR.shop! },
+  smithy: { plinth: PLINTH.smithy!, fh: 2.8, eave: 0.95, col: '#584333', roofH: 0.6, tile: '#50585a', pillar: PILLAR.smithy! }, home: { plinth: PLINTH.home!, fh: 2.6, eave: 0.85, col: '#6a5240', roofH: 0.64, tile: '#626a68', pillar: PILLAR.home! },
+  thatch: { plinth: PLINTH.thatch!, fh: 2.3, eave: 0.95, col: '#77614a', roofH: 0.86, tile: '#cdbb90', pillar: PILLAR.thatch! }, shrine: { plinth: PLINTH.shrine!, fh: 3.5, eave: 1.5, col: '#7e3426', roofH: 0.6, tile: '#4c5f63', pillar: PILLAR.shrine! },
 };
 /** 一棟建築。呼叫前 kit 已移到建築位置並轉向（正面 +z、y=0 為門前地面）。 */
 export function building(k: Kit, b: Building, out: Out) {
   const st = STYLE[b.style ?? 'home']!, W = b.w, D = b.d, P = st.plinth, H = st.fh, wall = b.wall ?? '#d8ccb0', wood = S('timber', st.col), dark = S('timber', DARK), pl = b.style === 'thatch' ? S('mud', wall) : S('plaster', wall), pw = S(b.style === 'home' || b.style === 'smithy' ? 'mud' : 'plaster_worn', wall), pr = st.pillar; k.seed = Math.abs(Math.round(b.x * 97 + b.z * 131)) + 3;
-  const grand = b.style === 'inn' || b.style === 'shrine', nb = Math.max(3, Math.round(W / (grand ? 2.4 : 2.3))) | 1, bay = (W - pr * 2) / nb, xs = Array.from({ length: nb + 1 }, (_, i) => -W / 2 + pr + bay * i), zs = [-D / 2 + pr, 0, D / 2 - pr]; vacant = !!b.vacant;
+  const { grand, nb, bay, stepW, stepN } = frameOf(b), xs = Array.from({ length: nb + 1 }, (_, i) => -W / 2 + pr + bay * i), zs = [-D / 2 + pr, 0, D / 2 - pr]; vacant = !!b.vacant;
   // 台基
-  k.box(0, P / 2 - 0.5, 0.25, W + 0.7, P + 1.0, D + 1.2, S('block', '#a9a69b'), { bevel: 0.03, skip: 'y' }); k.box(0, P - 0.05, 0.25, W + 0.86, 0.12, D + 1.36, S('flag', '#b9b5a8'), { bevel: 0.03, skip: 'y' }); steps(k, 0, D / 2 + 0.93, Math.min(2.6, bay * 1.2), P, Math.max(1, Math.round(P / 0.16)));
-  if (b.style === 'shrine') for (const s of [1, -1]) k.box(s * (Math.min(2.6, bay * 1.2) / 2 + 0.16), P / 2, D / 2 + 0.93 + 0.9, 0.26, P * 0.5, 1.9, S('block', '#aaa79c'), { bevel: 0.03 });
+  k.box(0, P / 2 - 0.5, 0.25, W + 0.7, P + 1.0, D + 1.2, S('block', '#a9a69b'), { bevel: 0.03, skip: 'y' }); k.box(0, P - 0.05, 0.25, W + 0.86, 0.12, D + 1.36, S('flag', '#b9b5a8'), { bevel: 0.03, skip: 'y' }); steps(k, 0, D / 2 + LEDGE.front, stepW, P, stepN, TREAD);
+  if (b.style === 'shrine') for (const s of [1, -1]) k.box(s * (stepW / 2 + 0.16), P / 2, D / 2 + LEDGE.front + 0.9, 0.26, P * 0.5, 1.9, S('block', '#aaa79c'), { bevel: 0.03 });
   const floor = (y0: number, h: number, w: number, d: number, f: number) => {
     const fy = k.world(0, y0, 0).y, peek = (px: number, py: number, pw: number, ph: number) => { const q = k.world(px, py, -0.07); out.peeks.push({ x: q.x, y: q.y, z: q.z, rot: b.rot, w: pw, h: ph, fy }); }, xq = xs.map(x => x * w / W), zf = d / 2 - pr, sill = 0.86, beamY = y0 + h - 0.16;
     for (const x of xq) { column(k, x, zf, y0, h, pr, wood); column(k, x, -zf, y0, h, pr, wood); } for (const s of [1, -1]) column(k, s * (w / 2 - pr), 0, y0, h, pr, wood);

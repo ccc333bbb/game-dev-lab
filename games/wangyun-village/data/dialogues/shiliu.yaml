@@ -9,16 +9,23 @@ nodes:
       - { label: （蹲下來，把劍放到身後）, next: soft }
       - { label: 東西還來, next: hard }
   hard: { lines: [ 饅頭吃了，還不了。, 這個不行。這個……這個本來就是我娘的！ ], next: tin }
-  soft: { lines: [ ……你不抓我？, 饅頭我會還的。我記著數，一共欠四個。 ], next: tin }
+  soft: { lines: [ ……你不抓我？, 兩個饅頭我都記著。我爹的規矩，取人一個，還人一雙。我欠四個。 ], next: tin }
   tin:
     lines:
-      - （胭脂盒底刻著一個「榴」字，筆畫很深，是石匠的刀法。）
-      - 我們村沒了以後，我娘拿它換了一袋米。後來她也沒了。
-      - 我爹在山上。他說等霧散了就來接我。他說話算話的。
+      - （胭脂盒底刻著一個「榴」字，木字旁最後一點，往上挑。）
+      - 我娘拿它換過一袋米。那袋米吃了三個月。吃到最後一碗，娘說她飽。
+      - 娘再沒吃過東西。我爹還在山上。他說霧散就來接我。
     onEnter: [ { add_item: rouge_tin }, { quest_stage: [thief, found] }, { set_var: npc.shiliu_met, value: true } ]
     options:
       - { label: 你爹叫什麼？, next: father }
       - { label: 在這兒等我 }
   father: { lines: [ 石敢。他力氣很大，會刻獅子。, 你要是上山碰見他……你跟他說，我沒餓著。 ] }
-  wait: { lines: [ 你跟那個爺爺說了嗎？……他生氣了嗎？ ] }
-  friend: { lines: [ 後門真的沒上栓。鍋裡還有粥，溫的。, 你跟我爹說，獅子我也會刻了。刻得不像，像貓。 ] }
+  wait: { lines: [ 你跟那個爺爺說了嗎？……他生氣了嗎？ ], options: &grandpa [ { label: 你阿爺還在刻那頭獅子, ink: red, when: &news { and: [{ var: npc.shitou_met, value: true }, { not: { var: npc.shiliu_told, value: true } }] }, next: grandpa }, { label: （起身）, when: *news } ] }
+  friend: { lines: [ 後門真的沒上栓。鍋裡還有粥，溫的。, 你跟我爹說，獅子我也會刻了。刻得不像，像貓。 ], options: *grandpa }
+  grandpa:
+    lines: [ 阿爺？, （她站起來，又蹲下去。）他、他有沒有罵人？ ]
+    options:
+      - { label: 罵了。罵你爹不會補瓦, next: scold }
+      - { label: 沒有。他問你瘦了沒有, next: thin }
+  scold: { lines: [ （她笑了，眼淚跟著掉下來，拿手背抹掉。）, 那就是他。 ], onEnter: &told [ { set_var: npc.shiliu_told, value: true }, { xp: 20 } ] }
+  thin: { lines: [ （她把袖子往下拉了拉，蓋住手腕。）, ……你說沒有，對吧？ ], onEnter: *told }

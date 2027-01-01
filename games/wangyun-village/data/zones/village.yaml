@@ -1,7 +1,7 @@
 name: 望雲村
 sub: 清溪縣外，山腳人家
 kind: village
-bounds: [-40, -33.5, 37, 38]
+bounds: [-48, -42.5, 48.5, 49]
 music: village
 ambience: village
 surface: grass
@@ -17,6 +17,7 @@ spawns:
   shrine: { pos: [0, -19.8], face: 0 }
   trail: { pos: [-20.4, -28.6], face: 0 }
   bridge: { pos: [2.28, 12.4], face: 0 }
+  mason: { pos: [-42.6, 0.9], face: 1.571 }
 places:
   e4: { pos: [33.5, -0.2] }
   gate: { pos: [27, 0.6], face: 1.571 }
@@ -52,10 +53,10 @@ places:
   door_smithy: { pos: [12.5, 4.6], face: 3.14 }
   door_wang: { pos: [-10, 4.9], face: 3.14 }
   door_farmer: { pos: [13.1, 29], face: -1.571 }
-  door_shrine: { pos: [0, -20.4], face: 0 }
+  door_shrine: { pos: [0.95, -19.15], face: 0 }
   well_side: { pos: [3.2, -1.5], face: 3.0 }
-  chess_a: { pos: [-6.7, -2.1], face: 1.571, seat: true }
-  chess_b: { pos: [-4.5, -2.1], face: -1.6, seat: true }
+  chess_a: { pos: [-7.0, -1.65], face: 1.571, seat: true }
+  chess_b: { pos: [-4.8, -1.65], face: -1.6, seat: true }
   stall_side: { pos: [6.6, 4.5], face: -2.5 }
   stall_front: { pos: [4.4, 2.7], face: 0.7 }
   herb_rack: { pos: [14.6, -4.0], face: 3.14 }
@@ -133,7 +134,9 @@ portals:
   - { id: d_wang, pos: [-10, 5.6], r: 1.4, label: 王家, to: [wang, door] }
   - { id: d_farmer, pos: [13.8, 29], r: 1.4, label: 老農家, to: [farmer, door] }
   - { id: d_shrine, pos: [0, -21.2], r: 1.6, label: 祠堂, to: [shrine, door] }
-  - { id: d_trail, pos: [-20.1, -31.6], r: 2.2, label: 望雲山道, to: [trail, village] }
+  - { id: d_trail, pos: [-20.1, -31.6], r: 2.2, verb: 前往, label: 問鞘山道, to: [trail, village] }
+  - { id: d_trail_on, pos: [-21.4, -41], r: 4, label: 問鞘山道, to: [trail, village], auto: true } # 順著路走到底就過去，不必按鍵
+  - { id: d_mason, pos: [-46, 0.6], r: 1.5, span: [0, 7.5], label: 石匠村, to: [mason, village], auto: true, when: { not: { quest: main, stage: arrive } }, locked: 霧還厚。先在村裡找個落腳的地方。, veil: [-46.4, 1.1, 11, -1.571] }
   - { id: d_w2, pos: [-22, 5.0], r: 1.3, label: 空屋, to: [village, plaza], locked: 門上掛著鎖，灰積了一層。窗紙是新破的。 }
   - { id: d_e2, pos: [23.6, 6.6], r: 1.3, label: 貨郎的倉房, to: [village, plaza], locked: 門縫裡飄出乾茶葉的味道。鎖得很緊。 }
 layout:
@@ -155,14 +158,15 @@ layout:
     - { k: bamboo_pole, x: 9.8, z: -2.0, h: 4.4 }
     - { k: bamboo_pole, x: -8.0, z: 3.6, h: 4.4 }
     - { k: well, x: 3.6, z: -3.2 }
-    - { k: stone_table, x: -5.6, z: -2.1 }
-    - { k: stone_stool, x: -6.7, z: -2.1 }
-    - { k: stone_stool, x: -4.5, z: -2.1 }
+    - { k: stone_table, x: -5.9, z: -1.65 } # 東邊的石凳離老樹至少一公尺，大路上直直走過來才不會卡在中間
+    - { k: stone_stool, x: -7.0, z: -1.65 }
+    - { k: stone_stool, x: -4.8, z: -1.65 }
     - { k: stall, x: 5.6, z: 3.9, rot: -2.4 }
     - { k: paifang, x: 30, z: 0.15, rot: 1.5708 }
     - { k: paifang_post, x: 30, z: 2.75 }
     - { k: paifang_post, x: 30, z: -2.45 }
     - { k: notice, x: 25.2, z: -2.7, rot: 0.2 }
+    - { k: signpost, x: -40.6, z: -2.0, rot: 0.9, t: 石匠村 }
     - { k: stone_lantern, x: -6.8, z: 4.0 }
     - { k: stone_lantern, x: 7.2, z: -3.4 }
     - { k: stone_lantern, x: -2.6, z: -11.4 }
@@ -171,7 +175,7 @@ layout:
     - { k: stone_lantern, x: 4.8, z: 11.6 }
     - { k: stone_lantern, x: -3.4, z: -19.6 }
     - { k: stone_lantern, x: 3.4, z: -19.6 }
-    - { k: bench, x: 8.6, z: -5.1, rot: 0 }
+    - { k: bench, x: 8.6, z: -5.45, rot: 0 }
     - { k: stone_bench, x: 5.4, z: 15.1, rot: 0.35 }
     - { k: rack, x: 14.8, z: -5.0, rot: 0 }
     - { k: rack, x: 6.3, z: -7.4, rot: 1.45 }
@@ -192,7 +196,7 @@ layout:
     - { k: laundry, x: -16.6, z: 9.6, rot: 0.1 }
     - { k: laundry, x: -16.4, z: 11.0, rot: -0.06 }
     - { k: jars, x: -18.9, z: -6.2, rot: 0 }
-    - { k: bench, x: -7.0, z: -4.7, rot: 0 }
+    - { k: bench, x: -7.0, z: -5.2, rot: 0 }
     - { k: crate, x: -17.2, z: -4.5, rot: 0.3 }
     - { k: crate, x: -18.1, z: -4.8, rot: -0.2 }
     - { k: fence, x: -14.9, z: 12.4, rot: 0.05 }
@@ -204,31 +208,50 @@ layout:
     - { k: fence, x: -17.4, z: -26.5, rot: -0.08 }
     - { k: gate_brush, x: -20.4, z: -26.6, rot: 0 }
     - { k: boat, x: 33.4, z: 15.2, rot: 0.3 }
-    - { k: incense, x: 0, z: -18.9, s: 0.9 }
+    - { k: incense, x: 0, z: -18.4, s: 0.8 }
     - { k: rock_m, x: -9.8, z: 14.2, rot: 1 }
     - { k: rock_l, x: 7.6, z: 14.3, rot: 2 }
-    - { k: rock_m, x: 9.2, z: 13.7, rot: 0.4 }
+    - { k: rock_m, x: 9.2, z: 13.7, rot: 0.4, v: 5 }
     - { k: rock_l, x: -5.2, z: 22.4, rot: 0.7 }
     - { k: scarecrow, x: -11.6, z: 32.2, rot: 0.4 }
     - { k: cart, x: 21.4, z: 25.4, rot: 1.9 }
     - { k: jars, x: 14.2, z: 32.9, rot: -1.5708 }
     - { k: woodpile, x: 17.6, z: 25.2, rot: 0.05 }
+    # 官道往縣城塌了一段
+    - { k: rock_l, x: 48.5, z: -3.2, rot: 0.6, v: 4 }
+    - { k: rock_l, x: 48.1, z: -0.7, rot: 2.1, v: 2, s: 0.8 }
+    - { k: rock_l, x: 48.7, z: 1.5, rot: 1.2, v: 4, s: 0.86 }
+    - { k: rock_m, x: 47.5, z: -2.0, rot: 0.3, v: 5, s: 0.9 }
+    - { k: rock_m, x: 47.7, z: 0.6, rot: 1.9, v: 3, s: 0.8 }
+    - { k: rock_l, x: 50.6, z: -1.6, rot: 0.2, v: 5, s: 1.1 }
+    - { k: rock_l, x: 50.9, z: 1.0, rot: 2.7, v: 0, s: 0.9 }
+    - { k: rock_m, x: 49.6, z: -4.6, rot: 1.1, v: 4 }
+    - { k: log, x: 49.4, z: -0.3, y: 0.45, rot: 1.2, l: 3.4, s: 1.2 }
+    # 溪水進出山口的兩岸
+    - { k: rock_l, x: 47.5, z: 11.7, rot: 0.8, v: 4, s: 1.15 }
+    - { k: rock_l, x: 47.3, z: 20.2, rot: 2.2, v: 4, s: 1.15 }
+    - { k: rock_l, x: -47.4, z: 14.8, rot: 1.4, v: 4, s: 1.15 }
+    - { k: rock_l, x: -47.6, z: 23.4, rot: 0.3, v: 4, s: 1.15 }
   veg_patches: # 茶壟、菜園
     - { k: tea, x0: -16, x1: 10, z0: 26, z1: 37.5 }
     - { k: cabbage, x0: -14.6, x1: -7.6, z0: 12.9, z1: 13.3 }
 inspects:
+  - { id: sign_w, pos: [-40.6, -1.5], r: 1.8, label: 路口的木牌, dialogue: obj_sign_w }
   - { id: notice, pos: [25.2, -2.2], label: 告示, dialogue: obj_notice }
   - { id: willow, pos: [-8.6, 21.8], r: 1.8, label: 柳樹下, dialogue: obj_willow }
   - { id: scarecrow, pos: [-11.6, 32.2], r: 1.5, label: 稻草人, dialogue: obj_scarecrow }
   - { id: pier_jar, pos: [31.6, 16.2], r: 1.5, label: 漂來的酒罈, dialogue: obj_pier }
   - { id: grave, pos: [8.6, -30.6], r: 1.8, label: 老梅樹下, dialogue: obj_grave }
+  - { id: slide, pos: [46.4, -1.0], r: 2.2, label: 塌方, dialogue: obj_slide }
+  - { id: rest_inn, pos: [-7.0, -4.6], r: 1.2, label: 簷下長凳, verb: 歇腳, dialogue: obj_rest }
+  - { id: rest_river, pos: [5.4, 14.5], r: 1.3, label: 河邊石凳, verb: 歇腳, dialogue: obj_rest }
 enemies:
   - { id: gu1, kind: gu, pos: [2.28, 19.2], face: 3.14, when: { var: global.gu_duel, value: true } }
   - { id: dummy1, kind: dummy, pos: [22.6, 3.9], face: -1.4 }
 pickups:
-  - { id: herb_v1, pos: [-29.2, 5.4], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 20 }
-  - { id: herb_v2, pos: [-24.6, 13.6], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 20 }
-  - { id: herb_v3, pos: [-25.4, -12.2], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 20 }
+  - { id: herb_v1, pos: [-29.2, 5.4], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 7 }
+  - { id: herb_v2, pos: [-24.6, 13.6], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 7 }
+  - { id: herb_v3, pos: [-25.4, -12.2], label: 鮮藥草, look: herb, effects: [{ add_item: fresh_herb }], when: { quest: herb, stage: gather }, respawnHours: 7 }
   - { id: tea_p1, pos: [-5.4, 26.9], label: 茶青, look: tea, effects: [{ add_item: wild_tea }], when: { and: [{ quest: tea, stage: active }, { var: npc.farmer_ok, value: true }] } }
   - { id: tea_p2, pos: [-10.8, 30.0], label: 茶青, look: tea, effects: [{ add_item: wild_tea }], when: { and: [{ quest: tea, stage: active }, { var: npc.farmer_ok, value: true }] } }
   - { id: tea_p3, pos: [3.6, 30.1], label: 茶青, look: tea, effects: [{ add_item: wild_tea }], when: { and: [{ quest: tea, stage: active }, { var: npc.farmer_ok, value: true }] } }

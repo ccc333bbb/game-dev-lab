@@ -1,0 +1,105 @@
+# 灶婆婆：天天點三十二口灶，學三十二戶人的聲音，給一個看不見的人聽。
+entries:
+  - { when: { quest: main, stage: complete }, node: after }
+  - { when: { quest: stove, stage: tell }, node: ask }
+  - { when: { quest: stove, stage: report }, node: done }
+  - { when: { quest: stove, stage: light }, node: hurry }
+  - { when: { quest: stove, stage: visit }, node: visit }
+  - { when: { quest: stove, stage: kept }, node: kept }
+  - { when: { quest: stove, stage: shared }, node: shared }
+  - { when: { var: npc.met_zaopo, op: '>', value: 1 }, node: again }
+  - { node: first }
+nodes:
+  first:
+    lines:
+      - 站著別動。……你走兩步，我聽聽。
+      - （她手裡的火鉗往前一遞，恰好封住你拔劍的右肘。）
+      - 是鞋底，不是衣角拖地。是人。
+      - 我這手封肘，原是守鏢車的。如今守灶。這一年，頭回攔住個活人。
+    options:
+      - { label: 村裡的人呢？, next: people }
+      - { label: 貨郎說，灶是溫的，人沒了, when: { var: npc.heard_stonetown, value: true }, next: warm }
+      - { label: （退開）}
+  again: { lines: [ 還是那雙鞋底。回來就好。 ], next: offer }
+  people:
+    lines:
+      - 都在啊。你聽。
+      - （南邊的織機響了兩聲，停了。不知哪裡，有條狗叫了一聲。）
+      - 三十二戶，一戶不少。
+      - （她往西邊看了一眼，把聲音壓低了。）……小聲些。那頭有個人，耳朵好。
+    next: offer
+  warm:
+    lines:
+      - 那個賣貨的？在山梁上探了半個頭，就跑了。
+      - 灶當然是溫的。三十二口，天天都點。我點的。
+    next: offer
+  offer:
+    lines:
+      - 你腿腳好，替我跑一趟。坎子上頭三戶，今天的灶還冷著。
+      - 那道石階我上得去，下不來。霧昨晚已經摸到坎子上了。它怕火。灶一冷，它就進屋找衣裳穿。
+    options:
+      - { label: 我去點, ink: red, effects: [{ quest_stage: [stove, light] }], next: go }
+      - { label: 我還有事, next: later }
+  go: { lines: [ 火石擱在灶台上。別學山上那套彈劍的規矩。咱這裡，認煙不認聲。, 牆上有我寫的字。看得懂就好，別念出聲。 ] }
+  later: { lines: [ 那你忙。路上有人招呼你，先看腳。 ] }
+  hurry:
+    lines: [ 上頭還冷著吧？煙少了幾道，我數得出來。 ]
+    options: &hub
+      - { label: 在灶邊坐一會兒, effects: [{ pass_minutes: 60 }, { full_restore: true }, { signal: cutscene, arg: sleep }] }
+      - { label: 那年是怎麼回事？, next: night }
+      - { label: 望雲村的河裡，漂來一個罈子, when: { and: [{ var: global.pier_jar, value: true }, { not: { var: npc.zaopo_jar, value: true } }] }, next: jar }
+      - { label: 走了 }
+  visit:
+    lines: [ 去了沒有？西頭場子，棚子底下。, 記著，是張家老二叫你去的。 ]
+    options: *hub
+  kept:
+    lines: [ 小聲些，他這會兒醒著。, 今天是牛。……你聽聽，像不像？ ]
+    options: *hub
+  shared:
+    lines: [ （她哼著什麼，調子跑得很遠。）, 狗今天歇著。 ]
+    options: *hub
+  night:
+    lines:
+      - 霧下來的頭三天，家家關著門燒火。第三天夜裡有人敲鑼，說路通了。
+      - 我聽見鑼聲，卻聽不見那雙釘靴。跑出去的人，十個有九個走錯了路。
+      - 我腿不好，沒跑。天亮開門，就剩我，和場子裡那個不肯走的。
+      - 他眼睛看不見。……只要灶是溫的，村子就還在。
+  jar:
+    lines:
+      - （她愣了一下。）那是去年的事了。紙是林家教書的寫的，罈子是我塞的。
+      - 「勿來」。寫的時候，是真心的。
+      - 後來天天點火，又盼著，撿到的人不識字。
+    onEnter: [ { set_var: npc.zaopo_jar, value: true }, { xp: 15 } ]
+  done:
+    lines:
+      - 看見了。三道煙，都上去了。
+      - （她從灰裡刨出幾個山芋，吹了吹。）錢我沒有，這個拿著。
+      - 再替我跑一趟西頭。場子裡有個刻石頭的老頭，眼睛看不見，耳朵比狗還靈。
+      - 他要是問起，你就說……是張家老二叫你去看他的。
+    onEnter: [ { add_item: roast_yam, count: 3 }, { xp: 35 }, { quest_stage: [stove, visit] } ]
+    options:
+      - { label: 張家老二在哪？, next: zhang }
+      - { label: 好 }
+  zhang: { lines: [ （她低頭撥火，撥了很久。）, 村裡敲鑼報信，一向是他。那天夜裡，回來的卻只有鑼聲。 ] }
+  ask:
+    lines: [ 去過了？, （她手裡攥著一截麻繩，攥得很緊。）他……信不信？ ]
+    options:
+      - { label: 信。他還誇了張家的雞, ink: red, effects: [{ quest_stage: [stove, kept] }, { xp: 60 }, { chronicle: 灶婆婆問他信不信。我說，信。 }], next: lie }
+      - { label: 他早就知道了, ink: red, effects: [{ quest_stage: [stove, shared] }, { xp: 60 }, { chronicle: 灶婆婆知道他知道了。灶還是照點。 }], next: truth }
+      - { label: （先不說）}
+  lie: { lines: [ 誇雞了？（她笑起來，滿臉都是褶子。）那隻雞，我練了半個月。, 那就好，那就好。……明天我把牛也學上。 ] }
+  truth:
+    lines: [ （麻繩掉在地上。南邊那架織機，沒有響。）, ……多久了？ ]
+    options:
+      - { label: 頭一天起, next: truth2 }
+  truth2:
+    lines:
+      - 那我學了一年的狗叫。
+      - （她笑著笑著，拿圍裙擋住了臉。）
+      - 這個死老頭。……三十二口灶，還是要點。以前是點給他聽的，往後，是點給走的人看的。
+    options:
+      - { label: 他說，狗學得最像, next: dog }
+  dog: { lines: [ 那是。當年押鏢，哪座寨子拴了幾條狗，都是我先去探的。 ] }
+  after:
+    lines: [ 今早開門，看得見對面的山。我愣了半天，不曉得該先點哪一口。, 山梁上有人站著，看了一早上。那個站法我認得，是林家的。 ]
+    options: *hub

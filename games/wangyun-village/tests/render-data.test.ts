@@ -9,12 +9,14 @@ import { FOE_MODEL } from '../src/render/director.ts';
 import { HELD } from '../src/render/held.ts';
 import { LAYERS } from '../src/render/layers.ts';
 import { DECOR } from '../src/render/decor.ts';
+import { CRAFT } from '../src/render/mason.ts';
 import { PROPS } from '../src/render/props.ts';
 import { LOOKS, PLANT_PROP } from '../src/render/zoneview.ts';
 import { CREDITS } from '../src/ui/credits.ts';
 // @ts-expect-error 建置腳本是純 JS
 import { LAYERS as SRC_LAYERS } from '../tools/assets/layers.mjs';
-import { DATA, root } from './helpers.ts';
+import { npcPose } from '../src/sim/schedule.ts';
+import { DATA, root, newGame } from './helpers.ts';
 
 const pub = (p: string) => join(root, 'public/assets', p), clips = (f: string, r: string, feet: string[]) => { const b = readFileSync(pub('chars/' + f)); return new AnimLib(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, r, feet); };
 const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? files(join(d, e.name)) : [join(d, e.name)]));
@@ -27,11 +29,21 @@ describe('素材', () => {
   });
   it('遊戲內名錄列出了每個外部來源', () => { const t = JSON.stringify(CREDITS); for (const s of ['MakeHuman', 'Mesh2Motion', 'Quaternius', 'Poly Haven', 'three.js', 'Basis Universal']) expect(t).toContain(s); });
   it('首次可玩下載不超過 25 MB', () => { // 進村所需：全部材質、植被、介面、動作，加上村內角色；敵人與換裝模型延後載入。程式以 gzip 後 0.4 MB 計
-    const later = /(wolf|boar|blade|archer|wraith|shigan|lu|gu|hero_\w+|gear_\w+)\.glb$/; const first = files(join(root, 'public')).filter(f => !later.test(f)).reduce((a, f) => a + statSync(f).size, 0); expect(first / 1e6 + 0.4).toBeLessThan(25);
+    // 對話按句請求，其他區域的居民、裝備與敵人亦按需載入。開局村內即使看不到也全計。
+    const s = newGame().state;
+    const visible = new Set(['hero', 'fubo', 'innkeeper', ...DATA.zones.village!.enemies.map(e => e.kind)]);
+    for (const id of Object.keys(DATA.npcs)) if (npcPose(DATA, id, s)?.zone === 'village') visible.add(id);
+    const first = files(join(root, 'public')).filter(f => {
+      if (/[/\\]voice[/\\][^/\\]+\.mp3$/.test(f)) return false;
+      const id = /[/\\]chars[/\\](\w+)\.glb$/.exec(f)?.[1];
+      if (!id || visible.has(id)) return true;
+      return !DATA.npcs[id] && !DATA.enemies[id] && !/^(hero_|gear_)/.test(id);
+    }).reduce((a, f) => a + statSync(f).size, 0);
+    expect(first / 1e6 + 0.4).toBeLessThan(25);
   });
 });
 describe('資料 → 畫面', () => {
-  it('道具都有外形', () => { const miss = new Set<string>(); for (const z of Object.values(DATA.zones)) for (const p of z.layout.props) if (!PROPS[p.k] && !DECOR[p.k] && !PLANT_PROP[p.k]) miss.add(p.k); expect([...miss]).toEqual([]); });
+  it('道具都有外形', () => { const miss = new Set<string>(); for (const z of Object.values(DATA.zones)) for (const p of z.layout.props) if (!PROPS[p.k] && !DECOR[p.k] && !CRAFT[p.k] && !PLANT_PROP[p.k]) miss.add(p.k); expect([...miss]).toEqual([]); });
   it('招式的動作都有對應的切段，且切段引用的片段存在', () => {
     const h = clips('human.anim', 'pelvis', ['foot_l', 'foot_r']), b = clips('beast.anim', 'hips', ['front_leg_foot_l', 'back_leg_foot_l']); for (const [k, m] of Object.entries(DATA.moves)) if (k !== 'dummy_none') expect(HUMAN_MOVES[m.anim] ?? BEAST_MOVES[m.anim], `${k} → ${m.anim}`).toBeTruthy();
     for (const [k, c] of Object.entries(HUMAN_MOVES)) expect(() => h.clip(c.c), k).not.toThrow(); for (const [k, c] of Object.entries(BEAST_MOVES)) expect(() => b.clip(c.c), k).not.toThrow(); for (const [k, a] of Object.entries(ACTS)) { if (a.c) expect(() => h.clip(a.c), k).not.toThrow(); if (a.held) expect(HELD[a.held], a.held).toBeTruthy(); }

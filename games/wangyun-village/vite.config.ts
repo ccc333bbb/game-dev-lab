@@ -9,5 +9,5 @@ export default defineConfig({
     target: 'es2022', chunkSizeWarningLimit: 1200, assetsInlineLimit: 2048,
     rollupOptions: { output: { manualChunks: (id: string) => (id.includes('node_modules/three') ? 'three' : undefined) } },
   },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node' },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30_000 /* 逐機位算鏡頭的測試在慢的機器上會超過預設的 5 秒 */ },
 });

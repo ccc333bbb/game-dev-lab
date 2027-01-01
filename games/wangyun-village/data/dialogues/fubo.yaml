@@ -19,8 +19,8 @@ nodes:
   thief_offer:
     lines:
       - 丟了東西。一盒胭脂，兩個饅頭。值不了幾個錢。
-      - 怪的是，那盒胭脂旁邊就是錢匣子，沒動。
-      - 村裡人我個個認得，誰家缺鹽我都知道。這個人，我不認得。
+      - 錢匣子沒動。櫃上六盒胭脂，盒盒翻了個底朝天。獨獨挑了個空的。
+      - 那空盒，去年有人拿來換米。我捨不得扔。
     options:
       - { label: 我替您找找, effects: [{ quest_stage: [thief, active] }], next: thief_hint }
       - { label: 也許是黃鼠狼, next: weasel }
@@ -33,7 +33,7 @@ nodes:
       - { label: 沒找著人。這盒胭脂，我買下了（二十文）, ink: red, when: { gold_gte: 20 }, effects: [{ gold: -18 }, { quest_stage: [thief, covered] }, { add_item: mantou, count: 2 }, { xp: 40 }, { set_var: npc.shiliu, value: friend }], next: covered }
       - { label: 還沒有 }
   reported:
-    lines: [ 孩子？……你怎麼不早說。, （他抓了一包饅頭追出門去。過了很久才回來，饅頭還在手裡。）, 走了。鞋印往山上去的。 ]
+    lines: [ 孩子？……你怎麼不早說。, （他抓了一包饅頭追出門去。過了很久才回來，饅頭還在手裡。）, 走了。南邊官道口，一串小腳印。再遠，給車轍壓沒了。 ]
   covered:
-    lines: [ （他看看你，又看看那盒胭脂，慢慢數了兩文退給你。）, 買胭脂的，送兩個饅頭。小店規矩，今天剛立的。, 夜裡涼。你要是碰上誰，跟他說，後門不上栓。 ]
+    lines: [ （他翻過盒底，拇指在那個「榴」字上按了按。慢慢數了兩文退給你。）, 買胭脂的，送兩個饅頭。小店規矩，今天剛立的。, 後門不落栓。要是有人還想來翻盒底，你讓她翻。慢慢翻。 ]
   after: { lines: [ 門口那條凳子，如今坐得見山了。你也來坐，不收錢。 ], options: [ { label: 買賣, effects: [{ signal: shop, arg: grocery }] }, { label: 坐一會兒, effects: [{ pass_minutes: 30 }, { full_restore: true }] }, { label: 告辭 } ] }

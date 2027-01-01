@@ -1,0 +1,3 @@
+entries: [ { node: pot } ]
+nodes:
+  pot: { speaker: —, lines: [ 鍋蓋是燙的。粥熬得正好，還沒有人動過。, 灶邊五副碗筷，擦得發亮。只有一副是濕的。 ] }

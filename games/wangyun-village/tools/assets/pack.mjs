@@ -1,5 +1,5 @@
 // 把離線產出的 GLB 壓成遊戲用檔：減面 LOD、量化、meshopt；動作合併成單檔。
-// 用法：node tools/assets/pack.mjs <chars|anims|plants|rocks|atlas|face|animals> <來源> …
+// 用法：node tools/assets/pack.mjs <chars|anims|plants|rocks|statues|atlas|face|animals> <來源> …
 import fs from 'node:fs/promises'; import path from 'node:path'; import sharp from 'sharp';
 import { Document, NodeIO } from '@gltf-transform/core'; import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder, resample } from '@gltf-transform/functions'; import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -69,5 +69,6 @@ if (cmd === 'chars') await chars(src, extra?.split(','));
 if (cmd === 'anims') { await anims(src + '/human/animations', 'chars/human.anim', HUMAN, ['pelvis']); await anims(src + '/fox/animations', 'chars/beast.anim', 'idle idle-alert walk trot run bark bite sneak howl death sleep shake-off jump sit scratch-ear'.split(' '), ['root', 'hips']); await anims(src + '/bird/animations', 'chars/bird.anim', 'flap glide idle hop walk take-off land'.split(' '), ['root', 'hips']); }
 if (cmd === 'plants') await plants(src);
 if (cmd === 'rocks') { const d = await io.read(src); await write(d, 'env/rocks.glb', { quantizePosition: 13 }); }
+if (cmd === 'statues') { const d = await io.read(src); await write(d, 'env/statues.glb', { quantizePosition: 13 }); }
 if (cmd === 'face') await tex(src + '/face_atlas.png', 'chars/atlas.ktx2', { srgb: true, q: 200 });
 if (cmd === 'foliage') { await tex(src + '/foliage_a.png', 'env/foliage_a.ktx2', { srgb: true, q: 190 }); await tex(src + '/foliage_n.png', 'env/foliage_n.ktx2', { srgb: false, q: 90 }); await fs.copyFile(src + '/foliage.json', path.join(OUT, 'env/foliage.json')); }

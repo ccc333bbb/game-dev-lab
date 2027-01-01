@@ -1,5 +1,5 @@
-name: 望雲山道
-sub: 霧深處，莫獨行
+name: 問鞘山道
+sub: 一聲問，兩聲還
 kind: trail
 bounds: [-34, -88, 34, 66]
 music: trail
@@ -13,25 +13,27 @@ places:
   gu_stele: { pos: [-3.6, -52.6], face: -2.3 }
   shigan_fire: { pos: [-9.4, -31.4], face: 1.0 }
 portals:
-  - { id: d_village, pos: [0, 62.6], r: 2.0, label: 回望雲村, to: [village, trail] }
-  - { id: d_arena, pos: [3, -84.5], r: 2.2, label: 劍塚, to: [arena, gate], when: { quest: main, stage: [tomb, complete] }, locked: 霧厚得像牆。手伸進去，就看不見了。 }
+  - { id: d_village, pos: [0, 62.6], r: 2.0, verb: 返回, label: 望雲村, to: [village, trail] }
+  - { id: d_arena, pos: [3, -84.5], r: 2.2, verb: 前往, label: 藏聲劍塚, to: [arena, gate], when: { quest: main, stage: [tomb, complete] }, locked: &fog 霧厚得像牆。手伸進去，就看不見了。 }
+  - { id: d_village_on, pos: [0, 71], r: 8, label: 望雲村, to: [village, trail], auto: true } # 順著路走到底就過去，不必按鍵
+  - { id: d_arena_on, pos: [3, -99.4], r: 14, label: 藏聲劍塚, to: [arena, gate], auto: true, when: { quest: main, stage: [tomb, complete] }, locked: *fog, veil: [3, -87, 15, 3.1416] }
 enemies:
-  - { id: w1, kind: wolf, pos: [-9, 37], face: 1.2, group: pack1, respawn: 14 }
-  - { id: w2, kind: wolf, pos: [-5, 33], face: 0.4, group: pack1, respawn: 14 }
-  - { id: w3, kind: wolf, pos: [-8.5, 32], face: 0.8, group: pack1, respawn: 14 }
-  - { id: b1, kind: boar, pos: [16, -5], face: -0.6, respawn: 20 }
-  - { id: bl0, kind: blade, pos: [8, 12.5], face: 0.3, respawn: 20 }
+  - { id: w1, kind: wolf, pos: [-9, 37], face: 1.2, group: pack1, respawn: 5 }
+  - { id: w2, kind: wolf, pos: [-5, 33], face: 0.4, group: pack1, respawn: 5 }
+  - { id: w3, kind: wolf, pos: [-8.5, 32], face: 0.8, group: pack1, respawn: 5 }
+  - { id: b1, kind: boar, pos: [16, -5], face: -0.6, respawn: 7 }
+  - { id: bl0, kind: blade, pos: [8, 12.5], face: 0.3, respawn: 7 }
   - { id: bl1, kind: blade, pos: [-4.4, -27], face: 1.2, group: camp, when: &hostile { not: { var: npc.shigan, op: '!=', value: '' } } }
   - { id: bl2, kind: blade, pos: [-9.5, -23.6], face: 0.4, group: camp, when: *hostile }
   - { id: ar1, kind: archer, pos: [-14.2, -30.4], face: 1.1, group: camp, when: *hostile }
   - { id: shigan1, kind: shigan, pos: [-9.4, -31.4], face: 1.2, when: { var: global.shigan_fight, value: true } }
-  - { id: wr1, kind: wraith, pos: [-15.4, -42.5], face: 0.3, group: mist, respawn: 20 }
-  - { id: wr2, kind: wraith, pos: [-10, -57], face: 0.6, group: stele, respawn: 20 }
-  - { id: wr3, kind: wraith, pos: [-5, -60], face: 0.2, group: stele, respawn: 20 }
-  - { id: w4, kind: wolf, pos: [-3, -64], face: 0.1, group: stele, respawn: 20 }
+  - { id: wr1, kind: wraith, pos: [-15.4, -45], face: 0.3, group: mist, respawn: 7 }
+  - { id: wr2, kind: wraith, pos: [-10, -57], face: 0.6, group: stele, respawn: 7 }
+  - { id: wr3, kind: wraith, pos: [-5, -60], face: 0.2, group: stele, respawn: 7 }
+  - { id: w4, kind: wolf, pos: [-3, -64], face: 0.1, group: stele, respawn: 7 }
 pickups:
-  - { id: herb_t1, pos: [-2.4, 27.2], label: 止血草, look: herb, effects: [{ add_item: herb }], respawnHours: 16 }
-  - { id: herb_t2, pos: [12.2, 5.2], label: 止血草, look: herb, effects: [{ add_item: herb }], respawnHours: 16 }
+  - { id: herb_t1, pos: [-2.4, 27.2], label: 止血草, look: herb, effects: [{ add_item: herb }], respawnHours: 6 }
+  - { id: herb_t2, pos: [12.2, 5.2], label: 止血草, look: herb, effects: [{ add_item: herb }], respawnHours: 6 }
   - { id: ore_t1, pos: [19.6, -7.6], label: 帶紋鐵石, look: ore, effects: [{ add_item: iron_ore, count: 2 }] }
   - { id: kite_t, pos: [20.4, -20.6], label: 紙鳶, look: kite, effects: [{ add_item: kite }], when: { quest: kite, stage: [active, strips] } }
 inspects:
@@ -60,7 +62,7 @@ layout:
     - { k: stone_lantern, x: 5.6, z: -80.6 }
     - { k: stone_lantern, x: -2.4, z: 58.6 }
     - { k: rock_l, x: 19.8, z: 0.4, rot: 1.0 }
-    - { k: rock_l, x: 10.0, z: -8.6, rot: 2.2 }
+    - { k: rock_l, x: 10.0, z: -8.6, rot: 2.2, v: 2 }
     - { k: rock_m, x: 8.6, z: 1.2, rot: 0.2 }
     - { k: spring, x: -16.6, z: 18.2 }
     - { k: signpost, x: 2.6, z: 57.4, rot: -0.5, t: 望雲村, t2: 劍塚 }

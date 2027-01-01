@@ -102,7 +102,7 @@ flowchart TD
   S4 --> P3[2D ⏳]
 ```
 
-## L2 望雲村正式版（games/wangyun-village，2026-12-30）
+## L2 望雲村正式版（games/wangyun-village）
 
 ```mermaid
 flowchart LR
@@ -110,9 +110,15 @@ flowchart LR
   W --> W2[黃金切片 ✅，獨立審查七輪]
   W --> W3[世界 ✅]
   W --> W4[系統與戰鬥 ✅，手感待實機]
-  W --> W5[內容/UI/聲音 ✅，聲音待人耳確認]
+  W --> W5[內容/UI/聲音 ✅，試聽已錄，外放待實機]
   W --> W6[打磨與發佈 ⚠️ 幀率待實機，未公開部署]
+  W --> W7[試玩修復 ✅ 報告 11 項，手感待實機]
+  W --> W8[石匠村 ✅ 新區域、兩位村民、兩條支線與獨立審圖]
+  W --> W9[試玩 V2 🔄 步態、劍光、聲音、鏡頭與手冊，待真機複驗]
+  W --> W10[劍問歸期 ✅ 劇情、配音、繁體字型、經濟模擬]
 ```
+
+[V2 修復證據](../games/wangyun-village/PLAYTEST-FIXES.md) · [五項設計與驗收方法](cases/wangyun-playtest.md)
 
 ## 項目經理檢查規則
 
@@ -124,6 +130,12 @@ flowchart LR
 > 2026-12-28 用戶定案：儀表板只是展示層，不做長期託管；
 > GitHub 的 mermaid WBS 是紀錄本體，持續更新；展示平台可換，
 > CF 匿名臨時部署維持，過期重部署即可。
+
+## L2 獨立短片實驗
+
+- ✅ [Video VFX Lab](../experiments/video-vfx-lab/README.md) 提供合成素材、遮罩、手工劍軌、兩種場景、半速對照與壓縮包。[離線驗收摘要](../experiments/video-vfx-lab/VALIDATION.md)
+- ✅ [臨時靜態站](../scripts/cf-temporary/README.md) 已驗本機 Worker 與發布前檢查。新工具這一輪未公開部署。
+- ⏳ 任意片自動追劍、真機即時合成與 iOS Safari 驗收。
 
 ## L2 開源拆解（讀薄 → 讀厚，2026-12-28 第一波）
 

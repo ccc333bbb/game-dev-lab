@@ -2,7 +2,7 @@ entries: [ { node: bed } ]
 nodes:
   bed:
     speaker: —
-    lines: [ 床板硬，被子曬過。枕頭底下壓著一張舊酒帳：三罈，沈。 ]
+    lines: [ 床板硬，被子曬過。枕下有張酒帳：「三罈，沈。」拿到燈前，才看見「沈」底下壓著個「顧」。 ]
     options:
       - { label: 歇到清晨, effects: [{ wait_until: '05:40' }, { full_restore: true }, { signal: cutscene, arg: sleep }] }
       - { label: 歇到黃昏, effects: [{ wait_until: '17:20' }, { full_restore: true }, { signal: cutscene, arg: sleep }] }

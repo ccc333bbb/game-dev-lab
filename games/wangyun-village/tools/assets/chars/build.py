@@ -68,8 +68,8 @@ def ruqun(r, wide=1.5, droop=.06, r_hem=(.36, .33), tails=.55, hem=.06, high=.10
 def apron(r, pal='accent', L=.42, w=.17, kind='cloth'):
     """圍裙：上緣塞在腰封底下，單層布，貼著前襟垂下。"""
     n, m = 18, 19; xs = np.linspace(-1, 1, m) * w * r.k; ys = np.linspace(r.waist - .012 * r.k, r.waist - L * r.k, n); pts = np.zeros((n, m, 3)); tuck = r.waist - .034 * r.k
-    for i, y in enumerate(ys):
-        for j, x in enumerate(xs): X = x * (1 + .10 * i / n); z = max(T._front_z(r, X, y, -.1), T._front_z(r, X, y - .03, -.1)) + .010; pts[i, j] = [X, y, min(z, r.belt_z(X) - .003) if y > tuck else z]
+    for i, y in enumerate(ys): # 圍裙比衣襬長時，下緣順著上一排直直垂下
+        for j, x in enumerate(xs): X = x * (1 + .10 * i / n); z = max(T._front_z(r, X, y, -.1), T._front_z(r, X, y - .03, -.1)) + .010; z = pts[i - 1, j, 2] if i and z < 0 else z; pts[i, j] = [X, y, min(z, r.belt_z(X) - .003) if y > tuck else z]
     a = pts[:, :, 2]; hi = ys <= tuck
     for _ in range(4): b = a.copy(); b[1:-1] = np.maximum(b[1:-1], (a[:-2] + a[2:]) / 2); b[:, 1:-1] = np.maximum(b[:, 1:-1], (b[:, :-2] + b[:, 2:]) / 2); a[hi] = b[hi]
     v, f = G.tube(pts, closed_u=False); f = T.outward(v, f, np.tile([0, 0, 1.], (len(v), 1))); return [Part(v, f, T.skirt_weights(r, v), pal, kind, sway=np.repeat(np.linspace(0, .5, n), m), name='apron')]
@@ -141,29 +141,33 @@ BODY = { # 每個有名字的人骨相都要不同：蓋住鬍子與髮型也分
  'shiliu': B('female', hs=1.10, weight='min', height=-.35, extra=E(eye=.75, eye_h=.35, jaw=-.45, nose_w=-.3, nose_l=-.25, slant=.3, smile=-.25, diamond=.35, fat=-.3)),
  'shigan': B(muscle='max', weight='max', height=.30, extra=E(jaw=.8, nose_w=.6, nvol=.5, flare=.5, cheek=.5, browy=-.6, eye=-.15, smile=-.4, prom=.5, square=.95)),
  'lu': B('female', hs=1.06, height=.35, extra=E(eye=.65, eye_h=.10, slant=.50, jaw=-.65, nose_w=-.55, nose_l=.30, bridge=.2, cheek=.40, lips=-.10, smile=-.2, oval=.55, fat=-.5, tall=.15)),
+ 'zaopo': B('female', 'old', hs=1.08, weight='min', height=-.42, extra=E(eye=.15, eye_h=-.2, slant=-.55, cheek=.75, hollow=-.75, nose_l=.25, nvol=.25, bridge=.25, lips=-.55, mouth=-.15, smile=.45, chin=.15, prom=.35, bag=.55, ear=.35, fat=-.6, diamond=.35, triangular=.2)),
+ 'shitou': B(age='old', hs=1.06, muscle='max', height=.12, extra=E(jaw=.75, nose_w=.55, nvol=.5, flare=.45, bridge=.35, cheek=.55, hollow=-.35, browy=-.45, ear=.6, lower=.35, prom=.5, smile=-.15, square=.75, rectangular=.25)),
  'blade': B(muscle='max', height=.05, extra=E(jaw=.5, nose_w=.4, bridge=.6, cheek=.5, eye=-.2, browy=-.5, slant=.3, smile=-.4, square=.5)),
  'archer': B(height=-.05, weight='min', extra=E(jaw=-.2, cheek=.75, hollow=-.6, nose_l=.4, ntip=-.4, eye=-.1, slant=.4, diamond=.6, fat=-.6)), 'wraith': B(height=.3, weight='min', extra=slim)}
 BODY['hero_mianpao'] = BODY['hero_xuanyi'] = BODY['hero']
 def dress(n, r):
-    r.sleeve = dict(achui=.52, smith=.50, water=.66, farmer=.70).get(n, 1.0); cl = [T.skin_part(r)]
+    r.sleeve = dict(achui=.52, smith=.50, water=.66, farmer=.70, zaopo=.72, shitou=.56).get(n, 1.0); cl = [T.skin_part(r)]
     if n == 'hero': return robe(r, wide=.55, droop=.0, hem=.30, r_hem=(.27, .23), collar=.046, beltw=.085, tails=.40, plaque='jade', split=9, bracer=.62, pants=dict(gather=.40, wrap=False, loose=.022, low=.16)) + T.shoes(r, 'boot', .36) + cl
     if n == 'hero_mianpao': return robe(r, wide=.7, droop=.0, hem=.16, r_hem=(.31, .27), collar=.055, beltw=.10, tails=.36, plaque='metal', tc=.07) + T.shoes(r, 'boot', .30) + cl
     if n == 'hero_xuanyi': return duanda(r, hem=.30, r_hem=(.24, .21), gather=.42, beltw=.095, tails=.5, collar=.046, wrap=False, bracer=.60) + T.shoes(r, 'boot', .38) + cl
     if n == 'girl': return ruqun(r) + T.shoes(r, 'cloth', .08) + cl
     if n == 'wang': return ruqun(r, wide=.9, droop=.02, r_hem=(.33, .31), tails=0, hem=.09) + apron(r) + T.shoes(r, 'cloth', .08) + cl
+    if n == 'zaopo': return ruqun(r, wide=.45, droop=.0, r_hem=(.275, .26), tails=0, hem=.11, high=.05) + apron(r, L=.56, w=.155) + T.shoes(r, 'cloth', .08) + cl
     if n == 'lu': return ruqun(r, wide=2.6, droop=.16, r_hem=(.44, .46), tails=.8, hem=.02, high=.07, collar=.05) + T.shoes(r, 'cloth', .08) + cl
     if n in ('innkeeper', 'fubo', 'doctor', 'chess', 'scholar'): return robe(r, **{'innkeeper': dict(wide=.45, droop=.0, beltw=.07, r_hem=(.34, .31)), 'fubo': dict(wide=1.0, droop=.02), 'doctor': dict(wide=1.7, droop=.05), 'chess': dict(wide=2.2, droop=.09, tails=.55), 'scholar': dict(wide=1.9, droop=.07, plaque='jade', tails=.55)}[n]) + T.shoes(r, 'cloth', .08) + cl
     if n == 'gu': return robe(r, wide=1.75, droop=.07, hem=.12, r_hem=(.33, .29), beltw=.10, tails=.6, plaque='metal') + mantle(r) + T.shoes(r, 'boot', .34) + cl
     if n == 'wraith': return robe(r, wide=1.25, droop=.12, tc=0, hem=.02, r_hem=(.40, .42), pleat=(13, .10), beltw=.05, tails=.7, inner=False) + [T.skin_part(r, chest=False)]
-    d = dict(peddler=dict(), achui=dict(tails=0, sleeve=.52, cuff=0, wide=.5, tc=.02), smith=dict(tails=0, sleeve=.50, cuff=0, wide=.5, tc=.02), water=dict(tails=0, sleeve=.66, cuff=0, wide=.5, loose=.035), douzi=dict(hem=.16, loose=.03), farmer=dict(sleeve=.70, cuff=0, wide=.5), shiliu=dict(loose=.03, tails=.4), shigan=dict(bracer=.62, hem=.30, r_hem=(.26, .23)), blade=dict(bracer=.64, hem=.22), archer=dict(bracer=.60, hem=.26))[n]
+    d = dict(peddler=dict(), achui=dict(tails=0, sleeve=.52, cuff=0, wide=.5, tc=.02), smith=dict(tails=0, sleeve=.50, cuff=0, wide=.5, tc=.02), water=dict(tails=0, sleeve=.66, cuff=0, wide=.5, loose=.035), douzi=dict(hem=.16, loose=.03), farmer=dict(sleeve=.70, cuff=0, wide=.5), shitou=dict(tails=0, sleeve=.56, cuff=0, wide=.55, tc=.02, hem=.26), shiliu=dict(loose=.03, tails=.4), shigan=dict(bracer=.62, hem=.30, r_hem=(.26, .23)), blade=dict(bracer=.64, hem=.22), archer=dict(bracer=.60, hem=.26))[n]
     out = duanda(r, **d) + T.shoes(r, 'boot' if n in ('shigan', 'blade', 'archer') else 'cloth', .32 if n in ('shigan', 'blade', 'archer') else .10) + cl
     if n in ('achui', 'smith', 'water'): out += apron(r, L=.235, w=.165, kind='leather' if n == 'smith' else 'cloth')
+    if n == 'shitou': out += apron(r, L=.40, w=.170, kind='leather')
     if n in ('shigan', 'blade'): out += neckscarf(r)
     if n == 'shigan': out += pelt(r)
     return out
 HEAD = {'hero': dict(p='m_young', hair='hero', pin=False), 'girl': dict(p='female', hair='long'), 'innkeeper': dict(p='m_mid', hair='topknot', hat='cap', beard=(.055, False)), 'peddler': dict(p='m_mid', hair='topknot', hat='douli', beard=(0, False, 'brush')), 'fubo': dict(p='old', hair='topknot', beard=(.09, False)), 'doctor': dict(p='old', hair='topknot', beard=(.15, True)),
  'achui': dict(p='m_young', hair='topknot', hat='scarf'), 'smith': dict(p='m_mid', hair='topknot', beard=(.07, True)), 'wang': dict(p='old', hair='low'), 'scholar': dict(p='m_young', hair='topknot', pin='jade'), 'water': dict(p='female', hair='low', hat='scarf'), 'chess': dict(p='old', hair='topknot', beard=(.22, True)), 'douzi': dict(p='child', hair='buns'), 'farmer': dict(p='old', hair='topknot', hat='douli', beard=(.06, True)),
- 'gu': dict(p='m_mid', hair='gu', beard=(.018, False)), 'shiliu': dict(p='child', hair='long'), 'shigan': dict(p='m_mid', hair='topknot', beard=(.10, True)), 'lu': dict(p='female', hair='lu'), 'blade': dict(p='m_mid', hair='topknot', hat='scarf', beard=(.04, True)), 'archer': dict(p='m_mid', hair='topknot', hat='scarf'), 'wraith': dict(p='old', hair='none', hat='hood')}
+ 'gu': dict(p='m_mid', hair='gu', beard=(.018, False)), 'shiliu': dict(p='child', hair='long'), 'shigan': dict(p='m_mid', hair='topknot', beard=(.10, True)), 'lu': dict(p='female', hair='lu'), 'zaopo': dict(p='old', hair='low', hat='scarf', low=.10), 'shitou': dict(p='old', hair='topknot', beard=(.075, True), blind=True), 'blade': dict(p='m_mid', hair='topknot', hat='scarf', beard=(.04, True)), 'archer': dict(p='m_mid', hair='topknot', hat='scarf'), 'wraith': dict(p='old', hair='none', hat='hood')}
 HEAD['hero_mianpao'] = HEAD['hero_xuanyi'] = HEAD['hero']
 _base = dict(skin='#d9a680', main='#6d3f33', trim='#c2a06c', pants='#4c382d', shoe='#2c2723', hair='#1d1917', under='#e6dfcc', skirt='#6d3f33', belt='#3a2d25', leather='#4a3427', metal='#b79a5a', accent='#7e2d22', wood='#6d5138', hat='#b59a62', jade='#7fae94', eye='#ffffff')
 def C(**k): return _base | ({'skirt': k['main']} if 'main' in k else {}) | k
@@ -172,14 +176,16 @@ COLORS = {'hero': C(skin='#dba583', main='#4f6f66', trim='#d8cfb4', pants='#4865
  'doctor': C(skin='#dcae88', main='#5f6f68', trim='#d2c9ae', hair='#8d8880'), 'achui': C(skin='#b98c6e', main='#7a5236', trim='#2f2620', pants='#41362b', accent='#8a7d62'), 'smith': C(skin='#ae8268', main='#584233', trim='#2a221c', pants='#3b3128', accent='#6b4a30'), 'wang': C(skin='#d8a480', main='#8a6a58', trim='#5a4336', skirt='#6d6152', accent='#b3a488', hair='#8f8a82', belt='#5a4336'),
  'scholar': C(skin='#e4b797', main='#a7b0b4', trim='#56636b', pants='#6b6f70', belt='#56636b'), 'water': C(skin='#c89a7a', main='#6f7f55', trim='#cbbd9a', pants='#50483b', accent='#8d5a45'), 'chess': C(skin='#d6a985', main='#8b8573', trim='#544d3f', hair='#d9d6cf'), 'douzi': C(skin='#e2b08a', main='#a85f42', trim='#d8bf94', pants='#62543f', shoe='#5a3a2c'), 'farmer': C(skin='#b98663', main='#75725c', trim='#bda97e', pants='#565043', hair='#a7a297'),
  'gu': C(skin='#d3a17b', main='#3a322e', trim='#9a8c74', pants='#2a2522', belt='#6a2f24', accent='#6a3226', hair='#5b5650'), 'shiliu': C(skin='#d9a47e', main='#7e4a40', trim='#3f332b', pants='#4a4038'), 'shigan': C(skin='#a07560', main='#4a3a30', trim='#7e2d22', pants='#33291f', accent='#5f4433', belt='#6e2a22'), 'lu': C(skin='#e3c4ae', main='#d9dde0', trim='#8fa3ad', skirt='#c6cdd2', hair='#cfd4d8', belt='#8fa3ad', shoe='#c6cdd2', pants='#aeb8be'),
+ 'zaopo': C(skin='#cf9d79', main='#4c5661', trim='#30343a', skirt='#5a5145', accent='#a39a87', hair='#c4bfb5', belt='#30343a', pants='#403a33'), 'shitou': C(skin='#b8876a', main='#7f7a6e', trim='#4d483f', pants='#545047', accent='#6a4c34', hair='#b3aea4', belt='#3b3129', under='#d4cdbd'),
  'blade': C(skin='#ae8268', main='#54483a', trim='#3a3028', pants='#3a3228', accent='#6e2a22', hair='#1a1614'), 'archer': C(skin='#b68b70', main='#5b5a3e', trim='#3a3a2a', pants='#3d3a2c', accent='#4a4a34'), 'wraith': C(under='#66747b', skin='#5a6468', main='#3c474c', trim='#5a6a70', belt='#2c3438', hair='#8a959a')}
 
 def make(name):
     r = T.Rig(mh.Body(*BODY[name])); ps = dress(name, r); q = HEAD[name]; h = H.Head(r, q['p']); ps += h.parts() + h.style(q['hair'], pin=q.get('pin', True), seed=len(name) * 7 + ord(name[0]), flat=q.get('hat') == 'scarf'); hat = q.get('hat')
-    if hat == 'scarf': ps += h.scarf()
+    if hat == 'scarf': ps += h.scarf(low=q.get('low', 0))
     if hat == 'cap': ps += h.cap_hat()
     if hat == 'douli': ps += h.douli()
     if hat == 'hood': ps += hood(h, r)
+    if q.get('blind'): ps = [p for p in ps if p.name not in ('eye', 'up', 'lo')] + h.blindfold()
     if 'beard' in q: h.beard(*q['beard']); ps += h.flush('beard')
     if hat in ('cap', 'douli', 'scarf'): ps = [p for p in ps if p.name not in ('bun', 'pin')]
     return r, h, ps

@@ -5,6 +5,10 @@
 放寬）；進度紀錄本體是 [`progress-wbs.md`](progress-wbs.md)
 與 GitHub repo `ccc333bbb/game-dev-lab`，儀表板只是展示層。
 
+## 望雲村正式版
+
+修改正式版先讀[進度](../games/wangyun-village/PROGRESS.md)、[試玩修復](../games/wangyun-village/PLAYTEST-FIXES.md)和[設計案例](cases/wangyun-playtest.md)。遊戲目錄已有正式資源，用 `npm start` 啟動。改台詞要同步處理[語音和繁體字型](../games/wangyun-village/docs/VOICE.md)，改掉落、價格或任務報酬要重跑[四條經濟路線](../games/wangyun-village/docs/ECONOMY.md)。下文的單檔版本保留作原型參考。
+
 ## 大目標（一句話）
 村莊地圖有建築有 NPC 可互動，外表不能是敷衍大塊形狀；
 室內可進且標準同室外；主角能開人物/物品/裝備/技能欄
@@ -37,6 +41,10 @@ game-loop-forge 設計檢查（cases/wangyun-loop-check-*）。
 試稿台（先試後合併）：water-shader/ground-splat/vegetation/
 building-detail/bamboo-sky/animals-audio/interior/
 p1-compare(2)/chinese-clothing（paper-doll-3d/）。
+
+### Video VFX Lab
+
+直接從 [獨立試稿台的 Agent 入口](../experiments/video-vfx-lab/AGENTS.md) 開始，不需下載村莊資產。先跑合成示例，另附[可供任意靜態站使用的發布 CLI](../scripts/cf-temporary/README.md)。本機預覽和公開授權分開。
 
 ### RPG core（experiments/rpg-core/）
 core.js：命令日誌唯一入口+checkup 哈希、雙 RNG 分離

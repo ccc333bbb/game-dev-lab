@@ -6,7 +6,7 @@
 
 ## 玩望雲村
 
-水墨武俠瀏覽器 RPG，從標題玩到結局約 30–40 分鐘（推估）。
+水墨武俠瀏覽器 RPG，從標題玩到結局約 40–50 分鐘（推估），鍵鼠、手把、手機都能玩。
 裝好 Node.js 22.12 以上，下載這個 repo 後執行：
 
 ```
@@ -17,6 +17,10 @@ npm start
 再用瀏覽器打開 <http://localhost:5173>。素材都在 repo 裡，不必另外抓。
 詳細步驟見[說明](games/wangyun-village/README.md)，操作與攻略見
 [遊戲手冊](games/wangyun-village/docs/MANUAL.md)。
+
+## Video VFX Lab
+
+[獨立短片實驗室](experiments/video-vfx-lab/README.md)可從合成示例開始，完成去背、雙劍標記、光軌、鏡湖倒影與半速對照。另有[通用 Cloudflare 臨時站工具](scripts/cf-temporary/README.md)，預設只在本機檢查。
 
 ## 方法
 
