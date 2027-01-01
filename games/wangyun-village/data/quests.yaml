@@ -48,12 +48,12 @@ kite:
     returned: { text: 舊燕子回來了, end: complete }
     remade: { text: 新燕子肚皮上有半句詩, end: complete }
 chess:
-  name: 殘局
+  name: 一子三劍
   giver: 棋翁
-  summary: 樹下一盤四十年沒下完的棋。
+  summary: 師父替祖父續一盤殘局，押下一塊玉。玉上怎麼有三個人的劍穗？
   stages:
-    active: { text: 想一想棋翁的殘局, at: [chess], hint: 祠堂匾額底下的對聯，跟這盤棋有點關係 }
-    solved: { text: 這一手，他等了四十年, end: complete }
+    active: { text: 想一想棋翁的殘局, at: [chess], hint: 去祠堂察看匾額，匾沿上有兩行劍刻的小字 }
+    solved: { text: 棋贏了半目。三結佩歸你了, end: complete }
     yielded: { text: 你沒落子，陪他把茶喝完了, end: complete }
     lost: { text: 落子無悔, end: failed }
 thief:
