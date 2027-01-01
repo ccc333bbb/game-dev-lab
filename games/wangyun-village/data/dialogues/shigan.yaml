@@ -1,5 +1,6 @@
 entries:
   - { when: { var: npc.shigan, value: yield }, node: verdict }
+  - { when: { var: npc.shigan, value: home }, node: home }
   - { when: { var: npc.shigan, value: friend }, node: friend }
   - { when: { var: npc.shigan, value: spared }, node: spared }
   - { node: stop }
@@ -10,6 +11,7 @@ nodes:
       - { label: 我挑往上的, ink: red, next: fight }
       - { label: 石榴讓我帶句話：她沒餓著, ink: red, when: { var: npc.shiliu, value: friend }, next: daughter }
       - { label: 我見過你女兒, ink: red, when: { and: [{ var: npc.shiliu_met, value: true }, { not: { var: npc.shiliu, value: friend } }] }, next: doubt }
+      - { label: 你爹還在石匠村。灶是溫的, ink: red, when: { var: npc.shitou_met, value: true }, next: father }
       - { label: 山上有什麼，讓你守在這兒？, next: why }
       - { label: （退開）}
   why: { lines: [ 霧。它吃了我一個村子，三十二戶。, 我不守著，下一個上去的，就是下一個穿著人衣裳往下走的東西。你懂不懂？ ], next: stop }
@@ -39,5 +41,26 @@ nodes:
       - { label: （出劍）, ink: red, effects: [{ set_var: npc.shigan, value: slain }, { gold: 60 }, { add_item: iron_ore, count: 2 }, { chronicle: 殺了石敢。山道上安靜得很。 }], next: slay }
   spare: { lines: [ ……你跟十年前那個人，說話一個樣。, 劍塚門口撿的，拿去。上頭那位要是認出這塊牌子，或許手會慢半分。 ], onEnter: [ { add_item: half_jade } ] }
   slay: { speaker: —, lines: [ 篝火塌下去一塊。剩下的人不見了。, 他懷裡掉出一隻石刻的小獅子，還沒刻完，像貓。 ] }
-  friend: { lines: [ 我把火添旺一點。你下山的時候，看得見。 ] }
-  spared: { lines: [ 路給你讓開了。……往上走，別跟霧裡的人搭話。 ] }
+  friend: { lines: [ 我把火添旺一點。你下山的時候，看得見。 ], options: &father [ { label: 你爹還在石匠村。灶是溫的, ink: red, when: { var: npc.shitou_met, value: true }, next: father }, { label: 走了, when: { var: npc.shitou_met, value: true } } ] }
+  spared: { lines: [ 路給你讓開了。……往上走，別跟霧裡的人搭話。 ], options: *father }
+  father:
+    lines:
+      - （刀停在半空。）……你再說一遍。
+      - 那天夜裡，我一手一個，揹她們娘倆出來。回頭看，村子裡一點火都沒有了。
+      - 我爹說獅子沒刻完，不走。我罵了他一路。
+    options:
+      - { label: 他還在刻, next: leave }
+  leave:
+    lines:
+      - （他把刀插回鞘裡，插了兩回才進去。）
+      - 弟兄們，散了吧。路不守了。要守，也該守自己家的灶。
+      - ……往上走的人，記著，先看腳。
+    onEnter: [ { fire_event: shigan_home } ]
+  home:
+    lines: [ （他正在鑿一塊石料，看見你，點了點頭。）, 我爹罵了我一個時辰。說屋漏要補瓦，不是拿人去擋。 ]
+    options:
+      - { label: 石榴呢？, when: { and: [{ var: npc.shiliu_met, value: true }, { not: { var: npc.shiliu, value: gone } }] }, next: home_girl }
+      - { label: 石榴往南走了, when: { var: npc.shiliu, value: gone }, next: home_gone }
+      - { label: 走了 }
+  home_girl: { lines: [ 等這塊鑿完，我就下山接她。, 灶邊那排獅子，還給她留著一格。 ] }
+  home_gone: { lines: [ 我順著官道找過一回。, ……還會再去。灶替她點著呢。 ] }

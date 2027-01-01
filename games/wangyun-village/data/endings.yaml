@@ -40,8 +40,16 @@ common:
     - { scene: trail, when: { and: [{ var: npc.shigan, value: spared }, { quest: thief, stage: reported }] }, cast: [{ who: shigan, at: [0.4, 55.0], face: 3.14, go: [0, -0.8] }, { who: shiliu, at: [1.3, 55.2], face: 3.14, go: [0, -0.8] }], text: 石敢沿著山道找了很久。後來有人看見，他領著一個孩子，往南去了。 }
     - { scene: hut, when: { var: npc.shigan, value: slain }, cast: [], text: 村西空屋的窗紙，一直沒有補。有人說夜裡聽見裡頭在刻石頭。刻了一個冬天，就沒聲音了。 }
     - { scene: kite_sky, when: { quest: kite, stage: remade }, props: [{ k: kite, x: 19.6, z: -4.4, y: 5.3, rot: 0.9, s: 1.5, go: [0.5, 0.1] }], cast: [{ who: scholar, at: [18.2, -1.4], face: 1.571, go: [2.9, 0.1] }], text: 有一隻紙鳶越過屋脊，肚皮上寫著半句詩。書生追著它跑出了村口，那年他考上了。 }
-    - { scene: chess, when: { quest: chess, stage: solved }, cast: [{ who: chess, at: [-6.7, -2.1], face: 1.571, act: sit }], text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
+    - { scene: chess, when: { quest: chess, stage: solved }, cast: [{ who: chess, at: [-7.0, -1.65], face: 1.571, act: sit }], text: 棋翁把那盤棋收了。樹下的石桌空了三天，第四天，他擺了一盤新的。 }
     - { scene: counter, when: { quest: tea, stage: swindled }, props: [{ k: bowl_water, x: -3.95, z: -2.55, y: 1.02 }], cast: [{ who: innkeeper, at: [-4.3, -3.55], face: 0.35, act: idle }], text: 許掌櫃始終沒提那包粗茶的事。只是後來每回給你倒的，都是白水。 }
+    - { scene: mason_lion, clear: true, when: { and: [{ var: global.ending, value: broken }, { quest: lion, stage: unopened }, { not: { var: npc.shigan, value: home } }] }, cast: [], text: 霧散那天，有人回來了。老石頭摸上架子，替獅子開了眼。牠頭一眼看見的，是走在最前頭的那個人。 }
+    - { scene: mason_street, clear: true, when: { and: [{ var: global.ending, value: broken }, &eyes { or: [{ quest: lion, stage: opened }, { and: [{ quest: lion, stage: unopened }, { var: npc.shigan, value: home }] }] }] }, cast: [], text: 霧散那天，有人回來了。還在山梁上，就看見三十二道煙，和一頭睜著眼的石獅子。 }
+    - { scene: mason_lion, when: { and: [{ not: { var: global.ending, value: broken } }, *eyes] }, cast: [], text: 石獅子睜著眼，往東看。走夜路的人說，那條街上的煙，從來沒有斷過。 }
+    - { scene: mason_shed, when: { and: [{ not: { var: global.ending, value: broken } }, { quest: lion, stage: unopened }, { not: { var: npc.shigan, value: home } }] }, cast: [{ who: shitou, at: [-21.6, -8.4], face: -1.571, act: sit }], text: 開眼的那把鑿子，還橫在老石頭膝上。他說不急。四十年都等了。 }
+    - { scene: mason_hearth, when: { quest: stove, stage: kept }, cast: [{ who: zaopo, at: [1.55, -10.5], face: 3.14, act: stir }], text: 灶婆婆還是每天學三十二戶的聲音。牛學得不像。老石頭每天都誇，張家的牛，越來越精神。 }
+    - { scene: mason_hearth, when: { quest: stove, stage: shared }, cast: [{ who: zaopo, at: [1.55, -10.5], face: 3.14, act: stir }, { who: shitou, at: [3.6, -9.1], face: -2.4, act: sit }], props: [{ k: stone_stool, x: 3.6, z: -9.1 }], text: 灶婆婆不學狗叫了。老石頭說，怪冷清的。第二天，狗又叫了。 }
+    - { scene: mason_shed, when: { and: [{ var: npc.shigan, value: home }, { not: { quest: thief, stage: reported } }] }, cast: [{ who: shitou, at: [-21.6, -8.4], face: -1.571, act: sit }, { who: shiliu, at: [-22.5, -7.3], face: 2.5, act: talk }, { who: shigan, at: [-24.0, -7.5], face: 1.9, act: calm }], text: 石敢揹著石榴翻過山梁。老石頭摸了摸她手裡那隻小獅子，說，像貓。三代人都笑了。 }
+    - { scene: mason_gate, when: { and: [{ var: npc.shigan, value: home }, { quest: thief, stage: reported }] }, cast: [{ who: shigan, at: [24.6, -0.5], face: 1.6, go: [0.8, -0.05] }], text: 石敢每個月往南走一趟，沿路問一個會刻獅子的孩子。她那口灶，一直替她點著。 }
 # 開場與結局共用同一套演出頁
 opening:
   name: 望雲

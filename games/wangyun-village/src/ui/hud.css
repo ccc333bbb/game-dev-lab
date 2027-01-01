@@ -1,0 +1,155 @@
+/* 抬頭資訊：左上是自己（氣血、牽掛），右上是外頭（時辰），右下是手上的本事。底色都來自墨幅與墨漬貼圖。
+   直式、橫式、觸控只換位置，不隱藏；藏起來的元素一律 visibility:hidden，免得讀得到字卻按不動。 */
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+.hud { inset: 0; transition: opacity .35s; }
+.hud.hide { transition: opacity .35s, visibility .35s; } /* visibility 只在收起時跟著淡：出現時也跟著淡，第一格會點不到 */
+.hud > * { position: absolute; }
+.hud.hide, .hud .hide { visibility: hidden; }
+
+/* ---- 氣血 ---- */
+.vit { left: calc(2.6rem + var(--sl)); top: calc(2.2rem + var(--st)); width: 31rem; transition: opacity .8s; }
+.peace .vit { opacity: .84; }
+.vit .row { position: relative; height: 1.75rem; margin-bottom: .15rem; }
+.vit .row.mp { width: 72%; height: 1.2rem; }
+.vit .bk { position: absolute; inset: -.28rem -.4rem; background: #101214; opacity: .72; }
+.vit .lag, .vit .fil { position: absolute; inset: 0; }
+.vit .lag i, .vit .fil i { position: absolute; inset: 0; transform-origin: 0 50%; display: block; }
+.vit .lag i { background: #dcc9a0; }
+.vit .hp .fil i { background: linear-gradient(90deg, #7c2219, #b5402d 70%, #cf6a48); }
+.vit .mp .fil i { background: linear-gradient(90deg, #35606b, #6fa3a8); }
+.vit .num { position: absolute; left: calc(100% + 1rem); top: 50%; transform: translateY(-52%); font-size: 1.4rem; white-space: nowrap; }
+.vit .lv { position: absolute; left: .2rem; top: 3.7rem; font-size: 1.4rem; white-space: nowrap; }
+.vit .lv::before, .clock::before, .quest::before { content: ""; position: absolute; inset: -.5rem -2.2rem; z-index: -1; background: url(/assets/ui/inkband.webp) center / 100% 100%; opacity: .55; }
+.vit .lv::before { inset: -.55rem -1.6rem; }
+
+/* ---- 時辰 ---- */
+.clock { right: calc(2.4rem + var(--sr)); top: calc(1.7rem + var(--st)); text-align: right; font-size: 1.7rem; white-space: nowrap; opacity: .92; transition: opacity .8s; }
+.fight .clock { opacity: .6; }
+/* 屋裡多一行：出口在哪個方向、幾步遠。牽掛往下讓一行 */
+.clock .exit { display: none; align-items: center; justify-content: flex-end; gap: .55rem; margin-top: .1rem; font-size: 1.4rem; line-height: 1.5; color: #f0cf9a; transition: opacity .25s; }
+.room .clock .exit { display: flex; } .clock .exit.off { opacity: 0; }
+
+/* ---- 牽掛 ---- */
+.quest { right: calc(2.4rem + var(--sr)); top: calc(5.6rem + var(--st)); max-width: 27rem; text-align: right; font-size: 1.55rem; line-height: 1.45; transition: opacity .8s, visibility .8s; }
+.quest::before { inset: -1.2rem -3.2rem -1.4rem -5rem; opacity: .64; }
+.room .quest { top: calc(7.6rem + var(--st)); }
+.quest.calm { opacity: .88; }
+.quest b { font-weight: 400; font-size: 1.85rem; display: block; }
+.quest b i, .tgt { display: inline-block; width: .8rem; height: .8rem; background: var(--red); transform: rotate(45deg); }
+.quest b i { margin-right: .7rem; vertical-align: .15rem; }
+.quest .way { display: flex; align-items: center; justify-content: flex-end; gap: .55rem; color: #f0cf9a; font-size: 1.4rem; }
+.quest .way.hide { display: none; }
+.arw { width: 1.6rem; height: 1.6rem; background: #f0cf9a; clip-path: polygon(50% 0, 90% 88%, 50% 66%, 10% 88%); -webkit-mask: url(/assets/ui/blot.webp) center / 150% 150%; mask: url(/assets/ui/blot.webp) center / 150% 150%; }
+
+/* ---- 劍意與傷藥：圖示底下直接寫按哪個鍵 ---- */
+.kit { right: calc(2.6rem + var(--sr)); bottom: calc(2rem + var(--sb)); display: flex; align-items: flex-end; gap: 1.8rem; }
+.act { display: flex; flex-direction: column; align-items: center; gap: .35rem; transition: opacity .8s; }
+.peace .act { opacity: .84; }
+.act .orb { position: relative; width: 8rem; height: 8rem; }
+.act.tonic .orb { width: 5.8rem; height: 5.8rem; }
+.act .bg { position: absolute; inset: .2rem; background: #121416; opacity: .74; }
+.act .ring { position: absolute; inset: 0; background: conic-gradient(#efe6d0 var(--k, 100%), #efe6d022 0); }
+.act .ic { position: absolute; inset: 1.8rem; width: auto; height: auto; filter: invert(.93) sepia(.2); }
+.act.tonic .ic { inset: .9rem; filter: none; }
+.act.dim .ic { opacity: .32; }
+.act .cd2 { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 400; font-size: 2.6rem; }
+.act .cap { display: flex; align-items: center; gap: .55rem; font-size: 1.6rem; white-space: nowrap; }
+.act .cap small { font-size: 1.25rem; opacity: .85; }
+.act.tonic .cap { font-size: 1.4rem; }
+.act.tonic.dim .cap { opacity: .6; }
+.act.cast .orb, .tb.cast { animation: cast .38s ease-out; }
+.act.deny .orb, .tb.deny, .vit .row.deny { animation: deny .3s linear; }
+.vit .row.deny .num { color: #ef8a72; }
+.act.ready .orb, .tb.ready { animation: ready .6s ease-out; }
+@keyframes cast { 25% { transform: scale(1.22); filter: brightness(1.7); } }
+@keyframes ready { 30% { transform: scale(1.12); filter: brightness(1.9) drop-shadow(0 0 .8rem #efe6d0); } }
+@keyframes deny { 20%, 60% { transform: translateX(-.5rem); } 40%, 80% { transform: translateX(.5rem); } }
+
+/* ---- 互動提示 ---- */
+.prompt { transform: translate(-50%, -100%); white-space: nowrap; font-size: 1.8rem; display: flex; align-items: center; gap: .8rem; transition: opacity .18s; pointer-events: auto; padding: .3rem 2.2rem .4rem; color: #f7f0e0; }
+.prompt.hide { transition: opacity .18s, visibility .18s; }
+.prompt::before { content: ""; position: absolute; inset: -.3rem -1.2rem; background: #15181a; opacity: .88; -webkit-mask: url(/assets/ui/btn.webp) center/100% 100%; mask: url(/assets/ui/btn.webp) center/100% 100%; z-index: -1; }
+.tgt { transform: translate(-50%, -100%) rotate(45deg); box-shadow: 0 0 .5rem #000a; }
+
+/* ---- 觸控：按鈕位置以 rem 記在 --x／--y，直式在下面另排一套 ---- */
+.touch { inset: 0; display: none; }
+.t-on .touch { display: block; } .t-on .kit { display: none; }
+.touch > * { position: absolute; }
+.stick { width: 13rem; height: 13rem; transform: translate(-50%, -50%); }
+.stick .a { position: absolute; inset: 0; background: #efe6d0; opacity: .5; }
+.stick .k { position: absolute; left: 50%; top: 50%; width: 5.6rem; height: 5.6rem; margin: -2.8rem; background: #efe6d0; opacity: .85; }
+.tb { right: calc(var(--x) * 1rem + var(--sr)); bottom: calc(var(--y) * 1rem + var(--sb)); pointer-events: auto; width: 7.6rem; height: 7.6rem; display: grid; place-items: center; color: #f3ecdb; font-size: 2.5rem; touch-action: none; filter: drop-shadow(0 0 1.5px #efe6d0c0); transition: opacity .8s; }
+.tb::before { content: ""; position: absolute; inset: 0; background: #14171ab8; z-index: -1; -webkit-mask: url(/assets/ui/blot.webp) center/100% 100%; mask: url(/assets/ui/blot.webp) center/100% 100%; }
+.tb.dn::before { background: #8e2f22; }
+.tb.big { width: 11.4rem; height: 11.4rem; font-size: 3.8rem; } .tb.sm { width: 5.8rem; height: 5.8rem; font-size: 2rem; }
+.tb.none { display: none; } .tb.dim { color: #f3ecdb80; } .tb.dim .ic { opacity: .35; }
+.tb > span { display: grid; place-items: center; width: 100%; height: 100%; }
+.tb .ic { width: 58%; height: 58%; filter: invert(.94); }
+.tb .cd { position: absolute; inset: 0; background: conic-gradient(#0009 var(--k, 0%), transparent 0); -webkit-mask: url(/assets/ui/blot.webp) center/100% 100%; mask: url(/assets/ui/blot.webp) center/100% 100%; }
+.tb small { position: absolute; left: 50%; bottom: -.7rem; transform: translateX(-50%); font-size: 1.3rem; line-height: 1; white-space: nowrap; color: #f3ecdb; text-shadow: 0 0 .3em #0c0e10, 0 0 .6em #0c0e10; }
+.peace .touch .tb:not(.big):not([aria-label=bag]):not([aria-label=dodge]):not(.dn) { opacity: .66; }
+.tb[aria-label=light] { --x: 4; --y: 5; } .tb[aria-label=guard] { --x: 19; --y: 3; } .tb[aria-label=heavy] { --x: 14.4; --y: 13; } .tb[aria-label=dodge] { --x: 23.6; --y: 11.6; }
+.tb[aria-label=skill] { --x: 3.4; --y: 19; } .tb[aria-label=lock] { --x: 12.4; --y: 22.4; } .tb[aria-label=drink] { --x: 4.4; --y: 28.4; } .tb[aria-label=right] { --x: 12; --y: 30; }
+.tb[aria-label=bag] { bottom: auto; right: calc(11rem + var(--sr)); top: calc(1rem + var(--st)); }
+.t-on .quest, .t-on .room .quest { right: auto; left: calc(2.8rem + var(--sl)); top: calc(8.6rem + var(--st)); max-width: 28rem; font-size: 1.45rem; text-align: left; }
+.t-on .quest::before { inset: -1.2rem -5rem -1.4rem -3rem; }
+.t-on .quest .way { justify-content: flex-start; }
+.t-on .prompt { min-height: 4.8rem; font-size: 2rem; }
+
+/* 橫拿手機：按鈕往拇指收攏，不頂到上緣的行囊與時辰 */
+@media (max-height: 500px) and (min-aspect-ratio: 1001/1000) {
+  .tb[aria-label=light] { --x: 3; --y: 3; } .tb[aria-label=guard] { --x: 17; --y: 1.8; } .tb[aria-label=heavy] { --x: 14; --y: 11; } .tb[aria-label=dodge] { --x: 23; --y: 10.4; }
+  .tb[aria-label=skill] { --x: 2.4; --y: 16.6; } .tb[aria-label=drink] { --x: 11.2; --y: 19.6; } .tb[aria-label=lock] { --x: 18.4; --y: 19.8; } .tb[aria-label=right] { --x: 24.9; --y: 2; }
+}
+/* 大字與橫拿手機：左右不夠寬，血量數字收進條內，才不會撞上頭目的名字 */
+@media (min-aspect-ratio: 1001/1000) {
+  .big .vit { width: min(31rem, 32vw); } .big .vit .row { height: 2rem; } .big .vit .row.mp { width: 80%; height: 1.5rem; } .big .vit .num { left: auto; right: .9rem; font-size: 1.35rem; } .big .vit .lv { top: 4.2rem; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1001/1000) {
+  .vit { width: min(31rem, 32vw); } .vit .row { height: 2rem; } .vit .row.mp { width: 80%; height: 1.5rem; } .vit .num { left: auto; right: .9rem; font-size: 1.35rem; } .vit .lv { top: 4.2rem; }
+}
+/* 頭目血條夾在自己的氣血與行囊鈕之間 */
+.t-on .boss { left: 61%; top: calc(1.4rem + var(--st)); width: min(46rem, 36vw); }
+@media (max-height: 500px) and (min-aspect-ratio: 1001/1000) { .t-on .boss { left: calc((100vw - 14.2rem + min(31rem, 32vw)) / 2); width: min(46rem, 100vw - 22rem - min(31rem, 32vw)); } }
+/* 教學框在左下角時，拾物字往上讓 */
+@media (min-aspect-ratio: 1/1) { body:not(.t-on) #ui:not(.busy) > .teach:not(.hide):not(.wait) ~ .toasts { bottom: 24rem; } }
+
+/* ---- 直式：上緣左邊氣血、右邊時辰，牽掛排在氣血底下；血量數字收進條內，才不會撞上時辰 ---- */
+@media (max-aspect-ratio: 1/1) {
+  .vit { left: calc(1.8rem + var(--sl)); top: calc(1.6rem + var(--st)); width: min(50vw, 28rem); }
+  .vit .row { height: 2rem; } .vit .row.mp { width: 80%; height: 1.5rem; }
+  .vit .num { left: auto; right: .9rem; font-size: 1.35rem; }
+  .vit .lv { top: 4.2rem; }
+  .clock { right: calc(1.8rem + var(--sr)); top: calc(1.2rem + var(--st)); }
+  .quest, .t-on .quest, .room .quest, .t-on .room .quest { left: calc(1.8rem + var(--sl)); right: auto; top: calc(8.6rem + var(--st)); max-width: 66vw; text-align: left; font-size: 1.55rem; }
+  .quest::before, .t-on .quest::before { inset: -1.1rem -4rem -1.2rem -2.6rem; }
+  .quest .way { justify-content: flex-start; }
+  .tb[aria-label=bag] { right: calc(1.8rem + var(--sr)); top: calc(5rem + var(--st)); }
+  .room .tb[aria-label=bag] { top: calc(6.6rem + var(--st)); }
+  .teach, .t-on .teach { left: calc(1.6rem + var(--sl)); top: var(--qb, calc(17rem + var(--st))); bottom: auto; transform: none; max-width: 64vw; }
+  .boss, .t-on .boss { left: 50%; top: calc(11.8rem + var(--st)); width: 84vw; }
+  /* 交手時牽掛收起，教學紙片往上靠，不擋住對手 */
+  .teach.high, .t-on .teach.high { top: calc(11.2rem + var(--st)); }
+  /* 攤成矮而寬的一條，露出對手的上半身 */
+  .teach.fight, .t-on .teach.fight { right: calc(1.6rem + var(--sr)); max-width: none; font-size: 1.45rem; border-width: round(1.1rem, 1px); }
+  .teach.fight p { margin: .3rem 0; }
+  .teach.fight:not(.high), .t-on .teach.fight:not(.high) { top: calc(18rem + var(--st)); } /* 讓出頭目血條底下的架勢線 */
+  .t-on .toasts { bottom: 45vh; }
+  /* 對話選項佔著中段，拾物字改到上緣 */
+  .busy .toasts, .t-on .busy .toasts { bottom: auto; top: calc(2.4rem + var(--st)); }
+  .qban { top: calc(12rem + var(--st)); min-width: 0; width: 80vw; padding: .9rem 2rem 1.2rem; }
+  .banner b { font-size: min(5.6rem, 13vw); } .banner em { width: 84vw; }
+  .talk .who, .talk .tx { left: 3.4rem; right: 3.4rem; } .talk .more { right: 4rem; }
+  .tb[aria-label=light] { --x: 2.4; --y: 4; } .tb[aria-label=guard] { --x: 14.8; --y: 2.8; } .tb[aria-label=dodge] { --x: 14; --y: 11.4; } .tb[aria-label=heavy] { --x: 4.4; --y: 16.4; }
+  .tb[aria-label=skill] { --x: 13; --y: 20.4; } .tb[aria-label=drink] { --x: 4.4; --y: 25.6; } .tb[aria-label=lock] { --x: 13; --y: 30; } .tb[aria-label=right] { --x: 4.4; --y: 33; }
+}
+/* 直拿的矮畫面（小手機、瀏覽器還帶著網址列）：按鈕往下收，上面才留得出位置給字 */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .tb[aria-label=light] { --y: 3.4; } .tb[aria-label=guard] { --y: 2.4; } .tb[aria-label=dodge] { --y: 10.6; } .tb[aria-label=heavy] { --x: 3.6; --y: 15.4; }
+  .tb[aria-label=skill] { --x: 12.4; --y: 19; } .tb[aria-label=drink] { --x: 4; --y: 23.8; } .tb[aria-label=lock] { --x: 11.4; --y: 26.8; } .tb[aria-label=right] { --x: 4; --y: 30.6; }
+  .boss, .t-on .boss { top: calc(8.4rem + var(--st)); } .boss .nm { font-size: 1.9rem; } .teach.fight:not(.high), .t-on .teach.fight:not(.high) { top: calc(13.4rem + var(--st)); }
+  .teach, .t-on .teach { font-size: 1.55rem; border-width: round(1.5rem, 1px); }
+  /* 教格擋的那張卡亮著時先不出「換」，位置不夠 */
+  .teaching .tb[aria-label=right] { visibility: hidden; }
+  .t-on .toasts { bottom: max(45vh, 34rem); }
+}

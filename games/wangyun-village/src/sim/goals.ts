@@ -6,6 +6,12 @@ import type { GameState } from './state.ts';
 export interface Goal { quest: string; main: boolean; x: number; z: number }
 type Spot = { zone: string; x: number; z: number };
 
+/** 離出入口還有多遠；橫在路上的量到那條線，不是量到中心點。 */
+export function portalGap(p: { pos: readonly [number, number]; span?: readonly [number, number] | undefined }, x: number, z: number): number {
+  const dx = x - p.pos[0], dz = z - p.pos[1], [a, b] = p.span ?? [0, 0], l = a * a + b * b, t = l ? Math.max(-1, Math.min(1, (dx * a + dz * b) / l)) : 0;
+  return Math.hypot(dx - a * t, dz - b * t);
+}
+
 function spot(data: GameData, to: string, s: GameState): Spot | null {
   if (data.npcs[to]) { const p = npcPose(data, to, s); return p && { zone: p.zone, x: p.x, z: p.z }; }
   for (const [zone, z] of Object.entries(data.zones)) { const p = [...z.portals, ...z.inspects, ...z.pickups].find(q => q.id === to); if (p) return { zone, x: p.pos[0], z: p.pos[1] }; }

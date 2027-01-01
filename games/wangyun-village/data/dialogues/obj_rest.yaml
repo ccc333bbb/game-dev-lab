@@ -1,0 +1,14 @@
+# 坐著等人、等天色：只推時間，不補滿體力（補滿要睡客棧的床或喝泉水）。
+entries: [ { when: { raining: true }, node: rain }, { when: { time: ['19:00', '05:00'] }, node: night }, { node: sit } ]
+nodes:
+  sit:
+    speaker: —
+    lines: [ 凳面磨得發亮，坐過的人不少。 ]
+    options: &wait
+      - { label: 坐半個時辰, effects: [{ pass_minutes: 60 }, { hp: 40 }, { signal: cutscene, arg: sleep }] }
+      - { label: 坐到晌午, when: { time: ['05:00', '11:00'] }, effects: [{ wait_until: '12:00' }, { hp: 60 }, { signal: cutscene, arg: sleep }] }
+      - { label: 坐到黃昏, when: { time: ['05:00', '16:20'] }, effects: [{ wait_until: '17:20' }, { hp: 80 }, { signal: cutscene, arg: sleep }] }
+      - { label: 坐到天黑, when: { time: ['16:20', '18:40'] }, effects: [{ wait_until: '19:40' }, { hp: 60 }, { signal: cutscene, arg: sleep }] }
+      - { label: 起身 }
+  rain: { speaker: —, lines: [ 雨水順著凳腳往下淌。坐著聽一會兒也行。 ], options: *wait }
+  night: { speaker: —, lines: [ 夜露重，石頭都是涼的。要睡還是去客棧。 ], options: *wait }

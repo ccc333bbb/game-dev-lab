@@ -1,0 +1,6 @@
+entries:
+  - { when: { quest: stove, stage: shared }, node: wiped }
+  - { node: sign }
+nodes:
+  sign: { speaker: —, lines: [ 「石匠村　翻過山梁就到」, 底下另有兩個字，是後來刻上去的：「勿來」。刀口很深，是石匠的手筆。 ] }
+  wiped: { speaker: —, lines: [ 木牌底下那兩個字，有人拿炭塗掉了一個。, 現在只剩一個「來」。 ] }

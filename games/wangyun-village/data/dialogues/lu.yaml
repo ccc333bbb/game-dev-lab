@@ -4,8 +4,9 @@ entries:
 nodes:
   meet:
     speaker: 陸聽雪
+    back: true
     lines:
-      - （白衣人背對著你，手搭在巨劍上。霧從她袖口流出來。）
+      - （白衣人背對著你，望著那把巨劍。霧從她袖口流出來。）
       - 又來一個。這回，穿的是誰的衣裳？
     options:
       - { label: 沈孤鴻的徒弟，沈雲歸, next: name }

@@ -15,7 +15,7 @@ links:
   - [exit, mid]
   - [mid, table]
 portals:
-  - { id: out, pos: [0, 3.1], r: 1.2, label: 出門, to: [village, farmer] }
+  - { id: out, pos: [0, 3.1], r: 1.8, verb: 離開, label: 老農家, to: [village, farmer], into: 0 }
 layout:
   style: farm
   props:

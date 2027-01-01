@@ -1,0 +1,8 @@
+entries:
+  - { when: { or: [{ quest: lion, stage: opened }, { and: [{ quest: lion, stage: unopened }, { or: [{ var: npc.shigan, value: home }, { var: global.ending, value: broken }] }] }] }, node: open }
+  - { when: { quest: lion, stage: unopened }, node: wait }
+  - { node: blind }
+nodes:
+  blind: { speaker: —, lines: [ 整面山壁，刻成了一頭獅子。鬃毛、爪子、牙，都有了。, 只有眼睛是空的。兩個圓，磨得很平。 ] }
+  wait: { speaker: —, lines: [ 眼睛還是兩個平平的圓。, 架子沒有拆。踩腳的那塊板，擦得很乾淨。 ] }
+  open: { speaker: —, lines: [ 牠睜著眼，看著街的那一頭。, 你順著牠的眼睛望過去。三十二道煙，一道也沒少。 ] }

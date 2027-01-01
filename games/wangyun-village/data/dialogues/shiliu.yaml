@@ -20,5 +20,12 @@ nodes:
       - { label: 你爹叫什麼？, next: father }
       - { label: 在這兒等我 }
   father: { lines: [ 石敢。他力氣很大，會刻獅子。, 你要是上山碰見他……你跟他說，我沒餓著。 ] }
-  wait: { lines: [ 你跟那個爺爺說了嗎？……他生氣了嗎？ ] }
-  friend: { lines: [ 後門真的沒上栓。鍋裡還有粥，溫的。, 你跟我爹說，獅子我也會刻了。刻得不像，像貓。 ] }
+  wait: { lines: [ 你跟那個爺爺說了嗎？……他生氣了嗎？ ], options: &grandpa [ { label: 你阿爺還在刻那頭獅子, ink: red, when: &news { and: [{ var: npc.shitou_met, value: true }, { not: { var: npc.shiliu_told, value: true } }] }, next: grandpa }, { label: （起身）, when: *news } ] }
+  friend: { lines: [ 後門真的沒上栓。鍋裡還有粥，溫的。, 你跟我爹說，獅子我也會刻了。刻得不像，像貓。 ], options: *grandpa }
+  grandpa:
+    lines: [ 阿爺？, （她站起來，又蹲下去。）他、他有沒有罵人？ ]
+    options:
+      - { label: 罵了。罵你爹不會補瓦, next: scold }
+      - { label: 沒有。他問你瘦了沒有, next: thin }
+  scold: { lines: [ （她笑了，眼淚跟著掉下來，拿手背抹掉。）, 那就是他。 ], onEnter: &told [ { set_var: npc.shiliu_told, value: true }, { xp: 20 } ] }
+  thin: { lines: [ （她把袖子往下拉了拉，蓋住手腕。）, ……你說沒有，對吧？ ], onEnter: *told }

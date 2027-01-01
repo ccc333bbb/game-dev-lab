@@ -11,6 +11,7 @@ nodes:
       - { label: 雲霧茶便宜些？, when: { and: [{ quest: tea, stage: active }, { not: { var: npc.haggled, value: true } }, { not: { has_item: cloud_tea } }] }, next: haggle }
       - { label: 你這扁擔，是老竹的吧, when: { and: [{ quest: tea, stage: active }, { quest: tea, stage: active }, { not: { var: npc.haggled, value: true } }, { not: { has_item: cloud_tea } }] }, next: praise }
       - { label: 山外頭有什麼消息, next: news }
+      - { label: 石匠村的灶，是有人點的, when: { and: [{ quest: stove, stage: [report, visit, tell, kept, shared] }, { not: { var: npc.peddler_rice, value: true } }] }, next: stoves }
       - { label: 再看看 }
   rain:
     lines: [ 這雨下的。茶葉要是潮了，我這半個月就白走了。 ]
@@ -37,6 +38,14 @@ nodes:
     lines:
       - 山那頭原本有個石匠村，三十來戶。去年霧下去了，今年我繞路過去看——
       - 灶是溫的，人沒了。
+      - 不信？村西那條路走到底，翻過山梁就是。
       - 你別這麼看我。我只賣貨，不編故事。
     onEnter: [ { set_var: npc.heard_stonetown, value: true } ]
+  stoves:
+    lines:
+      - 我就說灶是溫的吧！你們一個個的，都拿我當說書的。
+      - ……裡頭還有幾個人？
+      - （你比了兩根手指。他把擔子上的米袋挪了挪，半天沒說話。）
+      - 下回我繞過去，捎兩個人的米。錢就算了，算我聽了個好故事。
+    onEnter: [ { set_var: npc.peddler_rice, value: true }, { xp: 15 } ]
   after: { lines: [ 山路通了！往北能走三個縣。我這扁擔，總算有新地方去了。 ], options: [ { label: 看看擔子上的貨, effects: [{ signal: shop, arg: peddler }] }, { label: 一路順風 } ] }

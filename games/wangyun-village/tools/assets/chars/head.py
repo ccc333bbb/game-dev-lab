@@ -237,17 +237,32 @@ class Head:
         if kind == 'none': return out
         return out + getattr(s, 'fz', []) + s.flush()
     # ---------- 帽 ----------
-    def scarf(s, pal='accent', knot=True):
-        """包頭巾：貼著顱頂的布，髮際上一指寬，後腦打結垂兩角。"""
+    def scarf(s, pal='accent', knot=True, low=0):
+        """包頭巾：貼著顱頂的布，髮際上一指寬，後腦打結垂兩角。low：往額頭壓低多少（頭高的比例），老人家的包法。"""
         a = np.linspace(0, 360, 36, endpoint=False); rg = []
         for t in np.linspace(0, 1, 9):
             row = []
-            for x in a: az = x if x <= 180 else x - 360; y0 = max(s.hairline(az), s.eye[1] + .10 * s.H) + .012; d0 = s.az_dir(az, y0); d = d0 * (1 - t) + np.array([0, 1, -.12]) * t; row.append(s.surf(d, .013 + .003 * math.sin(math.radians(x) * 7 + t * 5) * (1 - t) + .008 * math.sin(math.pi * t) + (.004 if t < .13 else 0)))
+            for x in a: az = x if x <= 180 else x - 360; y0 = max(s.hairline(az) - low * s.H * max(0, 1 - abs(az) / 100), s.eye[1] + .10 * s.H) + .012; d0 = s.az_dir(az, y0); d = d0 * (1 - t) + np.array([0, 1, -.12]) * t; row.append(s.surf(d, .013 + .003 * math.sin(math.radians(x) * 7 + t * 5) * (1 - t) + .008 * math.sin(math.pi * t) + (.004 if t < .13 else 0)))
             rg.append(row)
         v, f = G.tube(np.array(rg)); out = [Part(v, f, None, pal, 'cloth', bone='head', name='scarf')]
         if knot:
             c = s.surf(np.array([0, .05, -1]), .016); v, f = sphere(10, 7); out.append(Part(v * [.018, .014, .014] + c, f, None, pal, 'cloth', bone='head'))
             for q in (-1, 1): p = np.array([c + np.array([q * .01 + q * t * .035, -.09 * t, -.012 * math.sin(t * 3)]) for t in np.linspace(0, 1, 6)]); v, f = G.ribbon(p, np.tile([q * .3, 0, -1.], (6, 1)), np.linspace(.018, .04, 6), .002); out.append(Part(v, f, None, pal, 'cloth', bone='head', sway=np.repeat(np.linspace(0, 1, 6), 5)))
+        return out
+    def blindfold(s, pal='under'):
+        """蒙眼布：橫過眼窩的一條布，繞到腦後打結垂兩端。布是繃直的，眼窩與鼻梁兩側不凹進去。"""
+        k = s.k; az = np.linspace(0, 360, 48, endpoint=False); T_ = np.linspace(-1, 1, 6); g = []
+        for t in T_:
+            row = []
+            for x in az: a = x if x <= 180 else x - 360; y = s.eye[1] + (.022 * t * float(np.interp(abs(a), [0, 60, 90, 180], [1, .9, .62, .8])) + float(np.interp(abs(a), [0, 42, 78, 108, 180], [0, .004, .040, .040, .012]))) * k; row.append(s.surf(s.az_dir(a, y), 0))
+            g.append(row)
+        g = np.array(g); d = g - s.C; r = np.linalg.norm(d[..., [0, 2]], axis=2); r = np.minimum(r, np.median([np.roll(r, i, 1) for i in range(-4, 5)], axis=0) + .002 * k) # 耳朵不算頭形
+        for _ in range(5): r = np.maximum(r, (np.roll(r, 2, 1) + np.roll(r, -2, 1)) / 2 * .999)
+        r = (r + np.roll(r, 1, 1) + np.roll(r, -1, 1)) / 3
+        q = np.degrees(np.arctan2(d[..., 0], d[..., 2])); lift = (.0055 + .0075 * np.clip((abs(q) - 55) / 30, 0, 1) + .0022 * (1 - T_[:, None] ** 2) + .0010 * np.sin(np.radians(q) * 9 + T_[:, None] * 3)) * k; a = np.arctan2(d[..., 0], d[..., 2])
+        g[..., 0] = s.C[0] + np.sin(a) * (r + lift); g[..., 2] = s.C[2] + np.cos(a) * (r + lift); v, f = G.tube(g); f = [z if np.dot(np.cross(v[z[1]] - v[z[0]], v[z[2]] - v[z[0]]), v[z[0]] - s.C) > 0 else z[::-1] for z in f]; out = [Part(v, f, None, pal, 'cloth', bone='head', name='blind')]
+        c = g[2, 24] + np.array([0, 0, -.004]); v, f = sphere(10, 7); out.append(Part(v * [.017, .013, .012] + c, f, None, pal, 'cloth', bone='head'))
+        for z in (-1, 1): p = np.array([c + np.array([z * .008 + z * t * .040, -.15 * t, -.010 * math.sin(t * 3)]) for t in np.linspace(0, 1, 7)]); v, f = G.ribbon(p, np.tile([z * .3, 0, -1.], (7, 1)), np.linspace(.016, .030, 7), .002); out.append(Part(v, f, None, pal, 'cloth', bone='head', sway=np.repeat(np.linspace(0, 1, 7), 5)))
         return out
     def cap_hat(s, pal='hat'): # 東坡巾式方帽
         c = s.surf(np.array([0, 1, -.1]), 0); y0 = s.eye[1] + .19 * s.H; m = 32; a = np.linspace(0, 2 * np.pi, m, endpoint=False); rg = []; sq = lambda p, r: np.stack([np.sin(a) * r / np.maximum(abs(np.sin(a)) ** p + abs(np.cos(a)) ** p, .01) ** (1 / p), np.cos(a) * r / np.maximum(abs(np.sin(a)) ** p + abs(np.cos(a)) ** p, .01) ** (1 / p)], 1)

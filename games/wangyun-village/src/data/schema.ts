@@ -180,6 +180,7 @@ export type Quest = z.infer<typeof Quest>;
 export const DialogueNode = z.strictObject({
   speaker: z.string().optional(),          // 省略 = 對話者；'—' = 旁白
   lines: z.array(z.string()).min(1),
+  back: z.boolean().optional(),            // 開頭的旁白說完、真的開口之前，人不轉過來
   onEnter: z.array(Effect).optional(),
   options: z.array(z.strictObject({
     label: z.string(),
@@ -205,7 +206,8 @@ export const Npc = z.strictObject({
   dialogue: id.optional(),
   look: z.record(z.string(), z.any()),
   speed: z.number(),
-  barks: z.array(z.strictObject({ when: Condition.optional(), text: z.string() })).default([]),
+  /** 路過時說的一句；must 是有事要告訴玩家，先說這句。 */
+  barks: z.array(z.strictObject({ when: Condition.optional(), must: z.boolean().optional(), text: z.string() })).default([]),
   schedule: z.array(z.strictObject({ at: hhmm, place: id, act: z.string() })).min(1),
   rain: z.strictObject({ place: id, act: z.string() }).optional(),   // 下雨時改去哪
   when: Condition.optional(),                                       // 不成立則不在場
@@ -239,13 +241,13 @@ export type Ending = z.infer<typeof Ending>;
 
 // ---------- 區域 ----------
 export const Collider = z.union([
-  z.strictObject({ box: z.tuple([z.number(), z.number(), z.number(), z.number()]), rot: z.number().optional(), h: z.number().optional() }), // cx cz w d
-  z.strictObject({ circle: z.tuple([z.number(), z.number(), z.number()]), h: z.number().optional() }),
+  z.strictObject({ box: z.tuple([z.number(), z.number(), z.number(), z.number()]), rot: z.number().optional(), h: z.number().optional(), wall: z.boolean().optional() }), // cx cz w d；wall 是鏡頭穿不過的實牆
+  z.strictObject({ circle: z.tuple([z.number(), z.number(), z.number()]), h: z.number().optional(), wall: z.boolean().optional() }),
 ]);
 export type Collider = z.infer<typeof Collider>;
 export const Zone = z.strictObject({
   name: z.string(),
-  kind: z.enum(['village', 'trail', 'arena', 'interior']),
+  kind: z.enum(['village', 'trail', 'arena', 'mason', 'interior']),
   sub: z.string().optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]), // x0 z0 x1 z1
   size: z.tuple([z.number(), z.number()]).optional(),
@@ -255,11 +257,11 @@ export const Zone = z.strictObject({
   spawns: z.record(id, z.strictObject({ pos: vec2, face: z.number() })),
   places: z.record(id, z.strictObject({ pos: vec2, face: z.number().default(0), y: z.number().optional(), seat: z.boolean().optional() })).default({}),
   links: z.array(z.tuple([id, id])).default([]),            // 路網（給村民走）
-  portals: z.array(z.strictObject({ id, pos: vec2, r: z.number(), label: z.string(), to: z.tuple([id, id]), auto: z.boolean().default(false), when: Condition.optional(), locked: z.string().optional() })).default([]),
+  portals: z.array(z.strictObject({ id, pos: vec2, r: z.number(), /** 提示寫成「動詞　去處」 */ verb: z.string().default('進入'), label: z.string(), to: z.tuple([id, id]), auto: z.boolean().default(false), /** 橫在路上的出入口：從 pos 往兩邊各伸這麼多，走近這條線就算到了，貼著路邊也繞不過去 */ span: vec2.optional(), /** 門洞或樓梯：朝這個方向（弧度，0 為南）走進去就過去，不必按鍵 */ into: z.number().optional(), when: Condition.optional(), locked: z.string().optional(), /** 還過不去時擋在路上的霧牆：中心 x、z、寬，以及路往哪個方向去（弧度，0 為南） */ veil: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional() })).default([]),
   colliders: z.array(Collider).default([]),
   enemies: z.array(z.strictObject({ id, kind: id, pos: vec2, face: z.number().default(0), when: Condition.optional(), respawn: z.number().optional(), group: z.string().optional() })).default([]),
   pickups: z.array(z.strictObject({ id, pos: vec2, label: z.string(), look: z.string(), effects: z.array(Effect), when: Condition.optional(), respawnHours: z.number().optional() })).default([]),
-  inspects: z.array(z.strictObject({ id, pos: vec2, r: z.number().default(1.6), label: z.string(), dialogue: id, when: Condition.optional() })).default([]),
+  inspects: z.array(z.strictObject({ id, pos: vec2, r: z.number().default(1.6), label: z.string(), verb: z.string().default('察看'), dialogue: id, when: Condition.optional() })).default([]),
   seal: z.strictObject({ x: vec2, z: z.number(), when: Condition }).optional(), // 進到裡面後封住的退路（頭目戰）：x 兩端、z 位置
   shots: z.record(z.string(), z.strictObject({ eye: z.tuple([z.number(), z.number(), z.number()]), look: z.tuple([z.number(), z.number(), z.number()]), fov: z.number().optional(), player: z.tuple([z.number(), z.number(), z.number()]).optional() })).default({}),
   layout: z.record(z.string(), z.any()).default({}),        // 建築/道具擺放，渲染層與碰撞層共用

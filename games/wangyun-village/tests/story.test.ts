@@ -1,10 +1,13 @@
-import { Battle } from '../src/sim/battle.ts';
+import { Battle, NO_INPUT } from '../src/sim/battle.ts';
 import { spaceOf } from '../src/sim/layout.ts';
 import { goalsOn } from '../src/sim/goals.ts';
+import { DialogueRunner } from '../src/sim/dialogue.ts';
 import { describe, expect, it } from 'vitest';
 import { GameCore } from '../src/sim/core.ts';
 import { stateHash } from '../src/sim/state.ts';
+import { rainWindow, toMin } from '../src/sim/clock.ts';
 import { npcPose } from '../src/sim/schedule.ts';
+import { evalCondition } from '../src/sim/dsl.ts';
 import { baseStats } from '../src/sim/stats.ts';
 import { DATA, newGame, talk } from './helpers.ts';
 
@@ -84,17 +87,31 @@ describe('支線：每條至少兩種結果', () => {
     const d = newGame(); talk(d, 'fubo', ['臉色', '替您找'], 'fubo'); expect(where(d, 'shiliu')).toBeNull(); d.dispatch({ type: 'time', m: 14 * 60 }); expect(where(d, 'shiliu')).not.toBeNull(); talk(d, 'shiliu', ['還來', '在這兒'], 'shiliu'); talk(d, 'fubo', ['逃來的'], 'fubo'); expect(quest(d, 'thief')).toBe('reported'); expect(where(d, 'shiliu')).toBeNull();
   });
   it('雨天柳樹下的聽雨劍只拿得到一次，平日什麼也沒有', () => {
-    const c = newGame(); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBeUndefined(); c.dispatch({ type: 'time', m: 8 * 60 + 30 }); talk(c, 'obj_willow'); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBe(1);
+    const c = newGame(); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBeUndefined(); c.dispatch({ type: 'time', m: rainWindow(1)![0] + 30 - c.state.clock }); talk(c, 'obj_willow'); talk(c, 'obj_willow'); expect(c.state.inventory.tingyu).toBe(1);
   });
 });
 
 describe('地圖朱印', () => {
   const at = (stage: string, map: string, more: Record<string, string> = {}) => { const c = newGame(); c.state.quests = { main: stage, ...more }; return goalsOn(DATA, c.state, map); };
   it('每個進行中的階段，寫了去處的都找得到位置', () => { for (const [q, d] of Object.entries(DATA.quests)) for (const [s, v] of Object.entries(d.stages)) if (!v.end && v.at.length) { const c = newGame(); c.state.quests = { [q]: s }; expect(goalsOn(DATA, c.state, 'village').length, `${q}.${s}`).toBeGreaterThan(0); } });
-  it('去處在別張圖時，指向通往那裡的門；在這張圖就指本人', () => { const door = DATA.zones.village!.portals.find(p => p.id === 'd_inn1')!; expect(at('arrive', 'village')[0]).toMatchObject({ x: door.pos[0], z: door.pos[1], main: true }); const up = DATA.zones.village!.portals.find(p => p.id === 'd_trail')!; expect(at('tomb', 'village')[0]).toMatchObject({ x: up.pos[0], z: up.pos[1] }); });
+  it('第一個目標跟著掌櫃本人走：清早他在門口掃地，七點後在櫃台', () => {
+    const c = newGame(), go = (map: string) => goalsOn(DATA, c.state, map).find(g => g.quest === 'main')!, z = DATA.zones, near = (g: { x: number; z: number }, p: readonly [number, number], d = 0.1) => expect(Math.hypot(g.x - p[0], g.z - p[1])).toBeLessThan(d), door = z.village!.portals.find(p => p.id === 'd_inn1')!;
+    near(go('village'), z.village!.places.inn_front!.pos); near(go('village'), door.pos, 4); near(go('inn1'), z.inn1!.portals.find(p => p.to[0] === 'village')!.pos); // 太早進門：箭頭指回門口，屋裡的人也會說一聲
+    const told = () => ['chess', 'gu'].filter(id => DATA.npcs[id]!.barks.find(b => b.must && evalCondition(b.when, c.state))?.text.includes('掌櫃')); expect(told()).toEqual(['chess', 'gu']);
+    c.dispatch({ type: 'time', m: toMin('07:30') - c.state.clock }); near(go('village'), door.pos); near(go('inn1'), z.inn1!.places.counter!.pos); expect(told()).toEqual([]);
+  });
+  it('去處在別張圖時，指向通往那裡的門', () => { const up = DATA.zones.village!.portals.find(p => p.id === 'd_trail')!; expect(at('tomb', 'village')[0]).toMatchObject({ x: up.pos[0], z: up.pos[1] }); });
   it('問過的人不再標', () => { const c = newGame(); c.state.quests = { main: 'ask' }; const n = goalsOn(DATA, c.state, 'village').length; c.state.vars.npc.water_fog = true; expect(goalsOn(DATA, c.state, 'village').length).toBe(n - 1); });
 });
 
+describe('背對著人開口', () => {
+  it('守劍人與橋上的顧長亭：旁白時不轉身，說出第一句話才轉過來', () => {
+    const c = newGame(); c.state.quests.main = 'tomb'; const lu = new DialogueRunner(c, 'lu', 'lu'); lu.start(); expect(lu.view()).toMatchObject({ aside: true }); lu.advance(); expect(lu.view()).toMatchObject({ aside: false });
+    c.state.quests.main = 'night'; c.state.clock = toMin('21:00'); const gu = new DialogueRunner(c, 'gu', 'gu'); gu.start(); expect(gu.nodeId).toBe('bridge'); expect(gu.view()!.aside).toBe(true); gu.advance(); expect(gu.view()!.aside).toBe(false);
+    for (const [k, d] of Object.entries(DATA.dialogues)) for (const [n, q] of Object.entries(d.nodes)) if (q.back) expect(q.lines[0], `${k}:${n} 標了 back，第一句就要是旁白`).toMatch(/^（.*）$/);
+  });
+  it('守劍人站著等的時候望著巨劍，不是看著上來的路', () => { const c = newGame(); c.state.quests.main = 'tomb'; const p = npcPose(DATA, 'lu', c.state)!, gate = DATA.zones.arena!.spawns.gate!.pos; expect(Math.cos(p.face - Math.atan2(gate[0] - p.x, gate[1] - p.z))).toBeLessThan(-0.95); });
+});
 describe('頭目戰封路', () => {
   it('進到劍塚裡面才封；封上後退不下階梯，頭目倒下就解開', () => {
     const c = newGame(); c.state.zone = 'arena'; c.state.pos = [0, 22]; c.state.quests.main = 'tomb'; Object.assign(c.state.vars.global, { boss_ready: true, boss_active: true });
@@ -102,5 +119,10 @@ describe('頭目戰封路', () => {
     b.step(idle); expect(b.sealed).toBe(false); expect(b.player.z).toBeGreaterThan(seal.z);
     b.player.z = seal.z - 2; b.step(idle); expect(b.sealed).toBe(true); b.player.z = seal.z + 1; b.step(idle); expect(b.player.z).toBeLessThanOrEqual(seal.z);
     c.state.vars.global.boss_active = false; b.player.z = seal.z + 1; b.step(idle); expect(b.sealed).toBe(false); expect(b.player.z).toBeGreaterThan(seal.z);
+  });
+  it('倒下之後再戰：走近了才開打，一開打就跟第一次一樣封住', () => {
+    const c = newGame(); c.state.zone = 'arena'; c.state.quests.main = 'tomb'; Object.assign(c.state.vars.global, { boss_ready: true, boss_active: true }); c.dispatch({ type: 'hurt', amount: 9999, by: 'lu' }); c.dispatch({ type: 'revive', zone: 'arena', spawn: 'gate' });
+    const b = new Battle(c, { zone: 'arena', space: spaceOf('arena', DATA.zones.arena!), seed: 3 }), g = c.state.vars.global; for (let i = 0; i < 300; i++) b.step(NO_INPUT); expect([g.boss_active, b.inCombat, b.sealed]).toEqual([false, false, false]);
+    b.player.x = 0; b.player.z = 3; for (let i = 0; i < 90; i++) { c.state.hp = c.stats.hp; b.step(NO_INPUT); } expect([g.boss_active, b.inCombat, b.sealed]).toEqual([true, true, true]);
   });
 });
