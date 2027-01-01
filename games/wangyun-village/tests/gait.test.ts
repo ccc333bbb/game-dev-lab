@@ -1,10 +1,11 @@
 // 看每項量測：npm test -- tests/gait.test.ts --silent=false
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { Texture, Vector3 } from 'three';
+import { Quaternion, Texture, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Human, type CharLib } from '../src/render/actors.ts';
+import { nearestLog } from '../src/render/drape.ts';
 import { AnimLib } from '../src/render/anim.ts';
 import { heldMaterial } from '../src/render/held.ts';
 import { DT, paceOf } from '../src/sim/battle.ts';
@@ -33,12 +34,13 @@ async function measure(id: string, speed: number, face = 0, armed = false) {
   const x = (bone: string) => pos(bone).sub(body.root.position).dot(side) * 100;
   const turn = (joint: string) => pos(joint + '_l').sub(pos(joint + '_r')).dot(forward);
   const pelvis: number[] = [], head: number[] = [], feet: Vector3[][] = [];
-  let cycles = 0, opposite = 0;
+  let cycles = 0, opposite = 0, steps = 0;
   for (let i = 0; i < 120; i++) {
     const d = { x: vx * i * DT, y: 0, z: vz * i * DT, vx, vz, face };
     const last = h.gait.ph;
     if (id === 'hero') h.fight(player, d, DT, () => 0, armed);
     else h.live(d, 'idle', DT, () => 0);
+    if (h.gait.landed) steps++;
     cycles += (h.gait.ph - last + 1) % 1;
     pelvis.push(x('pelvis'));
     head.push(x('head'));
@@ -52,7 +54,7 @@ async function measure(id: string, speed: number, face = 0, armed = false) {
     if (Math.max(a.y, b.y) < lo) slide.push(Math.hypot(a.x - b.x, a.z - b.z) / DT);
   }
   const hip = range(pelvis), hz = cycles / (feet.length * DT);
-  return { id, speed, face, armed, hip, pct: hip / body.height, head: range(head), hz, opposite: opposite / feet.length, slide: slide.sort((a, b) => a - b)[slide.length >> 1] };
+  return { id, speed, face, armed, hip, steps, pct: hip / body.height, head: range(head), hz, opposite: opposite / feet.length, slide: slide.sort((a, b) => a - b)[slide.length >> 1] };
 }
 
 it('跑姿與走跑混合時頭部不甩動，保留骨盆橫移、肩髖反轉與落腳', async () => {
@@ -60,7 +62,7 @@ it('跑姿與走跑混合時頭部不甩動，保留骨盆橫移、肩髖反轉�
   const diagonal = await measure('hero', run.speed, Math.PI / 4), sword = await measure('hero', run.speed, 0, true);
   const blend = await Promise.all([2, 2.4, 2.8, 3.2].map(v => measure('hero', v)));
   const villagers = await Promise.all(['girl', 'fubo', 'wang'].map(id => measure(id, 1.35)));
-  const rows = [walk, run, diagonal, sword, ...blend, ...villagers];
+  const rows = [walk, run, diagonal, sword, ...blend, ...villagers, await measure('shiliu', 1.6)];
   console.table(rows.map(r => ({
     角色: r.id, 秒速: r.speed, 角度: Math.round(r.face * 180 / Math.PI), 持劍: r.armed,
     骨盆cm: +r.hip.toFixed(2), 身高百分比: +r.pct.toFixed(2), 頭部cm: +r.head.toFixed(2),
@@ -72,8 +74,81 @@ it('跑姿與走跑混合時頭部不甩動，保留骨盆橫移、肩髖反轉�
   expect(run.hip).toBeLessThan(walk.hip);
   expect(diagonal.hip).toBeCloseTo(run.hip);
   expect(run.opposite).toBeGreaterThan(0.8);
+  for (const row of [...blend, run, diagonal, sword]) {
+    expect(row.hz).toBeGreaterThan(1.28);
+    expect(row.hz).toBeLessThan(1.7);
+    expect(Math.abs(row.steps - 4 * row.hz)).toBeLessThan(1);
+  }
   for (const row of rows) {
+    expect(row.hip).toBeLessThan(5.5);
     expect(row.head, JSON.stringify(row)).toBeLessThan(9);
     expect(row.slide, JSON.stringify(row)).toBeLessThan(0.07);
   }
+});
+
+const still = { x: 0, y: 0, z: 0, vx: 0, vz: 0, face: 0 };
+
+it('大角度轉向先頭後肩再轉髖，髮尾落後髮根。重置與出招不殘留轉向', async () => {
+  const h = new Human(chars, 'hero', await gltf.parseAsync(asset('hero.glb'), ''));
+  const b = h.body;
+  b.turn = true;
+  b.breath = 0;
+  const bones = ['head', 'spine_03', 'pelvis', 'tail_0', 'tail_3'];
+  const sample = () => bones.map(n => b.by.get(n)!.getWorldQuaternion(new Quaternion()));
+  b.apply(DT, null);
+  const before = sample();
+  b.root.rotation.y = Math.PI / 2;
+  b.apply(DT, null);
+  const [head, shoulders, hips, tie, tip] = sample().map((q, i) => q.angleTo(before[i]!));
+  expect(head).toBeGreaterThan(shoulders! + 0.3);
+  expect(shoulders).toBeGreaterThan(hips! + 0.3);
+  expect(tie).toBeGreaterThan(tip! + 0.15);
+  for (const reset of ['attack', 'teleport']) {
+    b.turn = reset !== 'attack';
+    if (b.turn) b.teleport();
+    b.root.rotation.y = 0;
+    b.apply(DT, null);
+    expect(sample()[2]!.angleTo(before[2]!)).toBeLessThan(0.005);
+  }
+});
+
+it('刻石一整個循環中鑿柄穿過握孔，鑿尖隨石面下移', async () => {
+  const h = new Human(chars, 'hero', await gltf.parseAsync(asset('hero.glb'), ''));
+  h.time = 0;
+  h.body.cloth = false;
+  const pos = (bone: string) => new Vector3().setFromMatrixPosition(h.body.by.get(bone)!.matrixWorld);
+  const heights: number[] = [];
+  for (let i = 0; i < 68; i++) {
+    h.live(still, 'carve', DT, null);
+    const tool = h.held.get('tool')!;
+    const grip = new Vector3();
+    for (const finger of ['middle', 'ring']) for (const n of [1, 3]) grip.addScaledVector(pos(finger + '_0' + n + '_r'), 0.25);
+    tool.worldToLocal(grip);
+    expect(Math.hypot(grip.x, grip.z)).toBeLessThan(0.005);
+    expect(Math.abs(grip.y)).toBeLessThan(0.075);
+    heights.push(tool.localToWorld(new Vector3(0, -0.17, 0)).y);
+  }
+  expect(range(heights)).toBeCloseTo(0.07, 2);
+});
+
+it('石敢守營持刀、交談收刀、回村打石時只握錘', async () => {
+  const h = new Human(chars, 'shigan', await gltf.parseAsync(asset('shigan.glb'), ''));
+  const dao = h.hand('bigdao')!;
+  for (const act of ['guard', 'talk', 'hammer', 'guard']) {
+    h.live(still, act, DT, null);
+    expect(dao.visible).toBe(act === 'guard');
+    expect(h.held.has('tool')).toBe(act === 'hammer');
+  }
+});
+
+it('衣襬退讓按倒木旋轉、長度與所在高度，離開後解除', () => {
+  const props = [{ k: 'log', x: 3, z: 1, rot: Math.PI / 2, l: 3, s: 1.2, y: 0.4 }];
+  const v = new Vector4();
+  nearestLog(props, () => 1, 3.5, -1, v);
+  expect(v.x).toBeCloseTo(3);
+  expect(v.z).toBeCloseTo(-0.8);
+  expect(v.y).toBeCloseTo(1.64);
+  expect(v.w).toBeGreaterThan(0.24);
+  nearestLog(props, () => 1, 1.6, 1, v);
+  expect(v.w).toBe(0);
 });
