@@ -17,7 +17,7 @@ import type { Spot } from '../audio.ts';
 import type { Doll } from './doll.ts';
 import type { Gfx } from './gfx.ts';
 import { pickupMesh } from './pickups.ts';
-import { seeUpdate } from './see.ts';
+import { SIDE_CUT, seeUpdate, wallCut } from './see.ts';
 import { U } from './shared.ts';
 import { COLD_C, GOLD, INK, RED, SPARK, Vfx, WIND_C } from './vfx.ts';
 import type { Lamp } from './arch.ts';
@@ -87,8 +87,17 @@ export class Director {
     if (this.rig.mode === 'talk' && this.rig.talk && o.talking) for (const [v, id] of [[this.rig.talk.a, 'player'], [this.rig.talk.b, o.talking]] as const) { const d = this.headOf(id)?.sub(v), l = d?.length() ?? 0; if (d && l > 0.06) v.addScaledVector(d, (1 - 0.06 / l) * (1 - Math.exp(-dt * 6))); } /* 開口時會直起身、轉過來：對話鏡頭跟著頭走，六公分以內的晃動不理 */
     const lock = o.lock && b?.find(o.lock) ? this.at(o.lock, 0, new THREE.Vector3()) : null; this.rig.update(dt, this.heroPos, this.heroVel, { lock, space: v.space, ground: G, zone, fight, auto: o.auto, height: H.body.height }); const c = this.gfx.camera, follow = this.rig.mode === 'follow'; if (follow) { const near = c.position.distanceTo(this.tmp.copy(this.heroPos).setY(hy + 1.3)); H.body.root.visible = this.showHero && near > 0.45; H.body.cm.dis.value = near < 1.3 ? -3 : 0; } else H.body.cm.dis.value = 0;
     // 擋在鏡頭與主角之間的道具淡出；室內鏡頭退到牆外時，那面牆讓開
-    if (v.pit) v.pit.visible = follow && c.position.y < G(c.position.x, c.position.z) - 0.02;
-    U.uSeeK.value = follow ? 1 : 0; if (follow) seeUpdate(v.see, c.position, this.heroPos, cut ? 1 : dt); v.flora.veil(c.position, this.heroPos, cut ? 1 : dt, follow); if (v.indoor) { const [x0, z0, x1, z1] = zone.bounds, g = (q: number) => (follow ? Math.max(0, Math.min(1, (q - 0.2) / 0.15)) : 0) /* 牆面在界線外 0.35 米：鏡頭穿出去的那一刻才讓開 */, e = c.position; U.uRoom.value.set(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05); U.uCut.value.set(g(x0 - e.x), g(z0 - e.z), g(e.x - x1), g(e.z - z1)); }
+    U.uSeeK.value = follow ? 1 : 0; if (follow) seeUpdate(v.see, c.position, this.heroPos, cut ? 1 : dt);
+    // 淡去砌石下方的土埂時，仍要看得到腳下的土面。
+    if (v.pit) v.pit.visible = follow && (c.position.y < G(c.position.x, c.position.z) - 0.02 ||
+      (zone.kind === 'mason' && U.uSeeB.value.some((b, i) => i < U.uSeeN.value && b.z > 1.5 && b.w > 0.01)));
+    v.flora.veil(c.position, this.heroPos, cut ? 1 : dt, follow);
+    if (v.indoor) {
+      const [x0, z0, x1, z1] = zone.bounds, e = c.position, q = U.uCut.value;
+      const g = (over: number, last: number) => follow ? wallCut(over, cut ? 0 : last, cut ? 1 : dt) : 0;
+      U.uRoom.value.set(x0 - SIDE_CUT, z0 - 0.05, x1 + SIDE_CUT, z1 + 0.05);
+      q.set(g(x0 - e.x, q.x), g(z0 - e.z, q.y), g(e.x - x1, q.z), g(e.z - z1, q.w));
+    }
     { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) this.gfx.focus = c.position.distanceTo(T); this.gfx.dof += ((T ? 1 : 0) - this.gfx.dof) * Math.min(1, dt * 5); }
     const foc = this.rig.mode === 'follow' || this.rig.mode === 'talk' ? this.heroPos : c.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(11).add(c.position); if (foc !== this.heroPos) foc.y = G(foc.x, foc.z); // 過場鏡頭離主角很遠：草木跟著鏡頭長，不跟主角
     v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.75 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.75 * this.rig.talkSide; this.key.y = f.y + 0.42; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5); /* 交手時四周略暗，決勝的那一刻再收緊；收得快、放得慢 */ { const G_ = this.gfx, k = (this.hushT -= dt) > 0 ? this.hushK : fight ? 0.16 : 0; G_.hush += (k - G_.hush) * (1 - Math.exp(-dt * (k > G_.hush ? 14 : 3.5))); }
@@ -145,8 +154,17 @@ export class Director {
       n.h.body.setLod(dist > this.gfx.spec.lod * 0.62); n.h.body.cloth = dist < 13; const near = dist < 4.2; n.h.body.look = (near || talk) && !back ? this.hero.head(new THREE.Vector3()) : null; n.h.talking = talk && !back && !o.heroTalk; const mv = p.moving && !talk; { const f = this.rig.mode === 'follow', nr = f ? this.gfx.camera.position.distanceTo(this.tmp.set(n.x, y + 1.1, n.z)) : 9; n.veil += ((f ? this.between(n.x, n.z) : 0) - n.veil) * Math.min(1, dt * 8); n.h.body.cm.dis.value = n.veil > 0.02 || nr < 2.6 ? -1 - n.veil * 0.78 : 0; n.h.bare(nr < 1.2 || n.veil > 0.5, () => n.h.live({ x: n.x, y, z: n.z, face: n.face, vx: mv ? n.vx : 0, vz: mv ? n.vz : 0 }, talk && !back && !['sit', 'read'].includes(p.act) ? 'talk' : actAt(p.act, p.place), dt, seat ? null : G, seat ? SEAT_Y : 0)); }
     }
   }
-  /** 這個位置的人擋住主角多少（0..1）：站在鏡頭與主角的連線上，又不是緊挨著主角。 */
-  private between(x: number, z: number): number { const e = this.gfx.camera.position, dx = this.heroPos.x - e.x, dz = this.heroPos.z - e.z, l2 = dx * dx + dz * dz; if (l2 < 0.5) return 0; const t = ((x - e.x) * dx + (z - e.z) * dz) / l2; if (t < 0.02 || t > 0.9) return 0; const d = Math.hypot(x - e.x - dx * t, z - e.z - dz * t); return Math.max(0, Math.min(1, (0.78 - d) / 0.3)); }
+  /** 站在鏡頭與主角連線上的人淡出。櫃檯後兩人距離很近，依身前的實際距離判定。 */
+  private between(x: number, z: number): number {
+    const e = this.gfx.camera.position, dx = e.x - this.heroPos.x, dz = e.z - this.heroPos.z, len = Math.hypot(dx, dz);
+    if (len < 0.7) return 0;
+    const a = x - this.heroPos.x, b = z - this.heroPos.z;
+    const front = (a * dx + b * dz) / len, side = Math.abs(a * dz - b * dx) / len;
+    if (front >= len * 0.98 || front <= 0.04) return 0;
+    // 貼身擦過的人只有與主角真正重疊才讓，走在兩旁仍看得見。
+    const width = 0.42 + 0.36 * Math.min(1, front / 0.55);
+    return Math.min(1, (front - 0.04) / 0.12) * Math.max(0, Math.min(1, (width - side) / 0.3));
+  }
   // ---------- 結局的演出 ----------
   private cast: { h: Human; f: Figure; x: number; z: number }[] | null = null; /** 霧散 */ clear = false; /** 結局「看清山的樣子」：遠山抬高幾倍，0＝照區域設定。 */ peaks = 0;
   /** 擺上這一頁的人物；null 表示照平日作息。 */

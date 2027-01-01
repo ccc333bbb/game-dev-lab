@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { layoutOf } from '../src/sim/layout.ts';
 import { DATA } from './helpers.ts';
 import { newOut } from '../src/render/arch.ts';
 import { OUTSIDE } from '../src/render/camera.ts';
 import { Kit, FLAG_LINING } from '../src/render/kit.ts';
+import { PROPS, type Ctx } from '../src/render/props.ts';
+import { SIDE_CUT, wallCut } from '../src/render/see.ts';
 import { interior } from '../src/render/rooms.ts';
 
 describe('室內貼牆退鏡', () => {
+  it('側牆退去時，切線要在客棧酒甕外、柱腳內', () => {
+    const z = DATA.zones.inn1!, k = new Kit();
+    layoutOf('inn1', z).props.forEach((p, i) => {
+      if (p.k === 'jar') k.in(p.x, 0, p.z, p.rot ?? 0, () => PROPS.jar!(k, {} as Ctx, p, i), 0, 0, p.s ?? 1);
+    });
+    expect(k.n).toBeGreaterThan(0);
+    for (let i = 0; i < k.n; i++) expect(Math.abs(k.pos[i * 3]!)).toBeLessThan(z.bounds[2] + SIDE_CUT);
+    expect(SIDE_CUT).toBeLessThan(0.35 - 0.21);
+  });
+  it('鏡頭停在淡出的任一位置，不會留下半透明網點', () => {
+    for (const start of [0, 0.5, 1]) for (let over = 0; over <= 0.35; over += 0.01) {
+      let q = start;
+      for (let i = 0; i < 15; i++) q = wallCut(over, q, 1 / 120);
+      expect([0, 1]).toContain(q);
+      if (over > 0.2) expect(q).toBe(1);
+      if (over < 0.16) expect(q).toBe(0);
+    }
+  });
   for (const [id, zone] of Object.entries(DATA.zones)) {
     if (zone.kind !== 'interior') continue;
     it(id + ' 四角退到最遠，斜視時每一道視線都落在房殼裡', () => {

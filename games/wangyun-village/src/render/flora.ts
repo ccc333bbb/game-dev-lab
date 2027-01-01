@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Zone } from '../data/schema.ts';
 import type { Plant, ZoneLayout } from '../sim/layout.ts';
-import { fbm } from '../sim/terrain.ts';
+import { fbm, MASON } from '../sim/terrain.ts';
 import { LAYER } from './layers.ts';
 import { patch, U } from './shared.ts';
 import { TILE_PARS } from './tilemat.ts';
@@ -12,7 +12,18 @@ import type { TierSpec } from './gfx.ts';
 
 const WINDV = (k: string) => `{ vec4 o_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n o_=instanceMatrix*o_;\n#endif\n vec3 w_=(modelMatrix*o_).xyz; vec3 q_=windAt(w_,${k});\n#ifdef USE_INSTANCING\n q_=transpose(mat3(instanceMatrix))*q_/dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz);\n#endif\n transformed+=q_; }`;
 /** 鏡頭到主角之間、以及貼近鏡頭的枝葉以網點溶掉，不擋視線。 */
-const FADE = `if(uHero.y>-50.){ vec3 e=cameraPosition, h=uHero+vec3(0.,1.05,0.), s=h-e; float L=length(s), t=clamp(dot(vW-e,s)/(L*L),0.,1.); float d=length(vW-(e+s*t)), r=mix(1.5,.95,t); float f=1.-smoothstep(r*.55,r,d)*1.; f=max(f*step(t,.93),1.-smoothstep(.9,2.1,length(vW-e))); float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); diffuseColor.a*=clamp(1.-f+(g-.5)*.24*step(.01,f),0.,1.); if(diffuseColor.a<.03) discard; }`; // 靠覆蓋率抗鋸齒分級淡出，網點只留四分之一強度
+const FADE = /* glsl */`if(uHero.y>-50.){
+  vec3 e=cameraPosition, s=uHero+vec3(0.,1.05,0.)-e;
+  float t=clamp(dot(vW-e,s)/max(.001,dot(s,s)),0.,1.);
+  // 草坡上葉叢可能比人還高。往下多讓到膝蓋，越過主角後的草和樹仍保持完整。
+  vec3 o=vW-(e+s*t); o.y*=o.y<0.?.66:1.;
+  float r=mix(1.5,.95,t), f=(1.-smoothstep(r*.56,r,length(o)))*(1.-smoothstep(.93,1.,t));
+  f=max(f,1.-smoothstep(.9,2.1,length(vW-e)));
+  // 無 MSAA 時透明度不會減少覆蓋的像素。完全擋住的部分必須確實丟棄。
+  float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  if(f>.5+.49*g) discard;
+  diffuseColor.a*=1.-f;
+}`;
 /** 葉片面剛好側對鏡頭時會變成一條亮線：漸漸溶掉，讓前後的葉團接上。 */
 const EDGE = `{ vec3 gx=cross(dFdx(vW),dFdy(vW)); float el=abs(dot(normalize(gx+1e-9),normalize(cameraPosition-vW))); float ef=smoothstep(.06,.34,el); float eg=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); diffuseColor.a*=clamp(ef*1.15+(eg-.5)*.22*step(ef,.98),0.,1.); if(diffuseColor.a<.03) discard; }`;
 /** 竹子不擋路：主角走進去，竿子連葉往兩旁彎開，離開就彈回來。aBend 只有竹子的網格才有，其他樹讀到 0。 */
@@ -26,7 +37,7 @@ export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
   const mk = (grass: boolean) => patch(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.78, side: THREE.DoubleSide, vertexColors: true, alphaToCoverage: true }), {
     key: 'leaf' + grass, uniforms: { tNl: { value: nmap }, uWet: U.uWet, uHero: U.uHero, uFoes: U.uFoes }, vPars: `uniform vec3 uHero; uniform vec4 uFoes[6]; varying float vH; ${grass ? '' : 'attribute float aBend;'}`, vMain: `vH=position.y; ${sway} ${grass ? push : BEND}`,
     fPars: 'uniform sampler2D tNl; uniform float uWet; uniform vec3 uHero; varying float vH; float lAo; float lDap=1.,lSun=1.;',
-    fMap: `{ vec2 ts=vec2(textureSize(map,0)); vec2 dx=dFdx(vMapUv*ts),dy=dFdy(vMapUv*ts); float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=diffuseColor.a*(1.+mip*.28); ${grass ? '' : '{ float fr=clamp(mip-.9,0.,1.6)/1.6, lv=clamp(8.4-mip,3.6,7.4), f0=exp2(floor(lv)), n1=mix(vn(vMapUv*f0+vW.xy*.7),vn(vMapUv*f0*2.+vW.xy*.7+5.),fract(lv)), n2=vn(vMapUv*f0*2.7+9.); float n=n1*.65+n2*.35; a-=fr*.80*smoothstep(.52,.24,n); lDap=mix(1.,.62+.76*n,fr); lSun=mix(1.,.10+1.35*smoothstep(.34,.68,n1*.5+n2*.5),fr); }'} /* 遠看貼圖糊成一片：補回疏密與深淺，顆粒固定佔 4–6 個像素 */ float fw=max(fwidth(a),.0001); diffuseColor.a=clamp((a-.42)/fw+.5,0.,1.); if(diffuseColor.a<.03) discard; ${grass ? '' : FADE + EDGE} }`,
+    fMap: `{ vec2 ts=vec2(textureSize(map,0)); vec2 dx=dFdx(vMapUv*ts),dy=dFdy(vMapUv*ts); float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); float a=diffuseColor.a*(1.+mip*.28); ${grass ? '' : '{ float fr=clamp(mip-.9,0.,1.6)/1.6, lv=clamp(8.4-mip,3.6,7.4), f0=exp2(floor(lv)), n1=mix(vn(vMapUv*f0+vW.xy*.7),vn(vMapUv*f0*2.+vW.xy*.7+5.),fract(lv)), n2=vn(vMapUv*f0*2.7+9.); float n=n1*.65+n2*.35; a-=fr*.80*smoothstep(.52,.24,n); lDap=mix(1.,.62+.76*n,fr); lSun=mix(1.,.10+1.35*smoothstep(.34,.68,n1*.5+n2*.5),fr); }'} /* 遠看貼圖糊成一片：補回疏密與深淺，顆粒固定佔 4–6 個像素 */ float fw=max(fwidth(a),.0001); diffuseColor.a=clamp((a-.42)/fw+.5,0.,1.); if(diffuseColor.a<.03) discard; ${FADE} ${grass ? '' : EDGE} }`,
     fRough: 'roughnessFactor=mix(.72,.38,uWet);',
     fNormal: `{ vec3 n0=normalize(vNormal); vec3 tx=texture2D(tNl,vMapUv).xyz*2.-1.; vec3 sv=(viewMatrix*vec4(uSunDir,0.)).xyz; normal=normalize(n0+vec3(tx.xy*.55,0.)+sv*${grass ? '.55' : '.42'}); }`,
     fEnd: '',
@@ -92,6 +103,11 @@ export class Flora {
     const kind = this.zone.kind, T = this.lay.terrain, S = PLOT, { cx, cz, out: c } = bed, tries = kind === 'interior' ? 0 : kind === 'arena' ? 30 : 210, r = () => { let s = bed.s; s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); bed.s = s ^= s >>> 16; return (s >>> 0) / 4294967296; };
     for (const end = Math.min(tries, bed.i + most); bed.i < end; bed.i++) {
       const x = (cx + r()) * S, z = (cz + r()) * S, w = splat(kind, x, z, this.lay), mason = kind === 'mason', bare = mason ? Math.max(w[0] * 0.92, w[1] * 1.3, w[2] * 1.12) : Math.max(w[0], w[1], w[2] * 0.8), n = fbm(x * 0.22 + 4, z * 0.22), y = T.ground(x, z); if (y < -0.5) { if (kind === 'village' && w[2] > 0.3 && y > -0.95 && r() < 0.30 && fbm(x * 0.3, z * 0.3) > 0.48) c.push({ sp: 'reed', x, y: y - 0.05, z, s: 0.7 + r() * 0.5, rot: r() * 6.28, tx: 0, tz: 0 }); continue; }
+      // 採石場車轍不能排一行草。保留牆根與不規則石縫裡的小簇。
+      if (mason && x < -17 && x > MASON.pit.x + 1 && z > MASON.pit.z0 + 1 && z < MASON.pit.z1 - 1) {
+        const seam = Math.abs(fbm(x * 0.47, z * 0.62) - 0.52);
+        if (seam > 0.035 || Math.abs(z + 0.6 + Math.sin(x * 0.4) * 1.1) < 1.35) continue;
+      }
       const tuft = kind === 'village' || mason ? fbm(x * 0.85 + 20, z * 0.85 + 7) : 1; if (r() < bare * 1.15 || r() > (kind === 'village' || mason ? Math.min(1.25, Math.max(0.05, (tuft - 0.43) * 6.5)) * (0.45 + n * 0.9) : 0.30 + n * 1.1)) continue; const nyx = T.ground(x + 0.3, z) - T.ground(x - 0.3, z), nyz = T.ground(x, z + 0.3) - T.ground(x, z - 0.3); if (Math.hypot(nyx, nyz) > 0.75) continue;
       if (this.lay.buildings.some(b => { const cc = Math.cos(b.rot), ss = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * cc - dz * ss) < b.w / 2 + 0.5 && Math.abs(dx * ss + dz * cc) < b.d / 2 + 0.95; })) continue;
       const q = r(), wood = w[3], sp = wood > 0.5 && q < 0.22 ? 'fern' : n > 0.62 && q < 0.10 ? 'flower' : q < 0.16 ? 'weed' : q < 0.55 ? 'grass_b' : 'grass_a'; c.push({ sp, x, y: y - 0.02, z, s: (sp === 'fern' ? 0.7 : 0.62) + r() * 0.65 + (kind === 'trail' ? 0.12 : 0), rot: r() * 6.28, tx: -nyz * 0.8, tz: nyx * 0.8 });

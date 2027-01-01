@@ -5,7 +5,7 @@ import { frameOf, HEARTH, hearthOf, LEDGE, porchOf, TREAD } from '../sim/house.t
 import type { Building, ZoneLayout } from '../sim/layout.ts';
 import { SCAFFOLD, stairCurbs, WALLS, type Wall } from '../sim/mason.ts';
 import { fbm, FLIGHTS, MASON } from '../sim/terrain.ts';
-import { lattice, leaf, steps, type Out } from './arch.ts';
+import { lantern, lattice, leaf, steps, type Out } from './arch.ts';
 import { Kit, S, type Kits, type Surf } from './kit.ts';
 import { jar, rock, type Ctx } from './props.ts';
 
@@ -84,10 +84,10 @@ export function stoneHouse(k: Kit, b: Building, o: Ctx) {
   const dw = 1.28, dh = 1.98, ww = 0.78, wh = 0.72, wy = 0.98, wx = -hs * (W / 2 - 1.25);
   k.in(0, P, D / 2, 0, () => { // 正面：門、一扇窗；灶那一側是整面牆，燻得發黑
     pierced(k, W, H, [[0, 0, dw, dh], [wx, wy, ww, wh]], wall); k.box(0, dh + 0.13, 0.01, dw + 0.5, 0.26, 0.12, S('rock', '#aba594', { wear: 1.2 }), { bevel: 0.025 }); k.box(wx, wy + wh + 0.09, 0.01, ww + 0.34, 0.18, 0.1, S('rock', '#a39e90', { wear: 1.2 }), { bevel: 0.02 }); k.box(wx, wy - 0.05, 0.03, ww + 0.26, 0.1, 0.16, S('rock', '#b1ab9c', { wear: 1.4 }), { bevel: 0.02 });
-    k.in(wx, wy + wh / 2, -0.17, 0, () => lattice(k, ww, wh, { c: WOOD, nx: 4, ny: 4, lit: 0 })); for (const s of [-1, 1]) { k.box(s * (dw / 2 - 0.04), dh / 2, -0.15, 0.09, dh, 0.12, dark, { bevel: 0.01 }); k.in(s * (dw / 4 - 0.02), 0.06, -0.19, 0, () => leaf(k, dw / 2 - 0.05, dh - 0.12, WOOD, 0)); } k.box(0, dh - 0.04, -0.15, dw, 0.09, 0.12, dark, { bevel: 0.01 }); k.box(0, 0.05, -0.1, dw, 0.1, 0.2, S('rock', '#9f998b'), { bevel: 0.015 });
+    k.in(wx, wy + wh / 2, -0.17, 0, () => lattice(k, ww, wh, { c: WOOD, nx: 4, ny: 4, lit: far ? 0.28 : 0.64 })); for (const s of [-1, 1]) { k.box(s * (dw / 2 - 0.04), dh / 2, -0.15, 0.09, dh, 0.12, dark, { bevel: 0.01 }); k.in(s * (dw / 4 - 0.02), 0.06, -0.19, 0, () => leaf(k, dw / 2 - 0.05, dh - 0.12, WOOD, far ? 0 : 0.38)); } k.box(0, dh - 0.04, -0.15, dw, 0.09, 0.12, dark, { bevel: 0.01 }); k.box(0, 0.05, -0.1, dw, 0.1, 0.2, S('rock', '#9f998b'), { bevel: 0.015 });
     if (h) k.quad([[h.x - 0.55, HEARTH.h, 0.006], [h.x + 0.35, HEARTH.h, 0.006], [h.x + 0.2, H - 0.1, 0.006], [h.x - 0.3, H - 0.1, 0.006]], S('mud', '#453b34', { wear: 0 }), [0.9, 0.9, 0.5, 0.5]);
   });
-  k.in(0, P, -D / 2, Math.PI, () => pierced(k, W, H, far ? [] : [[W * 0.24, 1.25, 0.6, 0.5]], wall)); if (!far) k.in(-W * 0.24, P + 1.5, -D / 2 + 0.17, Math.PI, () => lattice(k, 0.6, 0.5, { c: WOOD, nx: 3, ny: 3, lit: 0 }));
+  k.in(0, P, -D / 2, Math.PI, () => pierced(k, W, H, far ? [] : [[W * 0.24, 1.25, 0.6, 0.5]], wall)); if (!far) k.in(-W * 0.24, P + 1.5, -D / 2 + 0.17, Math.PI, () => lattice(k, 0.6, 0.5, { c: WOOD, nx: 3, ny: 3, lit: 0.36 }));
   for (const s of [1, -1]) k.in(s * W / 2, P, 0, s * Math.PI / 2, () => { pierced(k, D, H, [], wall); const y = (v: number) => slopeY(v) - P - 0.02; k.poly([[-D / 2, H, 0], [D / 2, H, 0], [D / 2, y(D / 2), 0], [0, y(0), 0], [-D / 2, y(D / 2), 0]], wall, [0, 0, 1]); if (!far) { k.box(0, H + 0.12, 0.02, 0.34, 0.34, 0.08, S('rock', '#a7a192', { wear: 1.2 }), { bevel: 0.02 }); k.box(0, H + 0.12, 0.05, 0.18, 0.18, 0.05, S('rock', '#3e3a34', { wear: 0 })); } });
   if (!far) for (const sx of [1, -1]) for (const sz of [1, -1]) { let y = P, j = 0; while (y < top - 0.05) { const qh = Math.min(top - y, 0.3 + 0.12 * rnd()), long = j++ % 2 === 0, lx = long ? 0.5 + 0.1 * rnd() : 0.28, lz = long ? 0.28 : 0.5 + 0.1 * rnd(); k.box(sx * (W / 2 + 0.03 - lx / 2), y + qh / 2, sz * (D / 2 + 0.03 - lz / 2), lx, qh - 0.014, lz, S('rock', STONE[Math.floor(rnd() * 5)]!, { rep: 1.5, wear: 1 }), { bevel: 0.024, skip: 'yY' }); y += qh; } } // 角隅石
   // 屋頂：檁條穿出山牆，前簷由兩根柱子托著
@@ -95,6 +95,13 @@ export function stoneHouse(k: Kit, b: Building, o: Ctx) {
   if (!far) { for (const q of porchOf(b)) if (q.k === 'post') { const y1 = slopeY(q.z) - 0.31; k.box(q.x, P + 0.1, q.z, 0.27, 0.2, 0.27, S('rock', '#a7a193', { wear: 1.2 }), { bevel: 0.03 }); k.lathe([[0.001, 0]], 3, wood); k.in(q.x, P + 0.19, q.z, 0, () => k.lathe([[0.085, 0], [0.09, (y1 - P) * 0.4], [0.075, y1 - P - 0.12]], 9, wood)); k.beam([q.x, y1 - 0.5, q.z], [q.x - Math.sign(q.x) * 0.5, y1 + 0.02, q.z], 0.06, 0.08, wood); } else if (q.k === 'jar') jar(k, q.x, q.z, q.s!, q.c!, true, P); k.box(0, slopeY(D / 2 + 0.76) - 0.24, D / 2 + 0.76, rw - 0.1, 0.16, 0.14, dark, { bevel: 0.012, along: 'x' }); }
   if (!far) for (let i = 0; i <= Math.round(rw / 0.62); i++) { const x = -rw / 2 + 0.12 + i * (rw - 0.24) / Math.round(rw / 0.62); for (const s of [1, -1]) k.beam([x, slopeY(0) - 0.12, 0], [x, slopeY(D / 2 + E) - 0.1, s * (D / 2 + E - 0.03)], 0.065, 0.06, wood, { skip: 'Y' }); }
   slate(k, rw, D + E * 2, top - 0.04, rise, far); if (!far) for (let i = 0; i < 5; i++) { const x = (rnd() - 0.5) * (rw - 0.8), s = rnd() < 0.6 ? 1 : -1, v = (D / 2 + E) * (0.72 + 0.2 * rnd()); k.in(x, slopeY(v) + 0.1, s * v, rnd() * 6, () => rock(k, o, i, 0.36, '#8f8d83', 'rock', 0.1)); } // 壓瓦石
+  // 屋簷下的紙燈和灶火分開。格窗從傍晚開始透光，不洩漏哪戶人家已經生火。
+  if (!far) {
+    const x = -hs * 0.93, z = D / 2 + 0.66, y = P + 1.94;
+    lantern(k, x, y, z, { s: 0.76, c: '#c69759', e: 2.86, string: (slopeY(z) - y - 0.09) / 0.76 - 0.2 });
+    const e = k.world(x, y - 0.09, z + 0.1);
+    o.out.lamps.push({ x: e.x, y: e.y, z: e.z, c: '#ffaf65', i: 7.2, r: 4.7, night: true, pri: 0.75 });
+  }
   // 灶
   if (h) { if (far) { k.box(h.flue, (top + slopeY(D / 2 + 0.17) + 0.5) / 2, D / 2 + 0.17, 0.42, 2.2, 0.38, wall, { bevel: 0.03 }); const e = k.world(h.flue, slopeY(D / 2 + 0.17) + 0.75, D / 2 + 0.17); o.out.smokes.push({ x: e.x, y: e.y, z: e.z, k: 0.95, on: b.fire === true ? undefined : b.fire }); } else k.in(h.x, P, h.z, 0, () => { hearth(k, o, b.fire ?? true, { flue: h.flue - h.x, up: slopeY(D / 2 + 0.17) - P + 0.62 }); k.in(-hs * 1.02, 0, -0.06, 0, () => kindling(k, 14)); }); }
 }
