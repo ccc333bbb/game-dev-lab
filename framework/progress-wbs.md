@@ -109,7 +109,10 @@ flowchart LR
   W --> W6[打磨與發佈 ⚠️ 幀率待實機，未公開部署]
   W --> W7[試玩修復 ✅ 報告 11 項，手感待實機]
   W --> W8[石匠村 ✅ 新區域、兩位村民、兩條支線，畫面待獨立審查]
+  W --> W9[試玩 V2 🔄 步態、劍光方向、聲音，待真機複驗]
 ```
+
+[V2 修復證據](../games/wangyun-village/PLAYTEST-FIXES.md) · [五項設計與驗收方法](cases/wangyun-playtest.md)
 
 ## 項目經理檢查規則
 
