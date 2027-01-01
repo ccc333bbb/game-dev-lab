@@ -35,7 +35,7 @@ npm start
 
 - `framework/` — 知識樹、研究筆記、拆解案例、WBS
 - `skills/` — 遊戲開發技能（設計/美術/地圖/規格/操控）
-- `experiments/` — 原型與試稿台
+- `experiments/` — 原型與試稿台，含 [MR Video Lab 即時換景](experiments/mr-video/README.md)
 - `games/` — 遊戲正式版：[望雲村](games/wangyun-village/README.md)
 - `AGENTS.md` / `CONTRIBUTING.md` / `TASKS.md` / `ASSETS.md` — 加入開發入口、任務看板、資產授權
 - `templates/` — 共用模板

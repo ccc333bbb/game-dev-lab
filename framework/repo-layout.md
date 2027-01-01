@@ -23,7 +23,7 @@
 
 每個子目錄是一個可獨立開啟的試稿台/驗證台，不是遊戲本體：
 anima-test、art3d-validation、combat、cpp-software-renderer、
-dashboard、film、ground-splat、paper-doll、paper-doll-3d、
+dashboard、film、[mr-video](../experiments/mr-video/README.md)、ground-splat、paper-doll、paper-doll-3d、
 pixel-building、rpg-core、shushan-village（各 atelier +
 village-v18 凍結參考 + archive/ 舊版）、slashfx、spec-builder、
 tts-test、ui-panels、vegetation、void-scythe、water-shader。

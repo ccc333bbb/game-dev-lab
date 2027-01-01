@@ -1,0 +1,189 @@
+{
+  "experiment": "E0",
+  "input": "file",
+  "date": "2026-12-31",
+  "phoneAcceptance": "pending",
+  "environment": "Apple M4 Max / macOS 27.2 / Chrome 159.0.8154.113 headless",
+  "sourceSha256": "fe1e673df3cd854aaea3214a6c2bb51344ec120a4162a024e5a752d698fa0d27",
+  "clipSha256": "60ce67d07e73b2d13e9fe6d7182f898fc43e6b25f9ccb43b82da05b457b78cac",
+  "runs": [
+    {
+      "run": "run-01",
+      "summary": {
+        "durationMs": 10000.4,
+        "frames": 299,
+        "fps": 29.9,
+        "maxGapMs": 52.7,
+        "inferenceMs": {
+          "p50": 5.5,
+          "p95": 6.4
+        },
+        "submitMs": {
+          "p50": 0.6,
+          "p95": 0.8
+        },
+        "foregroundPct": {
+          "p50": 22.84,
+          "p95": 25.4
+        }
+      },
+      "rangeMs": [
+        1300,
+        11233.33
+      ],
+      "encoded": {
+        "codec_name": "vp8",
+        "width": 1280,
+        "height": 720,
+        "seconds": 9.909299,
+        "frames": 153,
+        "fps": 15.4400427315797
+      },
+      "variant": "capture-30",
+      "videoSha256": "8669ab3f23004e6f38a4944366cb501b8019bf098d71ef6e5cd58ef0c8a3f69f",
+      "suspectFrames": 7,
+      "maxDarkPixels": 5731
+    },
+    {
+      "run": "run-02",
+      "summary": {
+        "durationMs": 10151.9,
+        "frames": 304,
+        "fps": 29.95,
+        "maxGapMs": 52.8,
+        "inferenceMs": {
+          "p50": 5.3,
+          "p95": 6
+        },
+        "submitMs": {
+          "p50": 0.3,
+          "p95": 0.4
+        },
+        "foregroundPct": {
+          "p50": 22.85,
+          "p95": 25.34
+        }
+      },
+      "rangeMs": [
+        1366.67,
+        11466.67
+      ],
+      "encoded": {
+        "codec_name": "vp8",
+        "width": 1280,
+        "height": 720,
+        "seconds": 10.0935,
+        "frames": 304,
+        "fps": 30.118393025214246
+      },
+      "variant": "uncapped",
+      "videoSha256": "d1b8c680fbf2313f57fd92b0aff672f88d6d159c1a21c414d4faa5940906bbad",
+      "suspectFrames": 21,
+      "maxDarkPixels": 5815
+    },
+    {
+      "run": "run-03",
+      "summary": {
+        "durationMs": 10152.3,
+        "frames": 304,
+        "fps": 29.94,
+        "maxGapMs": 52.9,
+        "inferenceMs": {
+          "p50": 5.1,
+          "p95": 5.7
+        },
+        "submitMs": {
+          "p50": 0.6,
+          "p95": 0.8
+        },
+        "foregroundPct": {
+          "p50": 22.85,
+          "p95": 24.91
+        }
+      },
+      "rangeMs": [
+        1366.67,
+        11466.67
+      ],
+      "encoded": {
+        "codec_name": "vp8",
+        "width": 1280,
+        "height": 720,
+        "seconds": 10.0909,
+        "frames": 304,
+        "fps": 30.126153266804746
+      },
+      "variant": "single",
+      "videoSha256": "5fc629b32d01f99b290f77d0ccd489f084e9bbd1c694f84e45f074cfccdf9be2",
+      "suspectFrames": 0,
+      "maxDarkPixels": 1
+    },
+    {
+      "run": "run-04-control",
+      "summary": {
+        "durationMs": 10150.9,
+        "frames": 305,
+        "fps": 30.05,
+        "maxGapMs": 52.3,
+        "inferenceMs": {
+          "p50": 5.4,
+          "p95": 6
+        },
+        "submitMs": {
+          "p50": 0.4,
+          "p95": 0.5
+        },
+        "foregroundPct": {
+          "p50": 22.84,
+          "p95": 25.34
+        }
+      },
+      "rangeMs": [
+        1300,
+        11433.33
+      ],
+      "encoded": {
+        "codec_name": "vp8",
+        "width": 1280,
+        "height": 720,
+        "seconds": 10.081299,
+        "frames": 304,
+        "fps": 30.15484413268568
+      },
+      "variant": "all",
+      "videoSha256": "fc0b3ba8ada81cbf46014d026a1388ba589995a3beda96d63d5b6cd6e085d0a9",
+      "suspectFrames": 19,
+      "maxDarkPixels": 5799
+    }
+  ],
+  "cleanInstall": {
+    "summary": {
+      "durationMs": 10150.6,
+      "frames": 304,
+      "fps": 29.95,
+      "maxGapMs": 52.5,
+      "inferenceMs": {
+        "p50": 5.1,
+        "p95": 5.8
+      },
+      "submitMs": {
+        "p50": 0.6,
+        "p95": 0.8
+      },
+      "foregroundPct": {
+        "p50": 22.85,
+        "p95": 24.91
+      }
+    },
+    "encoded": {
+      "codec_name": "vp8",
+      "width": 1280,
+      "height": 720,
+      "seconds": 10.056799,
+      "frames": 303,
+      "fps": 30.128871025462477
+    },
+    "suspectFrames": 0,
+    "videoSha256": "5abf6f9351cd4560b080ff9921e3c6cec8a053f7d6e19a61a3bbc249790082ec"
+  }
+}
