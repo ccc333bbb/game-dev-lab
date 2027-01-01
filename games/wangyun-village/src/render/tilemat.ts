@@ -1,6 +1,7 @@
 // 靜態場景材質：貼圖陣列＋公尺制 UV。同一個材質涵蓋牆、瓦、木、石、布，磨損與髒污由離地高度、朝向與世界雜訊決定。
 import * as THREE from 'three';
 import { LAYER } from './layers.ts';
+import { FLAG_LINING } from './kit.ts';
 import { see, SEE_BOX_PARS, SEE_ROOM } from './see.ts';
 import { patch, U } from './shared.ts';
 
@@ -18,8 +19,9 @@ export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt:
     vPars: `attribute vec4 aT; attribute vec4 aC; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw;\n#ifdef USE_INSTANCING_COLOR\n#endif`,
     vMain: `vT=aT; vC=aC; vM=uv; { vec3 n_=objectNormal;\n#ifdef USE_INSTANCING\n n_=mat3(instanceMatrix)*n_;\n#endif\n vNw=mat3(modelMatrix)*n_; }`,
     fPars: `${TILE_PARS}\n${SEE_BOX_PARS} uniform vec3 uHero; ${opt.interior ? 'uniform vec4 uRoom,uCut;' : ''} uniform float uLamp,uWet,uMoss; uniform vec3 uWin; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw; vec3 tTn; float tMoss,tWet; vec2 tNxy; vec4 tCol; bool tTri; float tLay; float tBand;`,
-    fMap: /* glsl */`{ ${opt.interior ? SEE_ROOM : ''} ${see(!!opt.interior)}
-  float code=floor(vT.x+.5); tTri=code>=64.; code=mod(code,64.); bool band=code>=32.; tLay=mod(code,32.); vec3 nw=normalize(vNw); float hgt=vT.z/40.;
+    fMap: /* glsl */`{ float code=floor(vT.x+.5);
+  ${opt.interior ? `if(code>=${FLAG_LINING}.) code-=${FLAG_LINING}.; else { ${SEE_ROOM} ${see(true)} }` : see(false)}
+  tTri=code>=64.; code=mod(code,64.); bool band=code>=32.; tLay=mod(code,32.); vec3 nw=normalize(vNw); float hgt=vT.z/40.;
   if(tTri){ vec3 b=pow(abs(nw),vec3(6.)); b/=b.x+b.y+b.z; vec3 q=vW*.42; tCol=texture(tA,vec3(q.zy,tLay))*b.x+texture(tA,vec3(q.xz,tLay))*b.y+texture(tA,vec3(q.xy,tLay))*b.z; vec2 n1=texture(tN,vec3(q.zy,tLay)).ra*2.-1.,n2=texture(tN,vec3(q.xz,tLay)).ra*2.-1.,n3=texture(tN,vec3(q.xy,tLay)).ra*2.-1.; tTn=vec3(0.,n1.y,n1.x)*b.x+vec3(n2.x,0.,n2.y)*b.y+vec3(n3.x,n3.y,0.)*b.z; tNxy=vec2(0.); }
   else { tCol=texture(tA,vec3(vM,tLay)); tNxy=texture(tN,vec3(vM,tLay)).ra*2.-1.;
     if(tLay<2.5){ /* 灰泥、土牆：疊一份轉向的取樣，抹痕才不會整面牆重複 */ vec2 u2=vec2(-vM.y,vM.x)*.71+.37; float mk=smoothstep(.34,.66,vn(vec2((vW.x+vW.z)*.83,vW.y*.9)+5.)); vec2 n2=texture(tN,vec3(u2,tLay)).ra*2.-1.; tCol=mix(tCol,texture(tA,vec3(u2,tLay)),mk); tNxy=mix(tNxy,vec2(n2.y,-n2.x),mk)*${opt.interior ? '.34' : '.9'}; ${opt.interior ? 'tCol.rgb=mix(tCol.rgb,textureLod(tA,vec3(vM,tLay),5.).rgb,.5);' : ''} } }

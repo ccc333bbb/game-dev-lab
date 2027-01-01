@@ -9,6 +9,7 @@ import { MAX_REFINE, refineCost } from '../sim/core.ts';
 import { evalCondition } from '../sim/dsl.ts';
 import { deriveStats, type Stats, xpToNext } from '../sim/stats.ts';
 import { h, icon, key } from './dom.ts';
+import { guide } from './guide.ts';
 import { drawMap } from './map.ts';
 import type { Ui } from './ui.ts';
 
@@ -28,7 +29,7 @@ export class Panels {
   tick(_dt: number, g: Game) { if (this.tab === 'gear') g.dir.dollOn = true; }
   redraw(g: Game) { const s = [...this.el.querySelectorAll('.scroll')].map(q => q.scrollTop); this.draw(g); this.el.querySelectorAll('.scroll').forEach((q, i) => { q.scrollTop = s[i] ?? 0; }); }
   private draw(g: Game) {
-    const main = TABS.some(t => t[0] === this.tab), title = g.mode === 'title'; g.dir.dollOn = this.tab === 'gear'; this.el.className = 'menu' + (this.tab === 'gear' ? ' doll' : '') + (!main || title ? ' over' : ''); const body = ({ gear: () => this.gear(g), bag: () => this.bag(g), skill: () => this.skill(g), journal: () => this.journal(g), map: () => this.mapp(g), save: () => this.saves(g), opt: () => this.options(g), shop: () => this.shop(g), refine: () => this.refine(g) } as Record<string, () => HTMLElement[]>)[this.tab]!();
+    const main = TABS.some(t => t[0] === this.tab), title = g.mode === 'title'; g.dir.dollOn = this.tab === 'gear'; this.el.className = 'menu' + (this.tab === 'gear' ? ' doll' : '') + (!main || title ? ' over' : ''); const body = ({ gear: () => this.gear(g), bag: () => this.bag(g), skill: () => this.skill(g), journal: () => this.journal(g), map: () => this.mapp(g), save: () => this.saves(g), opt: () => this.options(g), guide: () => [guide(g.input.device, this.chapter, i => this.read(g, i))], shop: () => this.shop(g), refine: () => this.refine(g) } as Record<string, () => HTMLElement[]>)[this.tab]!();
     this.el.replaceChildren(h('div.shade'), ...(main && !title ? [h('div.tabs', null, ...TABS.map(([k, n]) => h('button' + (k === this.tab ? '.on' : ''), { onclick: () => this.go(k, g) }, n)))] : []), ...body, h('button.close', { onclick: () => this.ui.exit(), 'aria-label': '關閉' }, '收'));
     for (const q of this.el.querySelectorAll<HTMLElement>('.scroll')) { const box = q.closest<HTMLElement>('.panel'); if (!box || q.scrollHeight < q.clientHeight + 12) continue; const a = q.getBoundingClientRect(), b = box.getBoundingClientRect(), e = h('i.hint', { style: `left:${a.left - b.left - box.clientLeft + a.width / 2}px` }); box.append(e); const f = () => { e.style.opacity = q.scrollTop + q.clientHeight > q.scrollHeight - 12 ? '0' : '.8'; }; q.addEventListener('scroll', f, { passive: true }); f(); } // 還有內容就在底下畫個箭頭
     if (this.tab === 'gear') { const sh = this.el.querySelector<HTMLElement>('.shade')!; sh.style.display = 'block'; sh.style.background = 'none'; let px = 0, on = false; sh.addEventListener('pointerdown', e => { on = true; px = e.clientX; sh.setPointerCapture(e.pointerId); }); sh.addEventListener('pointermove', e => { if (on) { g.dir.doll?.spin((e.clientX - px) * 0.008); px = e.clientX; } }); sh.addEventListener('pointerup', () => { on = false; }); }
@@ -67,9 +68,36 @@ export class Panels {
     requestAnimationFrame(() => { w.scrollLeft = u * w.scrollWidth - w.clientWidth / 2; w.scrollTop = v * w.scrollHeight - w.clientHeight / 2; }); const tip = this.tip = h('p.mut.drag', null, '拖曳看四周'); w.addEventListener('pointerdown', () => tip.classList.add('done'));
     w.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && e.buttons & 1) { w.scrollLeft -= e.movementX; w.scrollTop -= e.movementY; } }); return [h('div.panel.wide', { style: 'padding:0' }, w, tip)];
   }
+  private chapter = 0;
+  private read(g: Game, i: number) {
+    this.chapter = (i + 4) % 4;
+    this.go('guide', g);
+  }
+  refreshDevice(g: Game) {
+    if (this.tab === 'opt') {
+      const side = this.el.querySelector('.scroll.side');
+      if (side) side.replaceChildren(...this.bindings(g).childNodes);
+      return;
+    }
+    if (this.tab !== 'guide') return;
+    // 裝置可能在 pointerdown 換掉。只換正文，保留手指剛按住的章節按鈕。
+    const sheet = this.el.querySelector('.scroll')!;
+    const next = guide(g.input.device, this.chapter, i => this.read(g, i));
+    sheet.replaceChildren(...next.querySelector('.scroll')!.childNodes);
+  }
   private tip: HTMLElement | null = null;
   /** 方向鍵與手把推地圖。 */
   pan(d: 'up' | 'down' | 'left' | 'right'): boolean {
+    if (this.tab === 'guide') {
+      if (d === 'left' || d === 'right') {
+        const buttons = this.el.querySelectorAll<HTMLButtonElement>('.guide-nav button');
+        buttons[(this.chapter + (d === 'left' ? 3 : 1)) % 4]!.click();
+      } else {
+        const sheet = this.el.querySelector('.scroll')!;
+        sheet.scrollBy({ top: (d === 'up' ? -1 : 1) * sheet.clientHeight * .6, behavior: 'smooth' });
+      }
+      return true;
+    }
     const w = this.tab === 'map' ? this.map?.parentElement : null; if (!w) return false; this.tip?.classList.add('done');
     w.scrollBy({ left: (+(d === 'right') - +(d === 'left')) * w.clientWidth * 0.35, top: (+(d === 'down') - +(d === 'up')) * w.clientHeight * 0.35, behavior: 'smooth' }); return true;
   }
@@ -80,13 +108,22 @@ export class Panels {
   }
   // ---------- 設定 ----------
   private options(g: Game): HTMLElement[] {
-    const o = g.opt, seg = <K extends keyof Options>(k: K, list: [Options[K], string][]) => h('div.seg', null, ...list.map(([v, n]) => h('button.nav' + (o[k] === v ? '.on' : ''), { onclick: () => { g.setOption(k, v); g.audio.ui('tick'); this.redraw(g); } }, n))); const lv: [number, string][] = [[0, '無'], [0.3, '輕'], [0.6, '中'], [0.8, '高'], [1, '滿']], K = HINT[g.input.device];
-    return [h('div.panel.wide', null, h('div.scroll', null, h('h2', null, '設定'), line(), h('div.opt', null, h('span', null, '畫質'), seg('tier', [['auto', '自動'], ['low', '低'], ['mid', '中'], ['high', '高']]), h('span', null, '難度'), seg('easy', [[true, '遊山'], [false, '江湖']]), h('span', null, '總音量'), seg('master', lv), h('span', null, '配樂'), seg('music', lv), h('span', null, '音效'), seg('sfx', lv), h('span', null, '鏡頭震動'), seg('shake', [[0, '關'], [0.4, '輕'], [1, '原本']]), h('span', null, '閃光'), seg('flash', [[0, '關'], [0.4, '輕'], [1, '原本']]), h('span', null, '視角速度'), seg('sens', [[0.6, '慢'], [1, '中'], [1.5, '快']]), h('span', null, '上下反轉'), seg('invert', [[false, '否'], [true, '是']]), h('span', null, '鏡頭跟隨'), seg('autoCam', [[true, '開'], [false, '關']]), h('span', null, '大字'), seg('bigText', [[false, '關'], [true, '開']])), h('p.mut', null, '「遊山」受傷較輕、對手起手較慢，不影響劇情。')), h('div.scroll.side', null, h('h2', null, '按鍵'), line(), ...([['move', '走動'], ['look', '視角'], ['run', g.input.device === 'keys' ? '慢步' : '奔跑'], ['light', '輕擊'], ['heavy', '重劈'], ['dodge', '閃避'], ['guard', '格擋'], ['skill', '劍意'], ['lock', '鎖定'], ['drink', '用藥'], ['interact', '交談、察看'], ['bag', '行囊'], ['map', '地圖'], ['journal', '手札']] as const).map(([k, n]) => h('p', { style: 'display:flex;gap:1rem;align-items:center;margin:.35rem 0' }, h('span', { style: 'min-width:8rem' }, n), key(K[k] ?? '')))))];
+    const o = g.opt, seg = <K extends keyof Options>(k: K, list: [Options[K], string][]) => h('div.seg', null, ...list.map(([v, n]) => h('button.nav' + (o[k] === v ? '.on' : ''), { onclick: () => { g.setOption(k, v); g.audio.ui('tick'); this.redraw(g); } }, n))); const lv: [number, string][] = [[0, '無'], [0.3, '輕'], [0.6, '中'], [0.8, '高'], [1, '滿']];
+    return [h('div.panel.wide', null, h('div.scroll', null, h('div.setting-head', null, h('h2', null, '設定'),
+      h('button.btn.nav.red', { onclick: () => this.read(g, 0) }, '遊戲手冊'),
+      h('button.btn.nav', { onclick: () => {
+        if (!o.master || !o.sfx) { this.ui.toast('請先調高總音量與音效', 'warn'); return; }
+        g.audio.testSound();
+      } }, '試聽')), line(), h('div.opt', null, h('span', null, '畫質'), seg('tier', [['auto', '自動'], ['low', '低'], ['mid', '中'], ['high', '高']]), h('span', null, '難度'), seg('easy', [[true, '遊山'], [false, '江湖']]), h('span', null, '總音量'), seg('master', lv), h('span', null, '配樂'), seg('music', lv), h('span', null, '音效'), seg('sfx', lv), h('span', null, '人物配音'), seg('speech', [[true, '開'], [false, '關']]), h('span', null, '鏡頭震動'), seg('shake', [[0, '關'], [0.4, '輕'], [1, '原本']]), h('span', null, '閃光'), seg('flash', [[0, '關'], [0.4, '輕'], [1, '原本']]), h('span', null, '視角速度'), seg('sens', [[0.6, '慢'], [1, '中'], [1.5, '快']]), h('span', null, '上下反轉'), seg('invert', [[false, '否'], [true, '是']]), h('span', null, '鏡頭跟隨'), seg('autoCam', [[true, '開'], [false, '關']]), h('span', null, '大字'), seg('bigText', [[false, '關'], [true, '開']])), h('p.mut', null, '「遊山」受傷較輕、對手起手較慢，不影響劇情。')), this.bindings(g))];
+  }
+  private bindings(g: Game) {
+    const K = HINT[g.input.device];
+    return h('div.scroll.side', null, h('h2', null, '按鍵'), line(), ...([['move', '走動'], ['look', '視角'], ['run', g.input.device === 'keys' ? '慢步' : '奔跑'], ['light', '輕擊'], ['heavy', '重劈'], ['dodge', '閃避'], ['guard', '格擋'], ['skill', '劍意'], ['lock', '鎖定'], ['drink', '用藥'], ['interact', '交談、察看'], ['bag', '選單'], ['map', '地圖'], ['journal', '手札']] as const).map(([k, n]) => h('p', { style: 'display:flex;gap:1rem;align-items:center;margin:.35rem 0' }, h('span', { style: 'min-width:8rem' }, n), key(K[k] ?? ''))));
   }
   // ---------- 買賣 ----------
   private shop(g: Game): HTMLElement[] {
-    const id = this.arg, sh = this.data.shops[id]!, s = g.core.state, stock = g.core.stockOf(id), buy = this.shopMode === 'buy', sell = Object.keys(s.inventory).filter(i => s.inventory[i]! > 0 && this.item(i)?.sell !== undefined && this.item(i).kind !== 'quest'); const list = buy ? stock.map(x => x.item) : sell; const cur = this.sel.shop && list.includes(this.sel.shop) ? this.sel.shop : (list[0] ?? null), it = cur ? this.item(cur) : null, left = buy ? (stock.find(x => x.item === cur)?.left ?? 0) : (s.inventory[cur ?? ''] ?? 0), price = it ? (buy ? it.price! : it.sell!) : 0; const worn = !buy && !!cur && Object.values(s.equipment).includes(cur) && s.inventory[cur] === 1;
-    return [h('div.panel.shop', null, h('div', null, h('h2', null, sh.name), line(), h('div.seg', null, ...(['buy', 'sell'] as const).map(m => h('button.nav' + (this.shopMode === m ? '.on' : ''), { onclick: () => { this.shopMode = m; delete this.sel.shop; this.redraw(g); } }, m === 'buy' ? '買' : '賣'))), h('div.scroll', null, ...(list.length ? list.map(i => { const q = this.item(i), n = buy ? stock.find(x => x.item === i)!.left : s.inventory[i]!; return h('button.row.nav' + (i === cur ? '.sel' : ''), { style: n > 0 ? '' : 'opacity:.4', onclick: () => { this.sel.shop = i; g.audio.ui('tick'); this.redraw(g); } }, h('span.slot', null, icon(q.icon)), h('span', null, q.name, h('div.mut', null, buy ? (n > 0 ? `餘 ${n}` : '賣完了') : `持有 ${n}`)), h('span.r', null, `${buy ? q.price : q.sell} 文`)); }) : [h('p.mut', null, buy ? '今日沒貨。' : '沒有能賣的東西。')]))), h('div', null, h('h2', null, `銀 ${s.gold} 文`), line(), it ? h('div.scroll', null, h('div.det', null, icon(it.icon), h('div', null, h('h3', null, it.name), h('p', null, this.effect(it)))), h('p.mut', null, it.desc), it.slot ? this.compare(g, cur!) : null, h('div.btns', null, h('button.btn.red.nav', { disabled: left <= 0 || (buy && s.gold < price) || worn, onclick: () => { g.core.dispatch(buy ? { type: 'buy', shop: id, item: cur! } : { type: 'sell', item: cur! }); g.audio.ui('coin'); this.redraw(g); } }, worn ? '正佩著' : buy ? (s.gold < price ? '銀錢不足' : `買下　${price} 文`) : `賣出　${price} 文`))) : null))];
+    const id = this.arg, sh = this.data.shops[id]!, s = g.core.state, stock = g.core.stockOf(id), buy = this.shopMode === 'buy', sell = Object.keys(s.inventory).filter(i => s.inventory[i]! > 0 && this.item(i)?.sell !== undefined && this.item(i).kind !== 'quest'); const list = buy ? stock.map(x => x.item) : sell; const cur = this.sel.shop && list.includes(this.sel.shop) ? this.sel.shop : (list[0] ?? null), it = cur ? this.item(cur) : null, left = buy ? (stock.find(x => x.item === cur)?.left ?? 0) : (s.inventory[cur ?? ''] ?? 0), price = it ? (buy ? it.price! : it.sell!) : 0; const reserve = !buy && cur === 'herb' && g.core.aidOnly(); const worn = !buy && !!cur && Object.values(s.equipment).includes(cur) && s.inventory[cur] === 1;
+    return [h('div.panel.shop', null, h('div', null, h('h2', null, sh.name), line(), h('div.seg', null, ...(['buy', 'sell'] as const).map(m => h('button.nav' + (this.shopMode === m ? '.on' : ''), { onclick: () => { this.shopMode = m; delete this.sel.shop; this.redraw(g); } }, m === 'buy' ? '買' : '賣'))), h('div.scroll', null, ...(list.length ? list.map(i => { const q = this.item(i), n = buy ? stock.find(x => x.item === i)!.left : s.inventory[i]!; return h('button.row.nav' + (i === cur ? '.sel' : ''), { style: n > 0 ? '' : 'opacity:.4', onclick: () => { this.sel.shop = i; g.audio.ui('tick'); this.redraw(g); } }, h('span.slot', null, icon(q.icon)), h('span', null, q.name, h('div.mut', null, buy ? (n > 0 ? `餘 ${n}` : '賣完了') : `持有 ${n}`)), h('span.r', null, `${buy ? q.price : q.sell} 文`)); }) : [h('p.mut', null, buy ? '今日沒貨。' : '沒有能賣的東西。')]))), h('div', null, h('h2', null, `銀 ${s.gold} 文`), line(), it ? h('div.scroll', null, h('div.det', null, icon(it.icon), h('div', null, h('h3', null, it.name), h('p', null, this.effect(it)))), h('p.mut', null, it.desc), it.slot ? this.compare(g, cur!) : null, h('div.btns', null, h('button.btn.red.nav', { disabled: left <= 0 || (buy && s.gold < price) || worn || reserve, onclick: () => { g.core.dispatch(buy ? { type: 'buy', shop: id, item: cur! } : { type: 'sell', item: cur! }); g.audio.ui('coin'); this.redraw(g); } }, reserve ? '救急藥不賣' : worn ? '正佩著' : buy ? (s.gold < price ? '銀錢不足' : `買下　${price} 文`) : `賣出　${price} 文`))) : null))];
   }
   private compare(g: Game, id: string) { const s = g.core.state, it = this.item(id), a = g.core.stats, b = deriveStats(this.data, { level: s.level, refine: s.refine, equipment: { ...s.equipment, [it.slot!]: id } }); return h('p', null, '換上後：', ...STATS.filter(([k]) => Math.abs(b[k] - a[k]) > 0.05).map(([k, n]) => h('span.' + (b[k] > a[k] ? 'up' : 'dn'), null, `${n} ${b[k] > a[k] ? '+' : ''}${Math.round((b[k] - a[k]) * 10) / 10}　`))); }
   // ---------- 淬鍊 ----------

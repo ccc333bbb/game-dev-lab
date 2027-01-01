@@ -4,34 +4,43 @@ entries:
   - { node: hub }
 nodes:
   hub:
-    lines: [ 年輕人，坐。棋盤如山勢，落子如登山。 ]
+    lines: [ 坐。劍擱左手邊。右手得空出來，替我斟茶。 ]
     options: &hub
       - { label: 山上的霧……, when: { and: [{ quest: main, stage: ask }, { not: { var: npc.chess_fog, value: true } }] }, next: fog }
       - { label: 這盤棋，下到哪兒了？, when: { quest: chess, stage: inactive }, next: offer }
       - { label: 三塊牌位，有一塊沒名字, when: { and: [{ var: global.saw_tablets, value: true }, { not: { var: npc.chess_tablet, value: true } }] }, next: tablet }
       - { label: 告辭 }
   fog:
-    lines: [ 老夫在這樹下坐了四十年，山還是那座山。, 霧不是。霧是十年前才認得路的。, 十年前，三個人上山，一個人下山，一個人留在橋上。你算算，少了誰？ ]
+    lines: [ 老夫在這樹下坐了四十年，山還是那座山。, 霧不是。霧是十年前才認得路的。, 十年前，望雲三劍上山。後來一個遠走，一個守橋。你算算，少了誰？ ]
     onEnter: [ { set_var: npc.chess_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
   offer:
-    lines: [ 停在四十年前。對家姓沈，他爺爺輩的。輪他走，他說回去想想。, 後來他孫子也來想過。也沒想出來，倒跟我學會了賴帳。 ]
+    lines:
+      - 四十年前，沈老頭說，容我回去想一手。後來替他來想的，是他孫子沈孤鴻。
+      - 孤鴻押了塊玉，說他若輸了，便替我辦一件事。天大的事也成。
+      - （圓玉下垂著三綹紅穗，打了三樣劍結。當中那個，你閉著眼也會打。）
+      - 一個人押的玉。怎麼有三個人的劍穗？
     options:
       - { label: 我替他想想, effects: [{ quest_stage: [chess, active] }], next: board }
       - { label: 改日 }
   board:
-    lines: [ 黑棋圍了三面，白棋一條大龍，眼看要死。該白走。 ]
+    lines: [ 黑棋圍了三面，白棋一條大龍，眼看要死。再看邊上，兩撥白子，只隔著一個空。該白走。 ]
     options:
       - { label: 長驅直入，斷黑棋的氣, ink: red, effects: [{ quest_stage: [chess, lost] }], next: lost }
       - { label: 棄大龍，退一步，占住邊上的空, ink: red, effects: [{ quest_stage: [chess, solved] }, { add_item: yupei }, { xp: 45 }], next: solved }
       - { label: 不下了。我陪您把茶喝完, ink: red, effects: [{ quest_stage: [chess, yielded] }, { add_item: cloud_tea, count: 2 }, { xp: 30 }, { pass_minutes: 40 }, { full_restore: true }], next: yielded }
       - { label: 再想想, next: think }
-  think: { lines: [ 想吧。祠堂那副對聯，是下棋的人寫的。他寫得出，走不出。 ] }
-  lost: { lines: [ 氣勢好。三步之後，全死。, 落子無悔。……你師父當年也是這麼下的。 ] }
+  think: { lines: [ 去瞧瞧祠堂匾沿上那兩行小字。沈老頭拿劍刻的。他刻得出，走不出。 ] }
+  lost: { lines: [ 三手。大龍沒救著，邊上那個空，倒讓我占了。, 孤鴻當年拿劍尖在地上比了半天，也是這一手。他沒敢往盤上擺。, 你倒敢。 ] }
   solved:
-    lines: [ （他的手停在半空，停了很久。）, 退一步。……退一步，滿盤都活了。, 四十年，兩個姓沈的，沒有一個肯退。這塊玉是贏來的，如今該還了。, 山上那位也一樣。你記著：有些東西，不是一個人守得住的。 ]
+    lines:
+      - （棋翁把提起的白子數了一遍。又數了一遍。）
+      - 你退這一步，兩邊就接上了。我吃了你整條龍，倒輸了半目。
+      - 拿去。當年孤鴻押了玉，還特地交代，輸贏算他一個人的。
+      - 顧長亭跟陸聽雪誰也沒吭聲。各自解下劍穗，往玉上一繫。
+      - 孤鴻那小子，仗著劍快，連吃虧都想搶在旁人前頭。
     onEnter: [ { set_var: global.hint_together, value: true } ]
   yielded:
-    lines: [ 好。喝茶。, （日頭從樹的這邊，走到了那邊。）, 四十年了，頭一個肯陪我喝完的。茶你帶上。 ]
+    lines: [ 好。喝茶。, （你斟到第七盞，壺空了。棋翁偷偷往裡頭兌水，讓你逮個正著。）, 笑什麼。四十年了，頭一個肯陪我喝完的。, 這兩包你帶上。喝完了，再來。 ]
   tablet:
     lines: [ 望雲三劍。沈孤鴻、顧長亭，還有一個，陸聽雪。, 名字是她自己磨掉的。她說，守劍的人，不必叫什麼。 ]
     onEnter: [ { set_var: npc.chess_tablet, value: true }, { xp: 10 } ]

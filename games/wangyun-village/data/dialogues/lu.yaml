@@ -7,15 +7,15 @@ nodes:
     back: true
     lines:
       - （白衣人背對著你，望著那把巨劍。霧從她袖口流出來。）
-      - 又來一個。這回，穿的是誰的衣裳？
+      - 第幾個了？上一個也佩著這樣的劍穗，叫我師妹。
     options:
       - { label: 沈孤鴻的徒弟，沈雲歸, next: name }
       - { label: （舉起合在一起的劍穗）, next: name }
       - { label: 小豆子讓我謝謝你, when: { var: global.hint_lu, value: true }, next: child }
-  child: { speaker: 陸聽雪, lines: [ （霧停了一瞬。）, ……她長高了嗎。 ], next: name }
+  child: { speaker: 陸聽雪, lines: [ （霧停了一瞬。）, 她說過，長到我肩頭，就來接我。……她長高了嗎？ ], next: name }
   name:
     speaker: 陸聽雪
-    lines: [ 師兄說去去就回。每一個上來的，都說自己是他。, 我分不清了。劍分得清。, 拔劍吧。 ]
+    lines: [ 霧也會說人話。它知道我姓什麼，知道我把酒藏在哪棵樹下。, 只有一樣它學不來。師兄的流光，到我頸邊，總留三分。, 拔劍吧。 ]
     options:
       - { label: 得罪了, ink: red, effects: [{ set_var: global.boss_ready, value: true }, { set_var: global.boss_active, value: true }, { signal: duel, arg: lu }] }
       - { label: 我再想想 }
@@ -23,9 +23,9 @@ nodes:
     speaker: 陸聽雪
     lines:
       - （她靠著劍坐下來，像一個走了很遠的人。眼睛裡的白，退了。）
-      - ……是你啊。不是霧。師兄的流光，你使得比他好看。
-      - 我記得這十年，像記得一場很長的雪。
-      - 劍不能沒有人。我守不動了。你說，怎麼辦？
+      - ……又是三分。敢把命交到對手手裡的，我只見過你們師徒。
+      - 橋上還在問嗎？半年前，我忘了怎樣答。昨日想起來，卻又忘了是誰在問。
+      - 這十年，望雲劍吃盡我的記性。它還鎮著一村人的生計。你說，這一劍該怎麼下？
     options:
       - { label: 斷劍。讓霧散了，誰也不用再守, ink: red, next: broken_ask }
       - { label: 我來守。您下山去看看, ink: red, next: guard_ask }
@@ -41,12 +41,12 @@ nodes:
       - { label: 再想想, next: wake }
   guard_ask:
     speaker: 陸聽雪
-    lines: [ 一個人守，十年就是我這樣。你還沒看過幾回春天。, 你想好了？ ]
+    lines: [ 你記性好嗎？先挑幾個捨不得忘的人，把名字刻下來。越早越好。, 你想好了？ ]
     options:
       - { label: 師父欠的，我來還, ink: red, effects: [{ set_var: global.ending, value: guard }, { quest_stage: [main, complete] }, { signal: ending, arg: guard }] }
       - { label: 再想想, next: wake }
   oath:
     speaker: 陸聽雪
-    lines: [ （石階上有腳步聲。顧長亭站在霧裡，沒有拔劍。）, ……長亭。你頭髮白了。, 你也是。, （三個人的手，先後搭上劍柄。霧低下去，低到腳踝，像一隻聽話的老狗。） ]
+    lines: [ （石階上有人彈劍。一聲。）, （陸聽雪摸索著劍鞘。你扶住她的手，在石上輕輕敲了兩下。）, ……顧長亭。瞧你這結打的，還是那麼醜。, （他想笑。第一聲沒笑出來。） ]
     options:
       - { label: 一人守，二人醒, ink: red, effects: [{ set_var: global.ending, value: oath }, { quest_stage: [main, complete] }, { signal: ending, arg: oath }] }

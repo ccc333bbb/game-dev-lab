@@ -24,3 +24,37 @@ describe('特效的網格與材質', () => {
   it('同時出現的預警各有各的顏色與進度', () => { const v = new Vfx(new THREE.MeshBasicMaterial()), base = mats(v); v.telegraph('a', 0, 0, 0, SHAPES[0]!, 60, false); v.telegraph('b', 3, 0, 0, SHAPES[2]!, 20, true); for (let k = 0; k < 10; k++) v.update(1 / 60); const [a, b] = [...mats(v)].filter(m => !base.has(m)) as THREE.ShaderMaterial[]; expect(a!.uniforms.uK!.value).toBeLessThan(b!.uniforms.uK!.value); expect((a!.uniforms.uC!.value as THREE.Vector4).x).not.toBe((b!.uniforms.uC!.value as THREE.Vector4).x); });
   it('換場景時全部收掉，只留常駐的四樣', () => { const v = new Vfx(new THREE.MeshBasicMaterial()), b = dummy(), stay = v.group.children.length; v.warm(b); expect(v.group.children.length).toBeGreaterThan(stay + 6); v.clear(); expect(v.group.children.length).toBe(stay); expect(v.ghosts.group.children.length).toBe(0); });
 });
+
+describe('主角劍光的方向與殘留', () => {
+  const uniforms = (m: THREE.Mesh) => (m.material as THREE.ShaderMaterial).uniforms;
+  it.each([0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5, Math.PI * 0.25])('沿攻擊軸量前後，轉向 %f 弧度也一樣', face => {
+    const v = new Vfx(new THREE.MeshBasicMaterial()), pivot = at(14, 1, -6);
+    const fx = Math.sin(face), fz = Math.cos(face), point = (d: number) => at(pivot.x + fx * d, 1, pivot.z + fz * d);
+    v.trail('player', point(0.3), point(1.6), pivot, true, WIND_C, 1, face);
+    const axis = uniforms(v.trails.get('player')!.mesh).uAxis!.value as THREE.Vector3;
+    const projection = (p: THREE.Vector3) => axis.dot(at(p.x, p.z, 1));
+    expect(projection(point(1.6))).toBeCloseTo(1.6);
+    expect(projection(point(-1.2))).toBeCloseTo(-1.2);
+    v.gather(pivot.x, pivot.z, face, 6);
+    const rush = v.group.children.find(o => o instanceof THREE.Mesh && uniforms(o).uB) as THREE.Mesh;
+    for (const d of [0, 0.4, 2, 6]) {
+      const p = point(d);
+      v.dash(p.x, 0, p.z, fx, fz);
+      const u = uniforms(rush);
+      expect(projection(u.uB!.value) - d).toBeCloseTo(1.95);
+      expect(d - projection(u.uA!.value)).toBeCloseTo(Math.min(1.5, d));
+    }
+    v.arrive(point(6).x, point(6).z, fx, fz);
+    v.update(0.1); expect(rush.visible).toBe(true);
+    v.update(0.1); expect(rush.visible).toBe(false);
+  });
+  it('主角收劍 0.15 秒後殘光已消，敵方仍沿用原時長', () => {
+    const v = new Vfx(new THREE.MeshBasicMaterial());
+    for (const t of [0, 0.02, 0.15]) {
+      v.update(t);
+      for (const id of ['player', 'foe']) v.trail(id, at(0, 1, 0), at(t * 20, 1, 1), at(0, 1, 0), t < 0.15, WIND_C, 1, id === 'player' ? 0 : undefined);
+      expect(v.trails.get('player')!.mesh.visible).toBe(t === 0.02);
+      expect(v.trails.get('foe')!.mesh.visible).toBe(t > 0);
+    }
+  });
+});

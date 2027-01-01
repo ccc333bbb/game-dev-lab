@@ -13,6 +13,7 @@ export interface GameState {
   level: number; xp: number; insight: number;       // 領悟點
   gold: number;
   inventory: Record<string, number>;
+  aidHerbs?: number;                // 倒下時補到兩株的救急藥，不能折現
   equipment: Record<Slot, string | null>;
   refine: Record<string, number>;                    // 裝備淬鍊等級
   skills: Record<string, number>;                    // 已習得劍意 → 階數（1 起）

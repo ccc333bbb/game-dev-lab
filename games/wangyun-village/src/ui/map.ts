@@ -6,7 +6,7 @@ import { layoutOf } from '../sim/layout.ts';
 import { farHouses, PARAPET } from '../sim/mason.ts';
 import { ARENA, BRIDGE, CLEARINGS, FLIGHTS, MASON, riverC, RIVER_HALF, roadEW, roadNS, STEPS, streetZ, TRAIL, TRAIL_ENDS, trailX } from '../sim/terrain.ts';
 
-const INK = '#26272a', KAI = '"DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW",serif';
+const INK = '#26272a', KAI = '"Wangyun Song","DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW",serif';
 let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 /** 回傳自己在紙上的位置（0..1），直式開圖時用來對準。 */
 export function drawMap(c: HTMLCanvasElement, data: GameData, g: Game): [number, number] {

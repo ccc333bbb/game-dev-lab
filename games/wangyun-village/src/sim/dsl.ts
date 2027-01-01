@@ -60,6 +60,9 @@ export function evalCondition(c: Condition | undefined, s: GameState): boolean {
 export function addItem(s: GameState, item: string, n: number): void {
   const v = (s.inventory[item] ?? 0) + n;
   if (v < 0) throw new Error(`物品不足 ${item}`);
+  if (item === 'herb' && s.aidHerbs && v < s.aidHerbs) {
+    if (v) s.aidHerbs = v; else delete s.aidHerbs;
+  }
   if (v === 0) delete s.inventory[item]; else s.inventory[item] = v;
 }
 export function clampVitals(data: GameData, s: GameState): void {

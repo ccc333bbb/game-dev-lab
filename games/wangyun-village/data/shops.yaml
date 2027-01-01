@@ -10,7 +10,7 @@ grocery:
     - { item: buxue, count: 1 }
     - { item: iron_ore, count: 2 }
 peddler:
-  name: 貨郎的擔子
+  name: 唐七的擔子
   keeper: peddler
   stock:
     - { item: cloud_tea, count: 5 }

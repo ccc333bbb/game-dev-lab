@@ -7,6 +7,8 @@ const KEYS: Record<string, Act> = { KeyJ: 'light', KeyK: 'heavy', KeyF: 'heavy',
 const WASD: Record<string, Act> = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 /** 手把標準配置：A 閃避 B 飲藥 X 輕擊 Y 重擊 LB 格擋 RB 劍意 LT 奔跑 RT 互動 右搖桿鎖定。 */
 const PAD: Record<number, Act> = { 0: 'dodge', 1: 'drink', 2: 'light', 3: 'heavy', 5: 'skill', 7: 'interact', 8: 'map', 9: 'menu', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+/** 對話與選單只送一個動作，避免按 A 翻頁又立刻選了新頁的第一項。 */
+const PAD_UI: Record<number, Act> = { ...PAD, 0: 'interact', 1: 'back', 4: 'tabL', 5: 'tabR' };
 
 /** 視角靈敏度 [水平, 俯仰]。滑鼠與觸控是弧度／像素，手把與鍵盤是弧度／秒。俯仰刻意慢一截：一次長拖不該把鏡頭翻到頭頂。 */
 export const LOOK = { mouse: [0.0021, 0.0012], touch: [0.0054, 0.0024], pad: [3.1, 1.3], keys: 2.1 } as const;
@@ -107,7 +109,15 @@ export class Input {
       const [ax, ay] = shape(pad.axes[0] ?? 0, pad.axes[1] ?? 0, DEAD.pad), [rx, ry] = shape(pad.axes[2] ?? 0, pad.axes[3] ?? 0, DEAD.pad);
       this.tilt(ax, ay, dt); if (ax || ay) { x = ax; y = -ay; run = true; if (pad.buttons[6]?.pressed) { const l = Math.hypot(x, y); x /= l; y /= l; } this.use('pad'); }
       if (rx || ry) this.use('pad'); const e = Math.hypot(rx, ry); this.look[0] += rx * e * LOOK.pad[0] * dt; this.look[1] += ry * e * LOOK.pad[1] * dt; if (pad.buttons[4]?.pressed) guard = true;
-      pad.buttons.forEach((b, i) => { if (b.pressed && !this.padPrev[i]) { this.use('pad'); const a = PAD[i]; if (a) this.q.push(a); if (i === 1) this.q.push('back'); if (i === 0) this.q.push('interact'); if (i === 4) this.q.push('tabL'); if (i === 5) this.q.push('tabR'); } this.padPrev[i] = b.pressed; });
+      const bindings = ar ? PAD : PAD_UI;
+      pad.buttons.forEach((b, i) => {
+        if (b.pressed && !this.padPrev[i]) {
+          this.use('pad');
+          const action = bindings[i];
+          if (action) this.q.push(action);
+        }
+        this.padPrev[i] = b.pressed;
+      });
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.mx = x; this.my = y; this.run = run; this.guard = guard;
   }
@@ -122,6 +132,6 @@ export class Input {
 /** 各裝置的按鍵名稱，提示文字用。 */
 export const HINT: Record<Device, Partial<Record<Act | 'move' | 'guard' | 'look' | 'run', string>>> = {
   keys: { move: 'W A S D', look: '滑鼠', light: '左鍵', heavy: 'F', dodge: '空白', guard: '右鍵', skill: 'Q', drink: 'R', lock: 'Tab', interact: 'E', bag: 'I', map: 'M', journal: 'N', back: 'Esc', run: 'Shift' },
-  touch: { move: '左側搖桿', look: '右側滑動', light: '劍', heavy: '重', dodge: '閃', guard: '擋', skill: '意', drink: '藥', lock: '鎖', interact: '點提示', bag: '囊', map: '圖', journal: '札', back: '×', run: '推到底' },
-  pad: { move: '左搖桿', look: '右搖桿', light: 'X', heavy: 'Y', dodge: 'A', guard: 'LB', skill: 'RB', drink: 'B', lock: 'R3', interact: 'RT', bag: 'Start', map: 'Back', journal: 'Start', back: 'B', run: 'LT' },
+  touch: { move: '左側搖桿', look: '右側滑動', light: '劍', heavy: '重', dodge: '閃', guard: '擋', skill: '招式圖示', drink: '藥', lock: '鎖', interact: '點提示', bag: '囊', map: '囊 → 地圖', journal: '囊 → 手札', back: '收', run: '推到底' },
+  pad: { move: '左搖桿', look: '右搖桿', light: 'X', heavy: 'Y', dodge: 'A', guard: 'LB', skill: 'RB', drink: 'B', lock: 'R3', interact: 'RT', bag: 'Start', map: 'Back', journal: 'Start → 手札', back: 'B', run: 'LT' },
 };

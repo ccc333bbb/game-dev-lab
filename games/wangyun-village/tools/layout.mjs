@@ -20,6 +20,8 @@ function prepare() {
   const S = {
     '標題': () => { peek(false); g.mode = 'title'; ui.hud(false); ui.title(true); return '.title'; }, '標題，有存檔': () => { peek(true); g.mode = 'title'; ui.hud(false); ui.title(true); return '.title'; },
     '標題裡的存檔': () => { peek(true); g.mode = 'title'; ui.hud(false); ui.title(true); ui.panels.show('save', g); return '.menu'; }, '標題裡的設定': () => { g.mode = 'title'; ui.hud(false); ui.title(true); ui.panels.show('opt', g); return '.menu'; },
+    ...Object.fromEntries([0, 1, 2, 3].map(i => ['手冊 ' + i, () => { ui.panels.chapter = i; return panel('guide'); }])),
+    '手冊，捲到底': () => { ui.panels.chapter = 3; panel('guide'); return scrolled(); },
     '走動': tick, '互動提示': () => { tick(); const q = g.dir.heroAt; ui.hd.setPrompt({ kind: 'npc', id: 'x' + innerWidth + innerHeight, x: q.x + 0.4, y: q.y + 1.9, z: q.z + 0.4, label: who, verb: '交談' }); }, '走動，有拾物字': () => { for (const m of msgs.slice(0, 5)) ui.toast(m + ' ×88', '', 'herb'); tick(); }, '地名': () => { tick(); ui.zone(zone.name, zone.sub ?? '霧裡有燈，燈下有人'); tick(); }, '頭目說話': () => { tick(); ui.line(long(Object.values(D.enemies).flatMap(e => (e.phases ?? []).map(p => p.line ?? '')), t => t.length) || page); tick(); },
     '牽掛橫幅': () => { tick(); const q = long(quests, x => Math.max(...Object.values(x[1].stages).map(v => v.text.length)))[1]; ui.qshow('新的牽掛', q.name, long(Object.values(q.stages), v => v.text.length).text); tick(); },
     ...Object.fromEntries(['move', 'talk', 'exit', 'trial', 'lock', 'parry', 'spring'].map(k => ['教學 ' + k, () => { const f = k === 'lock' || k === 'parry'; if (/move|talk|exit|trial/.test(k)) s.skills = { liuguang: 1 }; /* 剛開場只會一式，還沒有「換」 */ ui.teach(k, g); tick(); ui.teachEl.classList.remove('wait'); tick(); if (f) fight(k === 'lock'); }])),
@@ -56,7 +58,8 @@ function prepare() {
 
 const srv = await serve(), found = new Map(); let count = 0, bad = 0, errs = 0;
 const pass = async (list, touch) => {
-  const b = await open({ width: 1280, height: 720, touch }), st = await stage(b.page, srv.url, 'low'); await st.fresh(); await b.page.evaluate(prepare); if (touch) await b.page.evaluate(() => { const i = window.__wy.game.input; i.device = 'touch'; i.onDevice?.(); });
+  if (size && !list.some(([w, h]) => size === `${w}x${h}`)) return;
+  const b = await open({ width: 480, height: 320, touch }), st = await stage(b.page, srv.url, 'low'); await st.fresh(); await b.page.evaluate(prepare); if (touch) await b.page.evaluate(() => { const i = window.__wy.game.input; i.device = 'touch'; i.onDevice?.(); });
   const names = (await b.page.evaluate(() => window.__lay.names)).filter(n => !only || n.includes(only)); for (const [W, H] of list) { if (size && size !== `${W}x${H}`) continue; await b.page.setViewportSize({ width: W, height: H }); for (const big of [false, true]) for (const n of names) { count++; const r = await b.page.evaluate(([n, big]) => window.__lay.run(n, big), [n, big]); if (r.length) bad++; for (const p of r) { const k = `${n}：${p}`; found.set(k, [...(found.get(k) ?? []), `${W}×${H}${big ? '大' : ''}${touch ? '觸' : ''}`]); } if (pics) await b.page.evaluate(() => window.__wy.step(0, 0, true)), await b.page.screenshot({ path: `${pics}/${W}x${H}${big ? '-big' : ''}-${n.replace(/[，\s]/g, '_')}.png` }); } }
   errs += b.errors.length; await b.browser.close();
 };

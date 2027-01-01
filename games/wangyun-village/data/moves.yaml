@@ -2,39 +2,39 @@
 # cancel 是「收招第幾幀起可接該動作」；沒列出就代表必須等收招結束。
 # ── 主角：輕攻擊四式 ──
 light1:
-  { name: 橫掃, startup: 7, active: 3, recovery: 17, power: 0.9, poise: 9, knockback: 0.25, hitstop: 3, stun: 16, lunge: 0.7,
+  { name: 掃橋霜, startup: 7, active: 3, recovery: 17, power: 0.9, poise: 9, knockback: 0.25, hitstop: 3, stun: 16, lunge: 0.7,
     shape: { type: arc, reach: 2.3, arc: 130 }, cancel: { light: 5, heavy: 5, skill: 3, dodge: 2, guard: 5, move: 12 }, anim: slash_a, sfx: swing_light, vfx: slash, next: light2 }
 light2:
-  { name: 反撩, startup: 7, active: 3, recovery: 18, power: 1.0, poise: 9, knockback: 0.25, hitstop: 3, stun: 16, lunge: 0.7,
+  { name: 挑燈芯, startup: 7, active: 3, recovery: 18, power: 1.0, poise: 9, knockback: 0.25, hitstop: 3, stun: 16, lunge: 0.7,
     shape: { type: arc, reach: 2.3, arc: 130 }, cancel: { light: 5, heavy: 5, skill: 3, dodge: 2, guard: 5, move: 13 }, anim: slash_b, sfx: swing_light, vfx: slash, next: light3 }
 light3:
-  { name: 雲旋, startup: 9, active: 4, recovery: 20, power: 1.15, poise: 12, knockback: 0.4, hitstop: 4, stun: 18, lunge: 0.6,
+  { name: 挽雲袖, startup: 9, active: 4, recovery: 20, power: 1.15, poise: 12, knockback: 0.4, hitstop: 4, stun: 18, lunge: 0.6,
     shape: { type: arc, reach: 2.5, arc: 220 }, cancel: { light: 8, heavy: 7, skill: 4, dodge: 3, guard: 7, move: 15 }, anim: slash_c, sfx: swing_light, vfx: slash, next: light4 }
 light4:
-  { name: 劈山, startup: 13, active: 4, recovery: 28, power: 1.75, poise: 26, knockback: 1.3, hitstop: 7, stun: 26, lunge: 0.9,
+  { name: 斬山門, startup: 13, active: 4, recovery: 28, power: 1.75, poise: 26, knockback: 1.3, hitstop: 7, stun: 26, lunge: 0.9,
     shape: { type: arc, reach: 2.6, arc: 80 }, cancel: { skill: 8, dodge: 8, guard: 14, move: 22 }, anim: slash_d, sfx: swing_heavy, vfx: slash_big }
 # ── 主角：重攻擊、閃擊、反擊 ──
 heavy:
-  { name: 斷嶽, startup: 21, active: 5, recovery: 27, power: 2.3, poise: 44, knockback: 1.6, hitstop: 9, stun: 30, lunge: 1.2, armor: true,
+  { name: 破千崖, startup: 21, active: 5, recovery: 27, power: 2.3, poise: 44, knockback: 1.6, hitstop: 9, stun: 30, lunge: 1.2, armor: true,
     shape: { type: arc, reach: 2.8, arc: 100 }, cancel: { skill: 10, dodge: 9, guard: 16, move: 22 }, anim: heavy, sfx: swing_heavy, vfx: slash_big }
 dash_cut:
-  { name: 掠影, startup: 5, active: 4, recovery: 20, power: 1.2, poise: 14, knockback: 0.4, hitstop: 4, stun: 20, lunge: 2.0,
+  { name: 燕回身, startup: 5, active: 4, recovery: 20, power: 1.2, poise: 14, knockback: 0.4, hitstop: 4, stun: 20, lunge: 2.0,
     shape: { type: line, reach: 2.6, width: 1.3 }, cancel: { light: 7, heavy: 7, skill: 4, dodge: 5, guard: 8, move: 14 }, anim: thrust, sfx: swing_light, vfx: thrust, next: light2 }
 riposte:
-  { name: 還鋒, startup: 6, active: 4, recovery: 22, power: 2.6, poise: 30, knockback: 0.8, hitstop: 9, stun: 34, lunge: 1.4, armor: true,
+  { name: 借刃還鋒, startup: 6, active: 4, recovery: 22, power: 2.6, poise: 30, knockback: 0.8, hitstop: 9, stun: 34, lunge: 1.4, armor: true,
     shape: { type: line, reach: 2.9, width: 1.5 }, cancel: { light: 9, skill: 6, dodge: 6, guard: 10, move: 15 }, anim: thrust, sfx: swing_heavy, vfx: thrust, next: light2 }
 # ── 主角：四種劍意（用途各異）──
 skill_wind:      # 位移：穿身突進，全程無敵，路徑上皆命中
-  { name: 流光, startup: 7, active: 9, recovery: 16, power: 1.5, scale: ling, poise: 16, knockback: 0.2, hitstop: 5, stun: 24, lunge: 6.0, iframes: [2, 17],
+  { name: 流光過隙, startup: 7, active: 9, recovery: 16, power: 1.5, scale: ling, poise: 16, knockback: 0.2, hitstop: 5, stun: 24, lunge: 6.0, iframes: [2, 17],
     shape: { type: line, reach: 2.0, width: 2.0 }, cancel: { light: 4, heavy: 4, dodge: 4, guard: 4, skill: 8, move: 10 }, anim: dash, sfx: skill_wind, vfx: wind }
 skill_fire:      # 控場：在身前留下火域，持續灼燒並驅散霧傀
-  { name: 燎原, startup: 16, active: 4, recovery: 22, power: 0.5, scale: ling, poise: 7, knockback: 0, hitstop: 1, stun: 6, hits: 1,
+  { name: 燎原留火, startup: 16, active: 4, recovery: 22, power: 0.5, scale: ling, poise: 7, knockback: 0, hitstop: 1, stun: 6, hits: 1,
     shape: { type: zone, radius: 2.7, offset: 2.4, life: 5, every: 0.5 }, cancel: { dodge: 8, guard: 10, light: 12, move: 14 }, anim: cast_ground, sfx: skill_fire, vfx: fire }
 skill_water:     # 守勢：架勢期間受擊即化解、回血並反震
-  { name: 聽溪, startup: 3, active: 48, recovery: 12, power: 1.8, scale: ling, poise: 40, knockback: 2.2, hitstop: 8, stun: 40,
+  { name: 聽溪卸甲, startup: 3, active: 48, recovery: 12, power: 1.8, scale: ling, poise: 40, knockback: 2.2, hitstop: 8, stun: 40,
     shape: { type: circle, radius: 3.4, offset: 0 }, cancel: { dodge: 0, light: 4, move: 6 }, anim: stance, sfx: skill_water, vfx: water }
 skill_thunder:   # 破勢：遠距落雷，極高削韌，前搖長
-  { name: 驚蟄, startup: 30, active: 4, recovery: 26, power: 3.0, scale: ling, poise: 90, knockback: 1.0, hitstop: 10, stun: 44, armor: true,
+  { name: 驚蟄叩關, startup: 30, active: 4, recovery: 26, power: 3.0, scale: ling, poise: 90, knockback: 1.0, hitstop: 10, stun: 44, armor: true,
     shape: { type: circle, radius: 2.3, offset: 6.0 }, cancel: { dodge: 10, guard: 14, light: 16, move: 18 }, anim: cast_sky, sfx: skill_thunder, vfx: thunder }
 # ── 霧狼：繞圈、撲咬、退開 ──
 wolf_bite:
@@ -50,7 +50,7 @@ boar_charge:
 boar_gore:
   { name: 挑牙, startup: 24, active: 5, recovery: 32, power: 1.0, poise: 24, knockback: 1.2, hitstop: 5, stun: 24, lunge: 0.8, track: 2,
     shape: { type: arc, reach: 1.9, arc: 100 }, telegraph: arc, anim: gore, sfx: boar_grunt }
-# ── 山賊刀客：連斬、劈砍 ──
+# ── 攔山刀客：連斬、劈砍 ──
 blade_slash1:
   { name: 斜劈, startup: 27, active: 4, recovery: 20, power: 0.9, poise: 14, knockback: 0.3, stun: 18, lunge: 0.9, track: 3,
     shape: { type: arc, reach: 2.2, arc: 110 }, telegraph: arc, anim: slash_a, sfx: swing_foe, next: blade_slash2 }
@@ -60,7 +60,7 @@ blade_slash2:
 blade_chop:
   { name: 開山刀, startup: 42, active: 5, recovery: 40, power: 1.7, poise: 40, knockback: 1.2, hitstop: 7, stun: 32, lunge: 1.4, track: 1.6, armor: true, guardable: false,
     shape: { type: arc, reach: 2.5, arc: 60 }, telegraph: red, anim: heavy, sfx: swing_heavy }
-# ── 山賊弓手：拉弓瞄準、貼身踢開 ──
+# ── 攔山弓手：拉弓瞄準、貼身踢開 ──
 archer_shot:
   { name: 冷箭, startup: 48, active: 2, recovery: 30, power: 1.0, poise: 12, knockback: 0.3, stun: 16, track: 2.4,
     shape: { type: projectile, speed: 19, radius: 0.35, life: 1.2 }, telegraph: line, anim: bow, sfx: bow }
@@ -76,19 +76,19 @@ wraith_claw:
     shape: { type: arc, reach: 2.1, arc: 150 }, telegraph: arc, anim: claw, sfx: wraith_claw, vfx: mist }
 # ── 顧長亭（橋頭試劍）與石敢 ──
 gu_cut1:
-  { name: 問路, startup: 24, active: 4, recovery: 16, power: 0.7, poise: 12, knockback: 0.3, stun: 16, lunge: 1.2, track: 3,
+  { name: 臨溪問路, startup: 24, active: 4, recovery: 16, power: 0.7, poise: 12, knockback: 0.3, stun: 16, lunge: 1.2, track: 3,
     shape: { type: arc, reach: 2.4, arc: 120 }, telegraph: arc, anim: slash_a, sfx: swing_light, vfx: slash, next: gu_cut2 }
 gu_cut2:
-  { name: 折柳, startup: 16, active: 4, recovery: 34, power: 0.8, poise: 14, knockback: 0.4, stun: 18, lunge: 1.2, track: 2,
+  { name: 隔岸折柳, startup: 16, active: 4, recovery: 34, power: 0.8, poise: 14, knockback: 0.4, stun: 18, lunge: 1.2, track: 2,
     shape: { type: arc, reach: 2.4, arc: 140 }, telegraph: arc, anim: slash_b, sfx: swing_light, vfx: slash }
 gu_thrust:
   { name: 長亭送別, startup: 36, active: 6, recovery: 36, power: 1.2, poise: 22, knockback: 0.8, stun: 24, lunge: 4.5, track: 2,
     shape: { type: line, reach: 2.4, width: 1.0 }, telegraph: line, anim: thrust, sfx: swing_heavy, vfx: thrust }
 shi_sweep:
-  { name: 橫掃千軍, startup: 34, active: 6, recovery: 34, power: 1.1, poise: 28, knockback: 1.4, hitstop: 6, stun: 26, lunge: 0.6, track: 1.6, armor: true,
+  { name: 攔山一橫, startup: 34, active: 6, recovery: 34, power: 1.1, poise: 28, knockback: 1.4, hitstop: 6, stun: 26, lunge: 0.6, track: 1.6, armor: true,
     shape: { type: arc, reach: 3.0, arc: 240 }, telegraph: arc, anim: slash_c, sfx: swing_heavy }
 shi_leap:
-  { name: 落石, startup: 48, active: 5, recovery: 46, power: 1.8, poise: 55, knockback: 1.6, hitstop: 9, stun: 34, lunge: 5.0, track: 1.6, armor: true, guardable: false,
+  { name: 墜崖鑿, startup: 48, active: 5, recovery: 46, power: 1.8, poise: 55, knockback: 1.6, hitstop: 9, stun: 34, lunge: 5.0, track: 1.6, armor: true, guardable: false,
     shape: { type: circle, radius: 2.4, offset: 0.8 }, telegraph: red, anim: leap, sfx: slam, vfx: dust }
 # ── 守劍人・陸聽雪：一階段是劍客，二階段是霧 ──
 lu_cut1:
@@ -107,13 +107,13 @@ lu_draw:
   { name: 聽雪, startup: 58, active: 6, recovery: 56, power: 2.4, poise: 60, knockback: 1.8, hitstop: 10, stun: 40, lunge: 3.0, track: 1.0, armor: true, guardable: false,
     shape: { type: arc, reach: 4.4, arc: 160 }, telegraph: red, anim: draw, sfx: boss_draw, vfx: slash_boss }
 lu_wave:
-  { name: 霧刃, startup: 34, active: 2, recovery: 36, power: 1.1, poise: 20, knockback: 0.6, stun: 20, track: 3,
+  { name: 三聲不應, startup: 34, active: 2, recovery: 36, power: 1.1, poise: 20, knockback: 0.6, stun: 20, track: 3,
     shape: { type: projectile, speed: 11, radius: 0.7, life: 1.8, count: 3, spread: 34 }, telegraph: arc, anim: slash_c, sfx: wraith_cast, vfx: mist_blade }
 lu_rain:
   { name: 萬劍歸塚, startup: 54, active: 4, recovery: 60, power: 0.9, poise: 18, knockback: 0.3, stun: 18, armor: true, guardable: false,
     shape: { type: zone, radius: 3.0, offset: 0, life: 2.4, every: 0.45 }, telegraph: circle, anim: cast_sky, sfx: boss_rain, vfx: sword_rain }
 lu_vanish:
-  { name: 入霧, startup: 26, active: 6, recovery: 38, power: 1.3, poise: 26, knockback: 0.8, hitstop: 6, stun: 24, lunge: 2.6, track: 4,
+  { name: 雪過無痕, startup: 26, active: 6, recovery: 38, power: 1.3, poise: 26, knockback: 0.8, hitstop: 6, stun: 24, lunge: 2.6, track: 4,
     shape: { type: arc, reach: 2.9, arc: 150 }, telegraph: arc, anim: slash_d, sfx: swing_heavy, vfx: slash_boss }
 dummy_none:
   { name: 無, startup: 1, active: 1, recovery: 1, power: 0, poise: 0, shape: { type: arc, reach: 0, arc: 0 }, anim: idle }

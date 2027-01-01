@@ -16,14 +16,15 @@ innkeeper:
     - { at: '13:00', place: inn1__counter, act: idle }
     - { at: '23:00', place: inn1__seat_n, act: sit }
 peddler:
-  name: 貨郎
+  name: 唐七
+  title: 貨郎
   dialogue: peddler
   speed: 1.15
   look: { base: m, hair: short, outfit: duanda, color: '#4f6470', trim: '#c0a064', pants: '#40392f', skin: '#c99470', hat: douli, back: pole }
   barks:
     - { when: { raining: true }, text: 這雨下的，茶葉可不能潮。 }
     - { when: { time: ['17:00', '20:00'] }, text: 收攤價，收攤價。 }
-    - { text: 針線、茶葉、山外頭的消息—— }
+    - { text: 貨郎唐七，行走四方！ }
   schedule:
     - { at: '05:00', place: stall_side, act: idle }
     - { at: '12:00', place: inn1__seat_e, act: sit }
@@ -46,6 +47,7 @@ fubo:
   rain: { place: grocery__counter, act: idle }
 doctor:
   name: 沈大夫
+  title: 沈留白
   dialogue: doctor
   speed: 0.9
   look: { base: m, hair: beard, outfit: robe, color: '#5f6f68', trim: '#d2c9ae', pants: '#4b524d', skin: '#dcae88', hairColor: '#8d8880' }
@@ -88,7 +90,7 @@ achui:
   rain: { place: smithy__bench, act: idle }
 smith:
   name: 老鐵
-  title: 鐵匠
+  title: 聽火匠
   dialogue: smith
   speed: 0.95
   look: { base: m, hair: beard, outfit: duanda, color: '#584233', trim: '#2a221c', pants: '#3b3128', skin: '#b57f5b', apron: '#3d2f25', scarf: '#6b5a48', scale: 1.06 }
@@ -117,13 +119,14 @@ wang:
     - { at: '20:00', place: wang__bed_side, act: idle }
   rain: { place: wang__loom, act: work }
 scholar:
-  name: 書生
+  name: 柳遲
+  title: 書生
   dialogue: scholar
   speed: 1.0
   look: { base: m, hair: topknot, outfit: robe, color: '#a7b0b4', trim: '#56636b', pants: '#6b6f70', skin: '#e4b797', back: bundle }
   barks:
     - { when: { time: ['19:15', '23:00'] }, text: 噓。你聽，劍聲。 }
-    - { text: 霧鎖江樓……江樓呢？ }
+    - { text: 書生柳遲，求半句詩。 }
   schedule:
     - { at: '06:30', place: bn, act: read }
     - { at: '10:00', place: chess_b, act: read }
@@ -149,6 +152,7 @@ water:
   rain: { place: under_eaves, act: idle }
 chess:
   name: 棋翁
+  title: 半目仙
   dialogue: chess
   speed: 0.72
   look: { base: m, hair: beard, outfit: robe, color: '#8b8573', trim: '#544d3f', pants: '#635c4f', skin: '#d6a985', hairColor: '#d9d6cf', hand: staff, scale: 0.94 }
@@ -194,7 +198,7 @@ farmer:
   rain: { place: farmer__table, act: sit }
 gu:
   name: 顧長亭
-  title: 俠客
+  title: 橋頭劍
   dialogue: gu
   speed: 1.25
   look: { base: m, hair: topknot, outfit: robe, color: '#33504a', trim: '#86aa9d', pants: '#26332f', skin: '#d3a17b', hand: sword, stubble: true, scale: 1.03 }
@@ -225,6 +229,7 @@ shiliu:
     - { at: '00:00', place: hut_back, act: crouch }
 shigan:
   name: 石敢
+  title: 攔山刀
   dialogue: shigan
   speed: 1.3
   look: { base: m, hair: beard, outfit: duanda, color: '#4a3a30', trim: '#7e2d22', pants: '#33291f', skin: '#a9714e', scarf: '#6e2a22', hand: dao, scale: 1.1, pelt: true }
@@ -255,6 +260,7 @@ lu:
     - { when: { var: global.boss_down, value: true }, place: arena__sword_side, act: sit }
 zaopo:
   name: 灶婆婆
+  title: 老鏢頭
   dialogue: zaopo
   speed: 0.68
   look: { base: f, hair: buns, outfit: ruqun, color: '#4c5661', trim: '#30343a', skirt: '#5a5145', skin: '#cf9d79', hairColor: '#c4bfb5', scarf: '#6a5a48', apron: '#a39a87', scale: 0.93 }
@@ -274,7 +280,7 @@ zaopo:
     - { at: '21:30', place: mason__hearth_rest, act: sit }
 shitou:
   name: 老石頭
-  title: 石匠
+  title: 點睛手
   dialogue: shitou
   speed: 0.6
   look: { base: m, hair: beard, outfit: duanda, color: '#7f7a6e', trim: '#4d483f', pants: '#545047', skin: '#b8876a', hairColor: '#b3aea4', apron: '#6a4c34', scale: 1.0 }

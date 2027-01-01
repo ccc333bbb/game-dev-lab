@@ -154,7 +154,7 @@ describe('敵人', () => {
   });
   it('刀客舉刀格擋後會自己放下', () => { const { b } = duel([['blade', 0, 1.8]]); calm(b); const f = b.foes[0]!; f.stun = 34; b.set(f, 'guard'); run(b, 40); expect(f.state).toBe('free'); });
   it('頭目跌破 55% 進第二階段，換一套招；受傷致死後回報擊倒', () => {
-    const { b, core } = duel([['lu', 0, 3]]); const f = b.foes[0]!; f.hp = f.maxHp * 0.56; b.step(press({ heavy: true })); const ev = until(b, () => f.phase === 1, 90); expect(of(ev, 'phase')[0]!.line).toContain('師弟');
+    const { b, core } = duel([['lu', 0, 3]]); const f = b.foes[0]!; f.hp = f.maxHp * 0.56; b.step(press({ heavy: true })); const ev = until(b, () => f.phase === 1, 90); expect(of(ev, 'phase')[0]!.line).toContain('師兄，你又讓我');
     const seen = new Set<string>(); for (let i = 0; i < 4800; i++) { core.state.hp = core.stats.hp; b.step(NO_INPUT); for (const e of b.drain()) if (e.type === 'start') seen.add(e.move); } for (const m of ['lu_wave', 'lu_rain', 'lu_vanish']) expect(seen, m).toContain(m);
     f.hp = 1; f.state = 'free'; f.brain.immune = 0; f.visible = 1; b.player.x = f.x; b.player.z = f.z - 1.5; b.player.face = 0; b.set(b.player, 'free'); b.lock = f.id; until(b, () => core.state.slain.lu === 1, 400, press({ light: true, lock: f.id }));
   });
