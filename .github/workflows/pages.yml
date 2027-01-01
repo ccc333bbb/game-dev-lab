@@ -2,7 +2,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['games/wangyun-village/**', '.github/workflows/pages.yml']
+    paths: ['games/**', 'pages/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,9 +18,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    defaults:
-      run:
-        working-directory: games/wangyun-village
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,11 +25,36 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: games/wangyun-village/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - name: Build wangyun-village
+        working-directory: games/wangyun-village
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Assemble site (portal + one subpath per game)
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp pages/index.html _site/index.html
+          mkdir -p _site/wangyun-village
+          cp -r games/wangyun-village/dist/. _site/wangyun-village/
+          copy_if() {
+            if [ -f "$1" ]; then
+              mkdir -p "_site/$2"
+              cp "$1" "_site/$2/index.html"
+              echo "copied $2"
+            else
+              echo "skip $2 (not in repo yet)"
+            fi
+          }
+          copy_if games/wangyun-idle/wangyun-idle.html wangyun-idle
+          copy_if games/golden-island/golden-island-v3.html golden-island
+          copy_if games/bangkok-lunch/bangkok-lunch-td.html bangkok-lunch
+          copy_if games/tang-star-map/tang-star-map-hd2d.html tang-star-map
+          copy_if games/gear-and-spell/gear-and-spell.html gear-and-spell
+          find _site -maxdepth 2 -name index.html | sort
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: games/wangyun-village/dist
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
