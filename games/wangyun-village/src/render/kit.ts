@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { LAYER, LAYERS, type LayerName } from './layers.ts';
 
 export interface Surf { l: LayerName; c?: string; ao?: number; e?: number; band?: boolean; tri?: boolean; rep?: number; wear?: number }
-export const FLAG_BAND = 32, FLAG_TRI = 64;
+export const FLAG_BAND = 32, FLAG_TRI = 64, FLAG_LINING = 128;
 type V3 = readonly [number, number, number];
 const srgb = new Map<string, [number, number, number]>();
 const rgb = (h = '#ffffff') => { let v = srgb.get(h); if (!v) { const n = parseInt(h.slice(1), 16); v = [n >> 16, (n >> 8) & 255, n & 255]; srgb.set(h, v); } return v; };

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), require = createRequire(import.meta.url);
 function playwright() { for (const n of ['playwright', 'playwright-core', '@playwright/test']) try { return require(n); } catch { /* 試下一個 */ } console.error('需要 Playwright：npm i --no-save playwright && npx playwright install chromium'); process.exit(2); }
-const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', webmanifest: 'application/manifest+json' };
+const MIME = { woff2: 'font/woff2', mp3: 'audio/mpeg', html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', webmanifest: 'application/manifest+json' };
 /** 把建置結果當成純靜態站台提供，跟正式部署一樣；DIST 可指到另一份建置，好幾個工具能同時跑。 */
 export async function serve() {
   if (process.env.URL) return { url: process.env.URL.replace(/\/$/, ''), stop() {} }; const dir = resolve(process.env.DIST ?? root + 'dist'); if (!existsSync(dir + '/index.html')) { console.error('先執行 npm run build'); process.exit(2); }
@@ -16,12 +16,12 @@ export async function serve() {
 }
 export async function open({ width = 1280, height = 720, touch = false, scale = 1, video } = {}) {
   const { chromium } = playwright(), exe = process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined); const gpu = process.env.GPU === '1' ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-  const browser = await chromium.launch({ args: [...gpu, '--autoplay-policy=no-user-gesture-required'], ...(exe && !existsSync(exe + '/chrome-linux') ? { executablePath: exe } : {}) }), context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: scale, ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}) }), page = await context.newPage(); page.setDefaultTimeout(240000);
+  const browser = await chromium.launch({ args: [...gpu], ...(exe && !existsSync(exe + '/chrome-linux') ? { executablePath: exe } : {}) }), context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: scale, ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}) }), page = await context.newPage(); page.setDefaultTimeout(+(process.env.WY_TIMEOUT ?? 240000));
   const errors = [], seen = new Set(); const add = t => { const k = t.slice(0, 160); if (!seen.has(k)) { seen.add(k); errors.push(t.slice(0, 900)); console.log('  ✗', t.slice(0, 400)); } }; page.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && /THREE|WebGL: INVALID/.test(m.text()))) add(m.text()); }); page.on('pageerror', e => add('頁面錯誤：' + e.message + '\n' + (e.stack ?? '').slice(0, 500))); return { browser, context, page, errors };
 }
 /** 進到遊戲並提供擺位、步進、截圖等工具（截圖工具與開發時檢查共用；通關驗證不使用擺位）。 */
 export async function stage(page, url, tier = 'high') {
-  await page.goto(`${url}/?test&tier=${tier}`); await page.waitForFunction(() => window.__wy?.game.mode === 'title'); const ev = (f, a) => page.evaluate(f, a);
+  await page.goto(`${url}/?test&manual&tier=${tier}`); await page.waitForFunction(() => window.__wy?.game.mode === 'title'); const ev = (f, a) => page.evaluate(f, a);
   const step = (n = 1, dt = 1 / 30, render = false) => ev(([n, dt, r]) => { window.__wy.manual(true); window.__wy.step(dt, n, r); }, [n, dt, render]);
   return { ev, step, wait: ms => page.waitForTimeout(ms), shot: async (path, n = 3) => { await step(n, 1 / 30, true); if (path) await page.screenshot({ path }); return ev(() => ({ ...window.__wy.gfx.stats })); },
     fresh: async () => { await ev(async () => { const w = window.__wy, g = w.game; w.manual(true); w.ui.title(false); await g.newGame(); for (let i = 0; i < 60 && g.mode !== 'play'; i++) { g.nextPage?.(); w.step(1 / 30, 1, false); await new Promise(r => setTimeout(r, 250)); } }); await page.waitForTimeout(700); },

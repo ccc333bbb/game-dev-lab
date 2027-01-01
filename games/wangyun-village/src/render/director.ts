@@ -1,5 +1,6 @@
 // 導演：把核心狀態與戰鬥模擬映成畫面。只讀狀態；位置在兩個模擬幀之間內插。
 import * as THREE from 'three';
+import { nearestLog } from './drape.ts';
 import type { Figure, GameData } from '../data/schema.ts';
 import { type Beat, BEATS, gradeOf } from '../feel.ts';
 import type { Actor, Battle, BattleEvent } from '../sim/battle.ts';
@@ -16,7 +17,7 @@ import type { Spot } from '../audio.ts';
 import type { Doll } from './doll.ts';
 import type { Gfx } from './gfx.ts';
 import { pickupMesh } from './pickups.ts';
-import { seeUpdate } from './see.ts';
+import { SIDE_CUT, seeUpdate, wallCut } from './see.ts';
 import { U } from './shared.ts';
 import { COLD_C, GOLD, INK, RED, SPARK, Vfx, WIND_C } from './vfx.ts';
 import type { Lamp } from './arch.ts';
@@ -36,7 +37,7 @@ const SKILL_C: Record<string, readonly [number, number, number]> = { wind: WIND_
 export const CAST: Record<string, string[]> = { mason: ['zaopo', 'shitou'] };
 export class Director {
   /** 對話時補在說話者斜前方的一盞柔光，讓五官有明暗。 */ private key: Lamp = { x: 0, y: 0, z: 0, c: '#ffe0c0', i: 2.6, r: 2.6, night: false, pri: 9 };
-  rig: Rig; view: ZoneView | null = null; lib!: Lib; chars!: CharLib; vfx!: Vfx; lamps!: LampPool; hero!: Human; private heroSkin = ''; npcs = new Map<string, NpcView>(); foes = new Map<string, FoeView>(); private views = new Map<string, ZoneView>(); private pick = new Map<string, THREE.Object3D>(); private cr: Critters | null = null; private prev = new Map<string, [number, number, number]>(); private heroPos = new THREE.Vector3(); private heroVel = new THREE.Vector3(); private wind = 1; private gust = 0; rain = 0; hourOverride: number | null = null; private pickKey = ''; private loading = new Set<string>(); private gearKey = ''; private inFightT = 0; private stepPh = 0; onStep: ((surface: string, run: boolean) => void) | null = null; private slow = 1; private slowT = 0; private dummyT = new Map<THREE.Mesh, number>(); quiet = false; shotHour = false; private tmp = new THREE.Vector3(); showHero = true; doll: Doll | null = null; dollOn = false;
+  rig: Rig; view: ZoneView | null = null; lib!: Lib; chars!: CharLib; vfx!: Vfx; lamps!: LampPool; hero!: Human; private heroSkin = ''; npcs = new Map<string, NpcView>(); foes = new Map<string, FoeView>(); private views = new Map<string, ZoneView>(); private pick = new Map<string, THREE.Object3D>(); private cr: Critters | null = null; private prev = new Map<string, [number, number, number]>(); private heroPos = new THREE.Vector3(); private heroVel = new THREE.Vector3(); private wind = 1; private gust = 0; rain = 0; hourOverride: number | null = null; private pickKey = ''; private loading = new Set<string>(); private gearKey = ''; private inFightT = 0; private stepDelay = 0; onStep: ((surface: string, run: boolean) => void) | null = null; private slow = 1; private slowT = 0; private dummyT = new Map<THREE.Mesh, number>(); quiet = false; shotHour = false; private tmp = new THREE.Vector3(); showHero = true; doll: Doll | null = null; dollOn = false;
   constructor(public gfx: Gfx, public assets: Assets, public data: GameData) { this.rig = new Rig(gfx.camera); }
   async load(first: string[], progress: (k: number) => void) {
     let n = 0; const tick = <T>(p: Promise<T>) => p.then(v => { progress(++n / 3); return v; }); const [lib, chars] = await Promise.all([tick(loadLib(this.assets, this.gfx)), tick(loadChars(this.assets, first))]); this.lib = lib; this.chars = chars; this.lamps = new LampPool(this.gfx.scene, this.gfx); this.vfx = new Vfx(chars.held); this.gfx.scene.add(this.vfx.group); progress(1);
@@ -75,6 +76,7 @@ export class Director {
     Body.robes = 0; Body.robeMax = { high: 6, mid: 3, low: 0 }[this.gfx.tier]; U.uTime.value += dt; const t = U.uTime.value; this.gust += dt * (0.25 + 0.2 * Math.sin(t * 0.13)); this.wind = 0.75 + 0.35 * Math.sin(this.gust) + 0.25 * Math.sin(this.gust * 2.7 + 1) + this.rain * 0.7; const wk = v.indoor ? 0.05 : zone.kind === 'arena' ? this.wind * 1.35 : this.wind; U.uWind.value.set(0.8, 0.6, Math.max(0.05, wk), t); U.uBlow.value += dt * Math.max(0.05, wk); U.uWet.value += ((v.indoor ? 0 : Math.min(1, this.rain * 1.3)) - U.uWet.value) * Math.min(1, dt * 0.25 + (this.rig['snap'] ? 1 : 0)); this.gfx.sky.set(hour, v.indoor ? this.rain * 0.8 : this.rain, this.clear ? { ...v.look, mist: (v.look.mist ?? 1) * 0.12, far: (v.look.far ?? 1) * 0.55, hills: this.peaks || (v.look.hills ?? 1) } : v.look);
     // 主角
     const b = o.battle; let hx = s.pos[0], hz = s.pos[1], hf = s.face; if (b) { [hx, hz, hf] = this.lerp(b.player, o.alpha); } const gy = G(hx, hz), hy = (this.heroY = this.rig['snap'] || Math.abs(gy - this.heroY) > 0.7 ? gy : this.heroY + (gy - this.heroY) * (1 - Math.exp(-dt * 20))); /* 上下台階是抬腳，不是瞬間跳一截 */ this.heroPos.set(hx, hy, hz); this.heroVel.set(b?.player.vx ?? 0, 0, b?.player.vz ?? 0); const fight = !!b?.inCombat; this.inFightT = fight || b?.player.state === 'attack' || b?.player.state === 'guard' ? 2.6 : Math.max(0, this.inFightT - dt);
+    nearestLog(v.layout.props, G, hx, hz, this.hero.body.cm.log.value);
     const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live(o.heroWalk ? d : { ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
     { const r = U.uRim.value, k = v.indoor ? 0 : U.uLamp.value * (this.inFightT > 0 ? 1 : 0.3); r.w += (k - r.w) * Math.min(1, dt * 3); } // 夜裡的月光輪廓：交手時加重
     U.uHero.value.copy(this.heroPos); if (this.rig.mode === 'shot') U.uHero.value.y = -100; /* 固定機位不替主角挖開枝葉 */ this.drawCast(dt, G);
@@ -85,22 +87,36 @@ export class Director {
     if (this.rig.mode === 'talk' && this.rig.talk && o.talking) for (const [v, id] of [[this.rig.talk.a, 'player'], [this.rig.talk.b, o.talking]] as const) { const d = this.headOf(id)?.sub(v), l = d?.length() ?? 0; if (d && l > 0.06) v.addScaledVector(d, (1 - 0.06 / l) * (1 - Math.exp(-dt * 6))); } /* 開口時會直起身、轉過來：對話鏡頭跟著頭走，六公分以內的晃動不理 */
     const lock = o.lock && b?.find(o.lock) ? this.at(o.lock, 0, new THREE.Vector3()) : null; this.rig.update(dt, this.heroPos, this.heroVel, { lock, space: v.space, ground: G, zone, fight, auto: o.auto, height: H.body.height }); const c = this.gfx.camera, follow = this.rig.mode === 'follow'; if (follow) { const near = c.position.distanceTo(this.tmp.copy(this.heroPos).setY(hy + 1.3)); H.body.root.visible = this.showHero && near > 0.45; H.body.cm.dis.value = near < 1.3 ? -3 : 0; } else H.body.cm.dis.value = 0;
     // 擋在鏡頭與主角之間的道具淡出；室內鏡頭退到牆外時，那面牆讓開
-    if (v.pit) v.pit.visible = follow && c.position.y < G(c.position.x, c.position.z) - 0.02;
-    U.uSeeK.value = follow ? 1 : 0; if (follow) seeUpdate(v.see, c.position, this.heroPos, cut ? 1 : dt); v.flora.veil(c.position, this.heroPos, cut ? 1 : dt, follow); if (v.indoor) { const [x0, z0, x1, z1] = zone.bounds, g = (q: number) => (follow ? Math.max(0, Math.min(1, (q - 0.2) / 0.15)) : 0) /* 牆面在界線外 0.35 米：鏡頭穿出去的那一刻才讓開 */, e = c.position; U.uRoom.value.set(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05); U.uCut.value.set(g(x0 - e.x), g(z0 - e.z), g(e.x - x1), g(e.z - z1)); }
+    U.uSeeK.value = follow ? 1 : 0; if (follow) seeUpdate(v.see, c.position, this.heroPos, cut ? 1 : dt);
+    // 淡去砌石下方的土埂時，仍要看得到腳下的土面。
+    if (v.pit) v.pit.visible = follow && (c.position.y < G(c.position.x, c.position.z) - 0.02 ||
+      (zone.kind === 'mason' && U.uSeeB.value.some((b, i) => i < U.uSeeN.value && b.z > 2.5 && b.w > 0.01)));
+    v.flora.veil(c.position, this.heroPos, cut ? 1 : dt, follow);
+    if (v.indoor) {
+      const [x0, z0, x1, z1] = zone.bounds, e = c.position, q = U.uCut.value;
+      const g = (over: number, last: number) => follow ? wallCut(over, cut ? 0 : last, cut ? 1 : dt) : 0;
+      U.uRoom.value.set(x0 - SIDE_CUT, z0 - 0.05, x1 + SIDE_CUT, z1 + 0.05);
+      q.set(g(x0 - e.x, q.x), g(z0 - e.z, q.y), g(e.x - x1, q.z), g(e.z - z1, q.w));
+    }
     { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) this.gfx.focus = c.position.distanceTo(T); this.gfx.dof += ((T ? 1 : 0) - this.gfx.dof) * Math.min(1, dt * 5); }
     const foc = this.rig.mode === 'follow' || this.rig.mode === 'talk' ? this.heroPos : c.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(11).add(c.position); if (foc !== this.heroPos) foc.y = G(foc.x, foc.z); // 過場鏡頭離主角很遠：草木跟著鏡頭長，不跟主角
     v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.75 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.75 * this.rig.talkSide; this.key.y = f.y + 0.42; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5); /* 交手時四周略暗，決勝的那一刻再收緊；收得快、放得慢 */ { const G_ = this.gfx, k = (this.hushT -= dt) > 0 ? this.hushK : fight ? 0.16 : 0; G_.hush += (k - G_.hush) * (1 - Math.exp(-dt * (k > G_.hush ? 14 : 3.5))); }
     if (this.fresh) { this.fresh = false; this.gfx.compile(); }
   }
-  private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz); if (!on || sp < 0.5) { this.stepPh = 0.35; return; } this.stepPh += dt * (sp > 2.6 ? sp / 1.55 : sp / 0.72); if (this.stepPh >= 1) { this.stepPh -= 1; const run = sp > 2.6; this.onStep?.(surface, run); if (run && U.uWet.value < 0.4 && !this.view!.indoor) this.vfx.dust(d.x - d.vx * 0.05, d.z - d.vz * 0.05, 2, 0.4, 0.26); else if (U.uWet.value >= 0.4) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.vfx.parts.emit(4, d.x, this.view!.space.height(d.x, d.z) + 0.04, d.z, Math.cos(a) * 0.9, 1.3, Math.sin(a) * 0.9, 0.3, 0.05, [0.7, 0.8, 0.85], 0.7, 9); } } }
-  /** 流光的殘影與風痕：每走一段路留一個影子，人停下時劍光才追上來。 */
+  private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz);
+    // 鞋聲與落塵跟著同一隻腳著地。急轉向時避免重複觸發。
+    this.stepDelay = Math.max(0, this.stepDelay - dt);
+    if (on && sp >= 0.5 && this.hero.gait.landed && !this.stepDelay) {
+      this.stepDelay = 0.12;
+      const run = sp > 2.6; this.onStep?.(surface, run); if (run && U.uWet.value < 0.4 && !this.view!.indoor) this.vfx.dust(d.x - d.vx * 0.05, d.z - d.vz * 0.05, 2, 0.4, 0.26); else if (U.uWet.value >= 0.4) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.vfx.parts.emit(4, d.x, this.view!.space.height(d.x, d.z) + 0.04, d.z, Math.cos(a) * 0.9, 1.3, Math.sin(a) * 0.9, 0.3, 0.05, [0.7, 0.8, 0.85], 0.7, 9); } } }
+  /** 流光的劍鋒始終在前，每走一段路留一個淡影。 */
   private rushOf(a: Actor, h: Human, x: number, y: number, z: number, face: number) {
     const on = a.state === 'attack' && a.move?.vfx === 'wind', fx = Math.sin(face), fz = Math.cos(face), R = this.rush; if (!on && !R.on) { R.done = false; return; } if (R.done) return;
-    if (!R.on) { R.on = true; R.next = 0.45; /* 人離開原位才留影，免得疊在自己身上 */ R.x = x; R.z = z; } const d = Math.hypot(x - R.x, z - R.z); this.vfx.dash(x, y, z, fx, fz); if (d >= R.next) { R.next = d + 1.5; this.vfx.ghosts.snap(h.body, WIND_C, 0.80, 0.40 + d * 0.04); }
+    if (!R.on) { R.on = true; R.next = 0.45; /* 人離開原位才留影，免得疊在自己身上 */ R.x = x; R.z = z; } const d = Math.hypot(x - R.x, z - R.z); this.vfx.dash(x, y, z, fx, fz); if (d >= R.next) { R.next = d + 1.5; this.vfx.ghosts.snap(h.body, WIND_C, 0.38, 0.18 + d * 0.014); }
     if (!on || a.t > a.startup + a.move!.active) { R.on = false; R.done = on; this.vfx.arrive(x, z, fx, fz); }
   }
   private rush = { on: false, done: false, next: 0, x: 0, z: 0 };
-  private trailOf(id: string, a: Actor, h: Human) { const m = a.move, on = a.state === 'attack' && !!m && a.t > a.startup - 3 && a.t <= a.startup + m.active + 2; const key = m?.vfx ?? 'slash', tr = TRAILS[key] ?? TRAILS.slash!; if (!on && !this.vfx.trails.has(id)) return; if (h.sword || h.bladeLen) this.vfx.trail(id, h.swordBase, h.swordTip, PIV.copy(h.body.root.position).setY(h.body.root.position.y + 1.15), on && !['kick', 'bow', 'cast_ground'].includes(m!.anim), tr[0], tr[1]); }
+  private trailOf(id: string, a: Actor, h: Human) { const m = a.move, on = a.state === 'attack' && !!m && a.t > a.startup - 3 && a.t <= a.startup + m.active + 2; const key = m?.vfx ?? 'slash', tr = TRAILS[key] ?? TRAILS.slash!; if (!on && !this.vfx.trails.has(id)) return; if (h.sword || h.bladeLen) this.vfx.trail(id, h.swordBase, h.swordTip, PIV.copy(h.body.root.position).setY(h.body.root.position.y + 1.15), on && !['kick', 'bow', 'cast_ground'].includes(m!.anim), tr[0], tr[1], id === 'player' ? a.face : undefined); }
   // ---------- 敵人 ----------
   private makeFoe(a: Actor): FoeView | null {
     const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0, px: 0, pz: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0, px: 0, pz: 0 };
@@ -138,8 +154,17 @@ export class Director {
       n.h.body.setLod(dist > this.gfx.spec.lod * 0.62); n.h.body.cloth = dist < 13; const near = dist < 4.2; n.h.body.look = (near || talk) && !back ? this.hero.head(new THREE.Vector3()) : null; n.h.talking = talk && !back && !o.heroTalk; const mv = p.moving && !talk; { const f = this.rig.mode === 'follow', nr = f ? this.gfx.camera.position.distanceTo(this.tmp.set(n.x, y + 1.1, n.z)) : 9; n.veil += ((f ? this.between(n.x, n.z) : 0) - n.veil) * Math.min(1, dt * 8); n.h.body.cm.dis.value = n.veil > 0.02 || nr < 2.6 ? -1 - n.veil * 0.78 : 0; n.h.bare(nr < 1.2 || n.veil > 0.5, () => n.h.live({ x: n.x, y, z: n.z, face: n.face, vx: mv ? n.vx : 0, vz: mv ? n.vz : 0 }, talk && !back && !['sit', 'read'].includes(p.act) ? 'talk' : actAt(p.act, p.place), dt, seat ? null : G, seat ? SEAT_Y : 0)); }
     }
   }
-  /** 這個位置的人擋住主角多少（0..1）：站在鏡頭與主角的連線上，又不是緊挨著主角。 */
-  private between(x: number, z: number): number { const e = this.gfx.camera.position, dx = this.heroPos.x - e.x, dz = this.heroPos.z - e.z, l2 = dx * dx + dz * dz; if (l2 < 0.5) return 0; const t = ((x - e.x) * dx + (z - e.z) * dz) / l2; if (t < 0.02 || t > 0.9) return 0; const d = Math.hypot(x - e.x - dx * t, z - e.z - dz * t); return Math.max(0, Math.min(1, (0.78 - d) / 0.3)); }
+  /** 站在鏡頭與主角連線上的人淡出。櫃檯後兩人距離很近，依身前的實際距離判定。 */
+  private between(x: number, z: number): number {
+    const e = this.gfx.camera.position, dx = e.x - this.heroPos.x, dz = e.z - this.heroPos.z, len = Math.hypot(dx, dz);
+    if (len < 0.7) return 0;
+    const a = x - this.heroPos.x, b = z - this.heroPos.z;
+    const front = (a * dx + b * dz) / len, side = Math.abs(a * dz - b * dx) / len;
+    if (front >= len * 0.98 || front <= 0.04) return 0;
+    // 貼身擦過的人只有與主角真正重疊才讓，走在兩旁仍看得見。
+    const width = 0.42 + 0.36 * Math.min(1, front / 0.55);
+    return Math.min(1, (front - 0.04) / 0.12) * Math.max(0, Math.min(1, (width - side) / 0.3));
+  }
   // ---------- 結局的演出 ----------
   private cast: { h: Human; f: Figure; x: number; z: number }[] | null = null; /** 霧散 */ clear = false; /** 結局「看清山的樣子」：遠山抬高幾倍，0＝照區域設定。 */ peaks = 0;
   /** 擺上這一頁的人物；null 表示照平日作息。 */

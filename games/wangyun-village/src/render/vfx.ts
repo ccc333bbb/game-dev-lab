@@ -29,20 +29,33 @@ a*=vC.a; if(a<.004) discard; c=k<3.5&&k>2.5||add>.5? c : applyMist(c,vW); gl_Fra
   }
 }
 /** 劍光：取劍身兩端的軌跡做成帶子，乾筆飛白。 */
-const LIFE = 0.23, vc = new THREE.Vector3(), vo = new THREE.Vector3();
+const vc = new THREE.Vector3(), vo = new THREE.Vector3();
 /** 單位向量的球面內插，u 可以超出 0..1；幾乎同向或反向時退回直線。 */
 function slerp(a: THREE.Vector3, b: THREE.Vector3, u: number, out: THREE.Vector3) { const w = Math.acos(Math.max(-1, Math.min(1, a.dot(b)))); if (w < 0.02 || w > 3.0) return out.copy(a).lerp(b, Math.max(-0.5, Math.min(1.5, u))).normalize(); const q = Math.sin(w), x = Math.sin((1 - u) * w) / q, y = Math.sin(u * w) / q, ax = a.x, ay = a.y, az = a.z; return out.set(ax * x + b.x * y, ay * x + b.y * y, az * x + b.z * y); }
 class Trail {
+  // 劍尖掄到身後時也是最新的樣本。只看時間會把收劍畫得比出手還亮，另量與攻擊方向的投影。
+  private axis = { value: new THREE.Vector3(0, 0, 2) };
+  private life = 0.23;
   mesh: THREE.Mesh; private n = 26; private A: THREE.Vector3[] = []; private B: THREE.Vector3[] = []; private C: THREE.Vector3[] = []; private T: number[] = []; private g = new THREE.BufferGeometry(); private pos: Float32Array; private uv: Float32Array; col = { value: new THREE.Vector4(1, 1, 1, 1) };
   constructor() { const n = this.n * 3; this.pos = new Float32Array(n * 6); this.uv = new Float32Array(n * 4); const side = new Float32Array(n * 2).map((_, i) => i & 1); this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.g.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2).setUsage(THREE.DynamicDrawUsage)); this.g.setAttribute('side', new THREE.BufferAttribute(side, 1)); const id: number[] = []; for (let i = 0; i + 1 < n; i++) id.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.g.setIndex(id);
-    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC: this.col, uTime: U.uTime }, vertexShader: 'attribute float side; varying vec3 v; varying float vD; void main(){ v=vec3(uv,side); vec4 m=modelViewMatrix*vec4(position,1.); vD=-m.z; gl_Position=projectionMatrix*m; }', fragmentShader: `varying vec3 v; varying float vD; uniform vec4 uC; uniform float uTime; ${NOISE} void main(){
+    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC: this.col, uAxis: this.axis }, vertexShader: 'attribute float side; uniform vec3 uAxis; varying vec3 v; varying float vD,vFront; void main(){ vFront=dot(uAxis,vec3(position.xz,1.)); v=vec3(uv,side); vec4 m=modelViewMatrix*vec4(position,1.); vD=-m.z; gl_Position=projectionMatrix*m; }', fragmentShader: `varying vec3 v; varying float vD,vFront; uniform vec4 uC; ${NOISE} void main(){
   // x 新舊、y 沿弧位置（1＝劍身所在）、z 由內而外；筆鋒在外緣，內側是順著弧走的飛白
   float age=v.x, l=v.y, e=v.z; float hair=vn(vec2(l*2.6,e*30.))*.6+vn(vec2(l*7.+3.,e*64.))*.4, tp=smoothstep(0.,.42,l)*smoothstep(1.02,.93,l), w=mix(.14,1.,tp)*(1.-age*.4);
   float in_=smoothstep(1.-w,1.-w*.35,e), core=smoothstep(.90,.975,e)*smoothstep(1.,.985,e)*tp, body=in_*smoothstep(.16+age*.46,.56+age*.34,hair+e*.24)*.86;
-  float rag=(hair-.5)*.34+(1.-e)*.10, ends=smoothstep(.0,.30,l-rag*.6)*smoothstep(1.,.80,l+rag); /* 首尾都要散成筆鋒，不能齊齊切斷 */ float a=max(core,body)*ends*smoothstep(1.,.45,age)*uC.a*smoothstep(.7,2.2,vD); if(a<.004) discard; vec3 c=mix(uC.rgb*.62,uC.rgb*1.7+.2,core); gl_FragColor=vec4(c*a,a*(.72-.5*core)); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; }
+  float rag=(hair-.5)*.34+(1.-e)*.10, ends=smoothstep(.0,.30,l-rag*.6)*smoothstep(1.,.80,l+rag); /* 首尾都要散成筆鋒，不能齊齊切斷 */ float front=smoothstep(.05,1.85,vFront);
+  float a=max(core,body)*ends*(1.-smoothstep(.45,1.,age))*uC.a*smoothstep(.7,2.2,vD)*front; if(a<.004) discard; vec3 c=mix(uC.rgb*.62,uC.rgb*1.7+.2,core); gl_FragColor=vec4(c*a,a*(.72-.5*core)); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; }
   wipe() { this.A.length = this.B.length = this.C.length = this.T.length = 0; this.mesh.visible = false; }
   /** 以肩心為軸在兩次取樣之間走球面弧，低幀率時仍是圓順的弧，不會折成三角片。 */
-  push(base: THREE.Vector3, tip: THREE.Vector3, piv: THREE.Vector3, t: number, live: boolean) { if (live) { const l = this.B[this.B.length - 1]; if (!l || l.distanceToSquared(tip) > 4e-4) { this.A.push(base.clone().lerp(tip, 0.30)); this.B.push(tip.clone().lerp(base, -0.12)); this.C.push(piv.clone()); this.T.push(t); } } while (this.T.length && (t - this.T[0]! > LIFE || this.T.length > this.n)) { this.A.shift(); this.B.shift(); this.C.shift(); this.T.shift(); } this.build(t); }
+  push(base: THREE.Vector3, tip: THREE.Vector3, piv: THREE.Vector3, t: number, live: boolean, face?: number) {
+    if (face !== undefined) {
+      const fx = Math.sin(face), fz = Math.cos(face);
+      this.axis.value.set(fx, fz, -fx * piv.x - fz * piv.z);
+      this.life = 0.14;
+    } else {
+      this.axis.value.set(0, 0, 2);
+      this.life = 0.23;
+    }
+    if (live) { const l = this.B[this.B.length - 1]; if (!l || l.distanceToSquared(tip) > 4e-4) { this.A.push(base.clone().lerp(tip, 0.30)); this.B.push(tip.clone().lerp(base, -0.12)); this.C.push(piv.clone()); this.T.push(t); } } while (this.T.length && (t - this.T[0]! > this.life || this.T.length > this.n)) { this.A.shift(); this.B.shift(); this.C.shift(); this.T.shift(); } this.build(t); }
   /** 以持劍肩為軸的球面樣條（Barry–Goldman，向心參數）：每段都是弧，段與段之間方向連續，低幀率也不出折角。 */
   private arc(P: THREE.Vector3[], i: number, u: number, o: number) {
     const m = P.length, k = Math.min(m - 1, i + 1), id = [Math.max(0, i - 1), i, k, Math.min(m - 1, i + 2)], D = this.D; let la = 0, lb = 0;
@@ -54,7 +67,7 @@ class Trail {
   }
   private D = [0, 1, 2, 3].map(() => new THREE.Vector3()); private E = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
   private build(t: number) { const m = this.T.length, n = this.n * 3; if (m < 2) { this.mesh.visible = false; return; } this.mesh.visible = true;
-    for (let j = 0; j < n; j++) { const x = Math.min(m - 1.0001, j / (n - 1) * (m - 1)), i = Math.floor(x), u = x - i, y = j / (n - 1), age = Math.min(1, (t - (this.T[i]! * (1 - u) + this.T[Math.min(m - 1, i + 1)]! * u)) / LIFE); this.arc(this.A, i, u, j * 6); this.arc(this.B, i, u, j * 6 + 3); this.uv[j * 4] = this.uv[j * 4 + 2] = age; this.uv[j * 4 + 1] = this.uv[j * 4 + 3] = y; } this.g.attributes.position!.needsUpdate = this.g.attributes.uv!.needsUpdate = true; }
+    for (let j = 0; j < n; j++) { const x = Math.min(m - 1.0001, j / (n - 1) * (m - 1)), i = Math.floor(x), u = x - i, y = j / (n - 1), age = Math.min(1, (t - (this.T[i]! * (1 - u) + this.T[Math.min(m - 1, i + 1)]! * u)) / this.life); this.arc(this.A, i, u, j * 6); this.arc(this.B, i, u, j * 6 + 3); this.uv[j * 4] = this.uv[j * 4 + 2] = age; this.uv[j * 4 + 1] = this.uv[j * 4 + 3] = y; } this.g.attributes.position!.needsUpdate = this.g.attributes.uv!.needsUpdate = true; }
 }
 /** 地面貼花：預警扇形／直線／圓、火域、水紋、落雷焦痕。貼著地形起伏。 */
 const DECAL_FS = `varying vec2 v; varying vec3 vW; varying float vCut; uniform vec4 uS; uniform vec4 uC; uniform float uK,uM,uLamp; ${NOISE} ${FOG}
@@ -69,7 +82,7 @@ else if(uM<4.5){ float w=sin((r-uK)*42.)*exp(-abs(r-uK)*9.); a=smoothstep(1.,.86
 else if(uM<5.5){ float cr=smoothstep(.10,.0,abs(vn(vec2(atan(p.x,p.y)*3.2,r*1.5)+3.)-.5))*smoothstep(1.,.1,r); a=(smoothstep(.75,.0,r)*.75+cr*.6)*uC.a; c=mix(vec3(.02),c*2.4,cr*uK); add=uK*.6; }
 else if(uM<6.5){ float in_=smoothstep(1.,.2,r); a=in_*uC.a; }
 else { /* 風痕：貼地掃過去的一筆飛白，兩緣是墨、中間是風色；uK 是筆鋒走到哪裡，uS.x 是從起筆那頭乾掉多少 */ float l=p.y*.5+.5,hair=vn(vec2(p.x*9.+uS.y,l*2.3))*.55+vn(vec2(p.x*27.+uS.y,l*4.7))*.45,w=1.-abs(p.x)-(1.-smoothstep(0.,.22,l))*.62-(1.-smoothstep(0.,.12,uK-l))*.45;
-  float sh=smoothstep(.0,.16,w-(hair-.5)*.55)*step(l,uK),gone=smoothstep(-.10,.24,l+(hair-.5)*.8-uS.x*1.4+.10),dry=smoothstep(.40+uS.x*.22,.60+uS.x*.24,hair+w*.12+(l-.5)*.10); a=sh*gone*(.05+.80*dry)*uC.a;
+  float sh=smoothstep(.0,.16,w-(hair-.5)*.55)*step(l,uK),gone=smoothstep(0.,.14,l+(hair-.5)*.12-uS.x),dry=smoothstep(.40+uS.x*.22,.60+uS.x*.24,hair+w*.12+(l-.5)*.10); a=sh*gone*(.05+.80*dry)*uC.a;
   float ink=max(smoothstep(.46,.10,w-(hair-.5)*.3),smoothstep(.56,.70,vn(vec2(p.x*19.+uS.y*2.,l*2.9)))*.8); c=mix(c*mix(1.05,.45,uLamp),vec3(.018,.026,.026),ink*.86); }
 a*=(uM<2.5? uC.a : 1.)*(1.-smoothstep(.05,.9,vCut+(n-.5)*.5*step(.01,vCut))); if(a<.004) discard; if(add<.1) c=applyMist(c,vW); gl_FragColor=vec4(c*a,a*(1.-add)); }`;
 interface Decal { m: THREE.Mesh; u: Record<string, { value: unknown }>; t: number; dur: number; kind: number; key?: string; f?: (d: Decal, k: number) => void }
@@ -98,24 +111,33 @@ export const wrapGeo = (cx: number, cz: number, rot: number, hw: number, z0: num
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aCut', new THREE.BufferAttribute(cut, 1)); g.setIndex(id); return g;
 };
 export const COLD_C: C3 = lin('#a9dbe6') as C3, INK: C3 = lin('#1a1c20') as C3, RED = lin('#c8432c') as C3, COLD = lin('#a9dbe6') as C3, GOLD = lin('#e6c878') as C3, SPARK = lin('#ffd9a0') as C3, WIND_C = lin('#b9dcc8') as C3, LEAF: C3[] = [WIND_C, lin('#8fbf9c') as C3, lin('#5f8f62') as C3, lin('#3c6a49') as C3];
-/** 風痕：從起步處到人所在處拉出幾道朝鏡頭攤開的光帶。人停下之後，一個光頭再從起點追到終點，追過去的地方才散掉。 */
+/** 流光：六道風痕在身前合成劍鋒，跟著出招方向走。背後只留最後一小段。 */
 class Rush {
-  mesh: THREE.Mesh; d: Decal | null = null; live = false; len = 0; t = 9; private u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uP: { value: 0 }, uC: { value: new THREE.Vector4(...WIND_C, 1) } };
+  mesh: THREE.Mesh; d: Decal | null = null; live = false; len = 0; t = 9; private origin = new THREE.Vector3(); private u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uP: { value: 0 }, uC: { value: new THREE.Vector4(...WIND_C, 1) } };
   constructor() {
     const B: [number, number, number][] = [[-0.34, 0.34, 0.060], [0.30, 0.62, 0.085], [-0.16, 0.98, 0.135], [0.24, 1.26, 0.075], [-0.38, 1.44, 0.050], [0.05, 0.18, 0.050]], n = 22, a: number[] = [], b: number[] = [], id: number[] = []; B.forEach((q, k) => { for (let i = 0; i <= n; i++) for (const s of [-1, 1]) { a.push(i / n, s, k); b.push(...q); } for (let i = 0; i < n; i++) { const o = (k * (n + 1) + i) * 2; id.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 3)); g.setIndex(id);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, ...this.u } as never, vertexShader: `attribute vec3 aB; uniform vec3 uA,uB; uniform float uP,uTime; varying vec3 v; varying float vD; varying vec3 vW; void main(){ float l=position.x,k=position.z; vec3 d=uB-uA,t=normalize(d+vec3(1e-4,0.,0.)); vec3 s=normalize(vec3(t.z,0.,-t.x)); vec3 p=mix(uA,uB,l)+s*(aB.x*(1.15-.55*l)+sin(l*7.+k*2.3)*.055*sin(l*3.1416))+vec3(0.,aB.y+sin(l*5.+k*1.7)*.04+uP*uP*.10,0.);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, ...this.u } as never, vertexShader: `attribute vec3 aB; uniform vec3 uA,uB; uniform float uP,uTime; varying vec3 v; varying float vD; varying vec3 vW; void main(){ float l=position.x,k=position.z; vec3 d=uB-uA,t=normalize(d+vec3(1e-4,0.,0.)); vec3 s=normalize(vec3(t.z,0.,-t.x)); float spread=1.-smoothstep(.50,1.,l);
+  vec3 p=mix(uA,uB,l)+vec3(0.,1.05,0.)+spread*(s*(aB.x*1.40+sin(l*7.+k*2.3)*.055)+vec3(0.,aB.y-1.05+sin(l*5.+k*1.7)*.04,0.));
   vec3 e=normalize(cross(t,normalize(cameraPosition-p))); float w=aB.z*pow(max(sin(3.1416*clamp(l*.97+.015,0.,1.)),0.),.7)*clamp(distance(cameraPosition,p)*.21,.22,1.25)*mix(.55,1.,l); p+=e*position.y*w; v=vec3(l,position.y,k); vW=p; vec4 m=viewMatrix*vec4(p,1.); vD=-m.z; gl_Position=projectionMatrix*m; }`,
       fragmentShader: `varying vec3 v; varying float vD; varying vec3 vW; uniform vec4 uC; uniform float uP,uLamp; ${NOISE} ${FOG} void main(){ float l=v.x,e=abs(v.y),hair=vn(vec2(l*4.5+v.z*9.,v.y*5.+v.z*3.))*.62+vn(vec2(l*10.+v.z*4.,v.y*13.+v.z))*.38, near=smoothstep(.8,2.4,vD);
-  float head=uP*1.9,tail=smoothstep(head-1.05,head-.50,l+(hair-.5)*.30); /* 光頭先走，尾巴隨後散 */ float pu=exp(-pow((l-head)*6.5,2.))*step(.001,uP), core=smoothstep(.40,.04,e);
-  float body=smoothstep(1.,.45,e+(hair-.5)*.8)*smoothstep(.26+(1.-l)*.24,.56+(1.-l)*.24,hair+(1.-e)*.16)*tail*(.25+.75*smoothstep(0.,.35,l)); float a=max(body*.80,pu*smoothstep(.85,.2,e)*.95)*uC.a*near; if(a<.004) discard;
-  vec3 c=mix(vec3(.018,.028,.027),uC.rgb*mix(1.15,.80,uLamp),smoothstep(.80,.30,e+(hair-.5)*.5)); c+=(uC.rgb*1.2+.35)*(core*.12+pu*2.0*core); gl_FragColor=vec4(applyMist(c,vW)*a,a*(1.-.30*core*pu)); }` }));
+  float head=smoothstep(.68,.95,l)*(1.-smoothstep(.965,1.,l)), core=1.-smoothstep(.04,.65,e);
+  float body=(1.-smoothstep(.45,1.,e+(hair-.5)*.8))*smoothstep(.30,.60,hair+(1.-e)*.16)*smoothstep(0.,.4,l);
+  float a=max(body*(.12+.53*smoothstep(.46,.85,l)),head*core)*uC.a*near*(1.-smoothstep(0.,1.,uP)); if(a<.004) discard;
+  vec3 c=mix(vec3(.018,.028,.027),uC.rgb*mix(.9,.65,uLamp),1.-smoothstep(.30,.8,e+(hair-.5)*.5));
+  c+=(uC.rgb+.34)*core*head*1.35; gl_FragColor=vec4(applyMist(c,vW)*a,a*(1.-.30*core*head)); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 19; this.mesh.visible = false;
   }
-  start(x: number, y: number, z: number) { this.u.uA.value.set(x, y, z); this.u.uB.value.set(x, y, z); this.u.uP.value = 0; this.len = 0; this.t = 0; this.live = true; this.mesh.visible = false; }
-  to(x: number, y: number, z: number) { const A = this.u.uA.value; this.u.uB.value.set(x, y, z); this.len = Math.hypot(x - A.x, z - A.z); this.mesh.visible = this.len > 0.25; }
+  start(x: number, y: number, z: number) { this.origin.set(x, y, z); this.u.uP.value = 0; this.len = 0; this.t = 0; this.live = true; this.mesh.visible = false; }
+  to(x: number, y: number, z: number, fx: number, fz: number) {
+    this.len = Math.hypot(x - this.origin.x, z - this.origin.z);
+    const tail = Math.min(1.5, this.len);
+    this.u.uA.value.set(x - fx * tail, y, z - fz * tail);
+    this.u.uB.value.set(x + fx * 1.95, y, z + fz * 1.95);
+    this.mesh.visible = true;
+  }
   stop() { this.live = false; this.t = 9; this.d = null; this.mesh.visible = false; }
-  update(dt: number) { if (this.live || !this.mesh.visible) return; this.t += dt; this.u.uP.value = Math.min(1, this.t / 0.55); if (this.t >= 0.55) this.mesh.visible = false; }
+  update(dt: number) { if (this.live || !this.mesh.visible) return; this.t += dt; this.u.uP.value = Math.min(1, this.t / 0.18); if (this.t >= 0.18) this.mesh.visible = false; }
 }
 /**
  * 一種特效的網格倉：用完收回來再用，材質只造不丟。
@@ -138,23 +160,39 @@ export class Vfx {
   }
   /** 載入畫面還蓋著時，把每種特效各放一份。著色器第一次畫到才編：留到出招那一刻，第一劍、第一次流光就會頓一下。新增特效時在這裡補一筆。 */
   warm(b: Body) {
-    const { x, y, z } = b.root.position, at = (h: number) => new THREE.Vector3(x, y + h, z), P = { x, z, y: 1, vx: 0, vz: 1 }; this.bolt(x, z); this.veil(x, z, 1); this.gather(x, z, 0, 2); this.rush.to(x + 2, y, z); this.ghosts.snap(b, WIND_C, 1, 1); this.seal({ x: [x - 1, x + 1], z }, true, at(1), 1); for (const h of [0, 1]) this.trail('', at(h), at(h + 1), at(0.5), true, WIND_C, 1);
+    const { x, y, z } = b.root.position, at = (h: number) => new THREE.Vector3(x, y + h, z), P = { x, z, y: 1, vx: 0, vz: 1 }; this.bolt(x, z); this.veil(x, z, 1); this.gather(x, z, 0, 2); this.rush.to(x, y, z + 2, 0, 1); this.ghosts.snap(b, WIND_C, 1, 1); this.seal({ x: [x - 1, x + 1], z }, true, at(1), 1); for (const h of [0, 1]) this.trail('', at(h), at(h + 1), at(0.5), true, WIND_C, 1);
     this.projectiles([{ ...P, id: -1, vfx: 'arrow' }, { ...P, id: -2, vfx: 'mist_blade' }] as unknown as Projectile[], 0); this.hazards([{ x, z, id: -1, radius: 1, arm: 0, vfx: 'sword_rain' }] as unknown as Hazard[], 0);
   }
-  trail(id: string, base: THREE.Vector3, tip: THREE.Vector3, piv: THREE.Vector3, live: boolean, c: C3, al: number) { let t = this.trails.get(id); if (!t) { if (!live) return; t = this.idle.pop() ?? new Trail(); this.trails.set(id, t); this.group.add(t.mesh); } t.col.value.set(c[0], c[1], c[2], al); t.push(base, tip, piv, this.time, live); }
+  trail(id: string, base: THREE.Vector3, tip: THREE.Vector3, piv: THREE.Vector3, live: boolean, c: C3, al: number, face?: number) { let t = this.trails.get(id); if (!t) { if (!live) return; t = this.idle.pop() ?? new Trail(); this.trails.set(id, t); this.group.add(t.mesh); } t.col.value.set(c[0], c[1], c[2], al); t.push(base, tip, piv, this.time, live, face); }
   light(x: number, y: number, z: number, c: string, i: number) { this.flashLight.position.set(x, y, z); this.flashLight.color.set(c); this.fl = i; }
   private flats = new Stock(this.group, 6, () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, uS: { value: new THREE.Vector4() }, uC: { value: new THREE.Vector4() }, uK: { value: 0 }, uM: { value: 0 } } as never, vertexShader: `attribute float aCut; varying float vCut; varying vec2 v; varying vec3 vW; uniform float uM; void main(){ vCut=aCut; v=uM<.5||uM>1.5? vec2(uv.x,uv.y*2.-1.) : uv; vW=position; vec4 p_=viewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p_; float z_=min(p_.z+.045,-.2); gl_Position.z=(projectionMatrix[2][2]*z_+projectionMatrix[3][2])/(-z_)*gl_Position.w; }`, fragmentShader: DECAL_FS }));
   private decal(kind: number, geo: THREE.BufferGeometry, c: C3, al: number, dur: number, s: [number, number, number, number] = [1, 1, 0, 0], f?: Decal['f']): Decal { const m = this.flats.take(geo), u = uni(m); (u.uS!.value as THREE.Vector4).set(...s); (u.uC!.value as THREE.Vector4).set(c[0], c[1], c[2], al); u.uK!.value = 0; u.uM!.value = kind; const d: Decal = { m, u, t: 0, dur, kind, f }; this.decals.push(d); return d; }
-  // ---------- 流光：人先到，劍光後到 ----------
+  // ---------- 流光：亮處在劍尖，風痕跟著腳步消散 ----------
   /** 起步：腳下一圈風、往身上捲的葉子，先告訴玩家這一下按到了。 */
   gather(x: number, z: number, face: number, len: number) {
-    const y = this.ground(x, z); this.ring(x, z, 1.7, WIND_C, 0.45, 0.8); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * 0.4, r = 1.5 + Math.random() * 0.5; this.parts.emit(6, x + Math.cos(a) * r, y + 0.3 + Math.random() * 1.1, z + Math.sin(a) * r, -Math.cos(a) * 6 - Math.sin(a) * 4, 0.6, -Math.sin(a) * 6 + Math.cos(a) * 4, 0.34, 0.06 + Math.random() * 0.05, WIND_C, 0.95, 0, 2); }
-    const S = this.rush; S.start(x, y, z); const d = this.decal(7, wrapGeo(x, z, face, 0.85, 0, len + 0.5, this.ground, 26), WIND_C, 0.9, 1.15, [0, Math.random() * 20, 0, 0]); d.f = q => { if (S.d === q && S.live) q.t = Math.min(q.t, 0.25); q.u.uK!.value = S.d === q ? Math.min(1, S.len / (len + 0.5) + 0.04) : q.u.uK!.value; (q.u.uS!.value as THREE.Vector4).x = Math.max(0, (q.t - 0.42) / 0.73); }; S.d = d;
+    const y = this.ground(x, z); this.ring(x, z, 1.7, WIND_C, 0.22, 0.3); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * 0.4, r = 1.5 + Math.random() * 0.5; this.parts.emit(6, x + Math.cos(a) * r, y + 0.3 + Math.random() * 1.1, z + Math.sin(a) * r, -Math.cos(a) * 6 - Math.sin(a) * 4, 0.6, -Math.sin(a) * 6 + Math.cos(a) * 4, 0.24, 0.06 + Math.random() * 0.05, WIND_C, 0.52, 0, 2); }
+    const S = this.rush; S.start(x, y, z);
+    const d = this.decal(7, wrapGeo(x, z, face, 0.60, 0, len + 0.5, this.ground, 26), WIND_C, 0.36, 0.26, [0, Math.random() * 20, 0, 0]);
+    d.f = q => {
+      if (S.d === q && S.live) q.t = 0;
+      if (S.d === q) q.u.uK!.value = Math.min(1, S.len / (len + 0.5));
+      const s = q.u.uS!.value as THREE.Vector4;
+      s.x = Math.max(0, S.len - 1.8) / (len + 0.5) + q.t / q.dur;
+      (q.u.uC!.value as THREE.Vector4).w = 0.36 * (1 - q.t / q.dur);
+    }; S.d = d;
   }
-  /** 穿身途中每一格呼叫：沿真正走過的路把風痕拉長，撞牆停下來就到那裡為止。 */
-  dash(x: number, y: number, z: number, fx: number, fz: number) { const S = this.rush; if (!S.live) return; const l0 = S.len; S.to(x - fx * 0.4, y, z - fz * 0.4); /* 停在背後半步，不把人蓋住 */ const n = Math.min(9, Math.round((S.len - l0) * 5)); for (let i = 0; i < n; i++) { const k = Math.random(), o = (Math.random() - 0.5) * 1.1, h = 0.15 + Math.random() * 1.5; this.parts.emit(6, x - fx * k * 0.9 + fz * o, y + h, z - fz * k * 0.9 - fx * o, fx * (1 + Math.random() * 4) + fz * o * 2.4, 0.7 + Math.random() * 1.5, fz * (1 + Math.random() * 4) - fx * o * 2.4, 0.7 + Math.random() * 0.8, 0.05 + Math.random() * 0.07, LEAF[Math.floor(Math.random() * 4)]!, 0.95, 1.7, 1.9); } }
-  /** 到位：落腳的塵、一圈風、一瞬的光，光頭沿風痕追上來。 */
-  arrive(x: number, z: number, fx: number, fz: number) { const S = this.rush; if (!S.live) return; S.live = false; S.t = 0; const y = this.ground(x, z); this.ring(x, z, 2.1, WIND_C, 0.6, 0.85); this.dust(x + fx * 0.3, z + fz * 0.3, 7, 2.2, 0.5); this.light(x, y + 1.1, z, '#b9f2d6', 16); }
+  /** 風痕跟隨實際位移，葉片從身前捲起，朝出招方向飛。 */
+  dash(x: number, y: number, z: number, fx: number, fz: number) {
+    const S = this.rush; if (!S.live) return;
+    const l0 = S.len; S.to(x, y, z, fx, fz);
+    const n = Math.min(9, Math.round((S.len - l0) * 5));
+    for (let i = 0; i < n; i++) {
+      const k = Math.random(), o = (Math.random() - 0.5) * 1.1, h = 0.15 + Math.random() * 1.5, speed = 2 + Math.random() * 4;
+      this.parts.emit(6, x + fx * k + fz * o, y + h, z + fz * k - fx * o, fx * speed + fz * o * 2.4, 0.7 + Math.random() * 1.5, fz * speed - fx * o * 2.4, 0.20 + Math.random() * 0.16, 0.05 + Math.random() * 0.07, LEAF[Math.floor(Math.random() * 4)]!, 0.58, 1.7, 1.9);
+    }
+  }
+  /** 到位：落腳的塵、一圈風，身前的劍光原地收掉。 */
+  arrive(x: number, z: number, fx: number, fz: number) { const S = this.rush; if (!S.live) return; S.live = false; S.t = 0; const y = this.ground(x, z); this.ring(x + fx * 0.7, z + fz * 0.7, 1.55, WIND_C, 0.32, 0.48); this.dust(x + fx * 0.3, z + fz * 0.3, 7, 2.2, 0.5); this.light(x + fx * 1.5, y + 1.1, z + fz * 1.5, '#b9f2d6', 16); }
   /** 劍意掃過身上留下的刀痕：兩道交叉的弧，加上順著去向甩出去的碎屑。 */
   slash(x: number, y: number, z: number, nx: number, nz: number, c: C3, k = 1) { const r = 0.55 + Math.random() * 0.5; for (const [a, s] of [[r, 1], [r - 1.75, 0.72]] as const) this.parts.emit(8, x - nx * 0.25, y, z - nz * 0.25, nx * 0.5, 0, nz * 0.5, 0.34, 2.5 * s * k, c, 1, 0, 1, 0.12, a); this.sparks(x - nx * 0.2, y, z - nz * 0.2, 10, c, 6.5); }
   private rush = new Rush();

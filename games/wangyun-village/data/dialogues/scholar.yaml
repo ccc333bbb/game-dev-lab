@@ -5,7 +5,7 @@ entries:
   - { node: hub }
 nodes:
   hub:
-    lines: [ 在下趕考路過。……路過了三年。 ]
+    lines: [ 在下柳遲，趕考路過。……路過了三年。 ]
     options: &hub
       - { label: 山上的霧……, when: { and: [{ quest: main, stage: ask }, { not: { var: npc.scholar_fog, value: true } }] }, next: fog }
       - { label: 會糊紙鳶嗎？, when: { and: [{ quest: kite, stage: active }, { not: { var: npc.scholar_kite, value: true } }] }, next: kite }
@@ -13,7 +13,7 @@ nodes:
       - { label: 告辭 }
   night: { lines: [ 噓。你聽，劍聲。, 二更起，五更歇。我寫詩是押著他的拍子寫的。 ], options: *hub }
   fog:
-    lines: [ 我記了三年。霧線一年比一年低：頭一年在柴門，去年在祠堂後牆，今年，在橋頭。, 照這個走法，明年清明，在下就得在霧裡讀書了。, 有件怪事。每回橋頭劍聲一停，第二天霧就近一步。 ]
+    lines: [ 我記了三年。霧線一年比一年低：頭一年在柴門，去年在祠堂後牆，今年，在橋頭。, 照理，橋頭劍響，山上該有回聲。可我記下來，橋頭一聲，山上兩聲。一清，兩濁。, 回聲還能換個嗓子？這半年，濁的那兩聲，再也沒聽見。 ]
     onEnter: [ { set_var: npc.scholar_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
   kite: { lines: [ 糊紙，在下是內行。寫壞的卷子多得是。, 缺一副骨架。村西竹林裡有細竹，削成篾，越薄越好。 ], onEnter: [ { set_var: npc.scholar_kite, value: true } ] }
   paste:

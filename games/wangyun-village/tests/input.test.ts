@@ -25,6 +25,45 @@ describe('方向', () => {
 describe('選單與對話裡挑選', () => {
   const stick = () => { const pad = { connected: true, axes: [0, 0, 0, 0], buttons: [] as { pressed: boolean }[] }; vi.stubGlobal('navigator', { getGamepads: () => [pad] }); return pad.axes; };
   const hold = (n: number) => { for (let i = 0; i < n; i++) input.poll(1 / 60); return input.take(); };
+  const gamepad = () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, axes: [0, 0, 0, 0], buttons }] });
+    return buttons;
+  };
+  it('手把 A 只確認一次，翻到選項不會連著作答，按住進出選單也不多送一次', () => {
+    const a = gamepad()[0]!;
+    input.active = false;
+    a.pressed = true;
+    expect(hold(1)).toEqual(['interact']);
+    expect(hold(30)).toEqual([]);
+    input.active = true;
+    expect(hold(1)).toEqual([]);
+    a.pressed = false;
+    hold(1);
+    a.pressed = true;
+    expect(hold(1)).toEqual(['dodge']);
+    input.active = false;
+    expect(hold(1)).toEqual([]);
+  });
+  it('遊玩中 X 輕擊、RT 互動、B 用藥，選單中 B 返回，肩鍵只換頁', () => {
+    const buttons = gamepad();
+    const tap = (i: number) => {
+      buttons[i]!.pressed = true;
+      const actions = hold(1);
+      buttons[i]!.pressed = false;
+      hold(1);
+      return actions;
+    };
+    expect(tap(2)).toEqual(['light']);
+    expect(tap(7)).toEqual(['interact']);
+    expect(tap(1)).toEqual(['drink']);
+    expect(tap(5)).toEqual(['skill']);
+    input.active = false;
+    expect(tap(7)).toEqual(['interact']);
+    expect(tap(1)).toEqual(['back']);
+    expect(tap(4)).toEqual(['tabL']);
+    expect(tap(5)).toEqual(['tabR']);
+  });
   it('WASD 跟方向鍵一樣；走路時不會誤送', () => { input.active = false; for (const [k, want] of [['KeyW', 'up'], ['KeyS', 'down'], ['KeyA', 'left'], ['KeyD', 'right']] as const) { key(k); key(k, false); expect(input.take()).toEqual([want]); } input.active = true; key('KeyW'); expect(input.take()).toEqual([]); });
   it('左搖桿：推一下走一格，按住接著走；輕碰不算', () => {
     input.active = false; const a = stick(); a[1] = 0.4; expect(hold(30)).toEqual([]); a[1] = 1; expect(hold(20)).toEqual(['down']); const more = hold(40); expect(more.length).toBeGreaterThan(2); expect(more.length).toBeLessThan(7); expect(new Set(more)).toEqual(new Set(['down']));

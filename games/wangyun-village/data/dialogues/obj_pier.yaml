@@ -2,5 +2,5 @@ entries:
   - { when: { var: global.pier_jar, value: true }, node: empty }
   - { node: jar }
 nodes:
-  jar: { speaker: —, lines: [ 上游漂來的酒罈，封泥完整。裡頭沒有酒，只有一團霧，和一張濕透的紙。, 「山北石匠村。霧三日不退。若有人拾得，勿來。」 ], onEnter: [ { set_var: global.pier_jar, value: true }, { add_item: mist_essence, count: 2 }, { xp: 15 }, { chronicle: 碼頭撿到一個酒罈，裡面裝著霧。 } ] }
+  jar: { speaker: —, lines: [ 上游漂來的酒罈，封泥完整。裡頭沒有酒，只有一團霧，和一張濕透的紙。, 「山那頭的石匠村。霧三日不退。若有人拾得，勿來。」 ], onEnter: [ { set_var: global.pier_jar, value: true }, { add_item: mist_essence, count: 2 }, { xp: 15 }, { chronicle: 碼頭撿到一個酒罈，裡面裝著霧。 } ] }
   empty: { speaker: —, lines: [ 空罈子被水推著，一下一下，輕輕敲著木樁。 ] }

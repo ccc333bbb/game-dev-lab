@@ -5,6 +5,10 @@
 放寬）；進度紀錄本體是 [`progress-wbs.md`](progress-wbs.md)
 與 GitHub repo `ccc333bbb/game-dev-lab`，儀表板只是展示層。
 
+## 望雲村正式版
+
+修改正式版先讀[進度](../games/wangyun-village/PROGRESS.md)、[試玩修復](../games/wangyun-village/PLAYTEST-FIXES.md)和[設計案例](cases/wangyun-playtest.md)。遊戲目錄已有正式資源，用 `npm start` 啟動。改台詞要同步處理[語音和繁體字型](../games/wangyun-village/docs/VOICE.md)，改掉落、價格或任務報酬要重跑[四條經濟路線](../games/wangyun-village/docs/ECONOMY.md)。下文的單檔版本保留作原型參考。
+
 ## 大目標（一句話）
 村莊地圖有建築有 NPC 可互動，外表不能是敷衍大塊形狀；
 室內可進且標準同室外；主角能開人物/物品/裝備/技能欄

@@ -3,7 +3,8 @@
 import type * as THREE from 'three';
 import type { Zone } from '../data/schema.ts';
 import { lattice, lantern, leaf, type Out } from './arch.ts';
-import { Kit, S, type Surf } from './kit.ts';
+import { FLAG_LINING, Kit, S, type Surf } from './kit.ts';
+import { OUTSIDE } from './camera.ts';
 
 type Win = 'grid' | 'step' | 'ice' | 'bars' | 'moon';
 type LampKind = 'red' | 'paper' | 'hex' | 'oil';
@@ -60,9 +61,9 @@ function doorway(k: Kit, out: Out, hd: number, dh: number) {
   out.signs.push({ x: 0, y: dh + 0.3, z: hd - 0.045, rot: Math.PI, w: 1.36, h: 0.34, text: '出入平安', style: 'couplet' });
 }
 /** 二樓門外的樓梯間：門檻外一小段平台，欄杆順著樓梯往下斜，底下透上來大堂的燈火。踏階尺寸單位為米。 */
-const WELL = { land: 0.62, n: 11, run: 0.34, rise: 0.24 };
+const WELL = { land: 0.62, n: 11, run: 0.34, rise: 0.24, half: 1.24 };
 function stairwell(k: Kit, out: Out, hd: number, H: number, R: Room, wood: Surf, dark: Surf) {
-  const y0 = 0.07, z0 = hd + 0.1, z1 = hd + WELL.land, hx = 1.24, L = WELL.n * WELL.run, bottom = y0 - WELL.n * WELL.rise, end = z1 + L + 0.6, deck = S('floor', R.fc[0]), tread = S('plank', '#8d6a4b');
+  const y0 = 0.07, z0 = hd + 0.1, z1 = hd + WELL.land, hx = WELL.half, L = WELL.n * WELL.run, bottom = y0 - WELL.n * WELL.rise, end = z1 + L + 0.6, deck = S('floor', R.fc[0]), tread = S('plank', '#8d6a4b');
   for (let i = 0; i < 3; i++) k.box(0, y0 - 0.03, z0 + (i + 0.5) * (z1 - z0) / 3, hx * 2, 0.06, (z1 - z0) / 3 - 0.012, deck, { bevel: 0.006 });
   for (let i = 1; i <= WELL.n; i++) { const y = y0 - i * WELL.rise, z = z1 + (i - 0.5) * WELL.run; k.box(0, y - 0.03, z, hx * 2 - 0.1, 0.06, WELL.run + 0.05, tread, { bevel: 0.01 }); k.box(0, y + WELL.rise / 2 - 0.03, z - WELL.run / 2 + 0.01, hx * 2 - 0.1, WELL.rise, 0.02, S('plank', '#6d5039')); }
   // 扶手：平台上兩根望柱，之後一路往下。收在門洞看得見的寬度裡，站在房裡就讀得出那是樓梯
@@ -73,6 +74,39 @@ function stairwell(k: Kit, out: Out, hd: number, H: number, R: Room, wood: Surf,
   k.in(0, 0, end, Math.PI, () => { k.box(0, mid, -0.03, hx * 2, tall, 0.06, R.wall, { skip: 'xXyYz', aoB: 0.45, aoT: 0.7 }); k.box(0, 0.9, 0.02, hx * 2, 0.1, 0.08, dark, { skip: 'z' }); k.in(0, 1.75, 0.03, 0, () => windowOf(k, 'grid', 1.3, 1.0, R.wood)); });
   k.quad([[-hx, H - 0.12, end], [-hx, H - 0.12, hd], [hx, H - 0.12, hd], [hx, H - 0.12, end]], S('plank', R.dark, { ao: 0.6 }));
   lantern(k, 0, 2.5, z1 + 1.1, { s: 0.9, string: H - 2.9, c: '#b8462c', e: 3 }); out.lamps.push({ x: 0, y: 2.35, z: z1 + 1.1, c: '#ffa75c', i: 7, r: 6, night: false }, { x: 0, y: bottom + 1.3, z: z1 + L - 0.3, c: '#ffb870', i: 9, r: 5.5, night: false, halo: false });
+}
+
+/**
+ * 貼牆退鏡時會撤去鏡頭這一側的牆。若又正好在角落，部分視線根本不進房間。
+ * 將地板、護牆板和梁架向牆外接一圈，讓越過屋角的視線落在同一間屋子的材質上。
+ * 只畫內面，與房殼合批，不參與投影、碰撞或牆面淡出。樓上須留出完整樓梯井。
+ */
+function lining(k: Kit, R: Room, hw: number, hd: number, upstairs: boolean) {
+  const from = k.n, x = hw + OUTSIDE + 0.5, z = hd + (upstairs ? WELL.land + WELL.n * WELL.run + 0.7 : OUTSIDE + 0.5);
+  const ceiling = R.H + 1.1, height = ceiling + (upstairs ? WELL.n * WELL.rise + 0.25 : 0.06);
+  const wood = S('timber', R.dark), deck = S(R.floor === 'board' ? 'floor' : R.floor === 'earth' ? 'dirt' : 'flag', R.fc[0]);
+  const floor = (a: number, b: number, end: number) => k.quad([[a, -0.02, end], [b, -0.02, end], [b, -0.02, -z], [a, -0.02, -z]], deck);
+  if (upstairs) {
+    const h = WELL.half;
+    floor(-x, -h, z); floor(h, x, z); floor(-h, h, hd + WELL.land);
+    // 樓梯的斜面低於地板。撤去南牆時，樓梯下方由下層的地板接住。
+    const low = -WELL.rise * WELL.n - 0.2;
+    k.quad([[-h, low, z], [h, low, z], [h, low, hd], [-h, low, hd]], deck);
+    for (const side of [-1, 1]) k.box(side * (h + 0.01), low / 2, (z + hd) / 2, 0.02, -low, z - hd, wood);
+  } else floor(-x, x, z);
+  k.quad([[-x, ceiling, z], [-x, ceiling, -z], [x, ceiling, -z], [x, ceiling, z]], S('plank', R.rafter));
+  const panel = (span: number) => {
+    const W = 2 * span, step = W / Math.ceil(W / 2.2);
+    k.box(0, ceiling - height / 2, -0.04, W, height, 0.08, R.wall, { skip: 'xXyYz', aoB: 0.55, aoT: 0.6 });
+    if (R.dado) k.box(0, R.dado.h / 2, 0.02, W, R.dado.h, 0.04, R.dado.s, { skip: 'xXyz', aoB: 0.65 });
+    for (let u = -span; u < span; u += step) k.box(u, ceiling / 2, 0.05, 0.16, ceiling, 0.1, wood, { skip: 'yYz' });
+    for (const y of [R.dado?.h ?? 0.14, R.H - 0.2]) k.box(0, y, 0.06, W, 0.1, 0.08, wood, { skip: 'xXz' });
+  };
+  for (const s of [-1, 1]) {
+    k.in(s * x, 0, 0, -s * Math.PI / 2, () => panel(z));
+    k.in(0, 0, s * z, s > 0 ? Math.PI : 0, () => panel(x));
+  }
+  for (let i = from; i < k.n; i++) k.at[i * 4] = k.at[i * 4]! | FLAG_LINING;
 }
 
 export function interior(k: Kit, zone: Zone, out: Out): THREE.BufferGeometry {
@@ -115,6 +149,7 @@ export function interior(k: Kit, zone: Zone, out: Out): THREE.BufferGeometry {
   if (st === 'inn' && !zone.layout.up) { const b = k.world(-4.4, 2.3, -4.1); out.signs.push({ x: b.x, y: b.y + 0.3, z: b.z, rot: 0, w: 1.5, h: 0.5, text: '賓至如歸', style: 'board' }); k.box(-4.4, 2.6, -4.14, 1.7, 0.62, 0.05, S('furn', '#33251c'), { bevel: 0.014 }); for (let i = 0; i < 5; i++) out.signs.push({ x: -1.79 + i * 0.28, y: 2.5, z: -hd + 0.09, rot: 0, w: 0.2, h: 0.72, text: ['女兒紅', '竹葉青', '醬牛肉', '陽春麵', '桂花糕'][i]!, style: 'couplet' }); }
   if (st === 'shrine') { k.box(0, 3.25, -hd + 0.16, 2.9, 0.82, 0.08, S('furn', '#2e211a'), { bevel: 0.02 }); out.signs.push({ x: 0, y: 3.25, z: -hd + 0.23, rot: 0, w: 2.6, h: 0.72, text: '望雲守劍', style: 'board' }); for (const s of [-1, 1]) out.signs.push({ x: s * 1.95, y: 2.2, z: -hd + 0.10, rot: 0, w: 0.42, h: 2.0, text: s < 0 ? '劍在雲深不知處' : '人歸霧散見青山', style: 'couplet' }); }
   if (st === 'clinic') plaque(0, 2.86, 1.72, 0.5, '妙手回春'); if (st === 'shop') plaque(0, 2.78, 2.0, 0.5, '貨真價實'); if (st === 'smithy') plaque(-1.33, 2.24, 1.9, 0.5, '百鍊成鋼');
+  lining(k, R, hw, hd, !!zone.layout.up);
   // 影子用的屋頂與南牆（留出門洞與窗格）
   const sh = new Kit(), s0 = S('plank'); sh.box(0, H + 0.6, -hd / 2, hw * 2 + 1.6, 0.1, hd + 0.4, s0); sh.box(0, H + 0.3, hd * 0.55, hw * 2 + 1.6, 0.1, hd * 1.1, s0); for (const s of [-1, 1]) sh.box(s * (hw + 0.1), H / 2, 0, 0.1, H + 1.6, hd * 2 + 0.6, s0); sh.box(0, H + 0.3, hd + 0.12, hw * 2 + 0.6, 0.9, 0.1, s0); sh.box(0, H / 2, -hd - 0.1, hw * 2 + 0.6, H + 1.6, 0.1, s0); if (zone.layout.up) { const L = WELL.land + WELL.n * WELL.run + 0.7; for (const s of [-1, 1]) sh.box(s * 1.3, H / 2 - 1.5, hd + L / 2, 0.08, H + 3.4, L, s0); sh.box(0, H + 0.1, hd + L / 2, 2.7, 0.1, L, s0); sh.box(0, H / 2 - 1.5, hd + L, 2.7, H + 3.4, 0.1, s0); } sh.box(0, H + 0.45, 0, hw * 2 + 0.4, 0.5, 0.1, s0); const nv = Math.max(4, Math.round(hw * 2 / 1.5)), vw = hw * 2 / nv; for (let i = 0; i < nv; i++) { const x = -hw + (i + 0.5) * vw; if (Math.abs(x) < 1.1) continue; sh.box(x, 0.4, hd + 0.1, vw, 0.8, 0.08, s0); sh.box(x, H - 0.3, hd + 0.1, vw, 0.7, 0.08, s0); sh.box(x - vw / 2 + 0.1, H / 2, hd + 0.1, 0.24, H, 0.08, s0); for (let j = 0; j < 5; j++) sh.box(x - vw / 2 + 0.25 + j * (vw - 0.3) / 5, H / 2, hd + 0.1, 0.045, H, 0.05, s0); for (let j = 0; j < 5; j++) sh.box(x, 0.95 + j * 0.36, hd + 0.1, vw, 0.04, 0.05, s0); } return sh.build();
 }

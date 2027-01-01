@@ -41,7 +41,22 @@ void main(){
   if(uStars>.01&&uEnv<.5){ vec3 g=d*220.; vec3 id=floor(g); float r=h21(id.xy+id.z*17.3); vec3 f=fract(g)-.5; float st=step(.9965,r)*smoothstep(.32,.0,length(f))*(.6+.4*sin(uTime*2.+r*900.)); col+=vec3(.85,.92,1.)*st*uStars*smoothstep(.05,.3,y)*(1.-m); }
   // 遠山：五層，愈遠愈淡，山腳沒入霧
   if(uHills>0.){ vec3 fogc=mix(uFogCol,uFogSun,.45*pow(s,4.)+.40*pow(s,18.)); for(int i=0;i<5;i++){ float k=float(i), t=1.-k/4.4; float h=(ridgeW(az,1.5+k*.55,k*13.7)*(.36-.040*k)-.055+.012*k)*uHills*(.72+.28*sin(az*2.+k*1.3)); float e=.0022+.0014*t;
-      float a=smoothstep(h+e,h-e,y); float foot=smoothstep(-.02,h*.95+.01,y); float tex=.88+.24*fbm3(vec2(d.x*26.+d.z*11.+k*9.,y*60.)); vec3 hc=mix(uHill*tex,fogc,.82*t+.06); hc=mix(fogc,hc,foot*.94); col=mix(col,hc,a); } }
+      if(y>h+e) continue;
+      float a=1.-smoothstep(h-e,h+e,y), foot=smoothstep(-.02,max(-.01,h*.95+.01),y);
+      float tex=.88+.24*fbm3(vec2(d.x*26.+d.z*11.+k*9.,y*60.));
+      vec3 hc=mix(uHill*tex,fogc,.82*t+.06);
+      if(uHills>1.5 && h>.10){
+        // 霧散的結局才見到峰壁。從稜線兩側的高差分出向陽坡與背陰面，石脈由頂部往下分岔。
+        float side=ridgeW(az-.015,1.5+k*.55,k*13.7)-ridgeW(az+.015,1.5+k*.55,k*13.7);
+        vec2 face=vec2(az*28.+k*14.,y*6.);
+        float split=fbm3(face+vec2(fbm3(face*.55)*1.7,0.))-.5;
+        float sun=dot(vec2(cos(az),sin(az)),uSunDir.xz);
+        float lit=smoothstep(-.045,.055,(side+split*.21)*sun);
+        float edge=smoothstep(.16,.55,foot)*smoothstep(.10,.30,h);
+        vec3 rock=uHill*mix(vec3(.59,.71,.78),vec3(1.30,1.10,.87),lit)*(.96+.36*split);
+        hc=mix(hc,mix(rock,fogc,.54*t+.13),edge);
+      }
+      hc=mix(fogc,hc,foot*.94); col=mix(col,hc,a); } }
   col=mix(col,mix(uFogCol,uFogSun,.45*pow(s,4.)+.40*pow(s,18.)),smoothstep(.045,-.05,y)*(uHills>0.?1.:.6));
   if(uEnv>.5&&y<0.){ col=mix(col,uFogCol*vec3(.34,.33,.27),smoothstep(0.,-.35,y)); }
   if(uIn>.5) col=vec3(.012,.010,.009);

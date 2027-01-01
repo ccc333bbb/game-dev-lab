@@ -12,7 +12,7 @@ export const PITCH: Record<'out' | 'in', readonly [number, number]> = { out: [-0
 /** 鏡頭到主角的距離：滾輪可調的範圍、室內的上限、戶外背後是牆時最近貼到多近。 */
 export const DIST = { min: 2.6, max: 7, start: 4.4, room: 3.2, near: 1.05 };
 /** 背後是陡坡時鏡頭會自己抬高，連同玩家的俯仰最多到這個角度。 */
-const STEEP = 0.95, LIFTS = [0, 0.12, 0.24, 0.36, 0.48, 0.6];
+const STEEP = 0.95, LIFTS = [0, 0.12, 0.24, 0.36, 0.48, 0.6, 0.72];
 /** 室內的牆背面不畫，鏡頭可以退到牆外看進來：小房間裡也能維持固定距離。 */
 export const OUTSIDE = 1.7;
 /** 山壁的背面同樣不畫：貼著峭壁時鏡頭可以退進岩壁裡這麼深，不必擠到主角臉上。 */
@@ -161,7 +161,10 @@ export class Rig {
   }
   /** 從注視點朝 (水平角, 俯仰) 退 D 公尺，碰到實牆、大石或地面前能退多遠（0..1）。離牆太近、或背後是陡壁，可以再退進去一段。 */
   private reach(p: THREE.Vector3, yaw: number, pitch: number, D: number, o: View): number {
-    const d = aim(yaw, pitch).multiplyScalar(D), G = o.ground, raw = o.space ? o.space.sight(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, 0.24) : 1, top = Math.max(raw, Math.min(1, WALL.keep / D, raw + WALL.sink / D)), low = (q: number) => p.y + d.y * q < G(p.x + d.x * q, p.z + d.z * q) + 0.35;
+    const d = aim(yaw, pitch).multiplyScalar(D), G = o.ground, raw = o.space ? o.space.sight(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, 0.24) : 1, top = Math.max(raw, Math.min(1, WALL.keep / D, raw + WALL.sink / D));
+    // 村外草坡是凸面，肩線看得過去，衣襬仍可能被土坡截斷。人這端往下多查到腰，鏡頭端仍留 35 cm。
+    const waist = o.zone.kind === 'village' ? 0.64 : 0;
+    const low = (q: number) => p.y + d.y * q < G(p.x + d.x * q, p.z + d.z * q) + 0.35 + waist * (1 - q);
     this.wallAt = top; this.behind = top > raw; this.sunk = 0;
     for (let i = 1, a = 0; i <= 10; i++) { const q = Math.min(top, i / 10); if (low(q)) { let b = q; for (let j = 0; j < 4; j++) { const m = (a + b) / 2; if (low(m)) b = m; else a = m; } const x = p.x + d.x * b, z = p.z + d.z * b, g = Math.hypot(G(x + 0.4, z) - G(x - 0.4, z), G(x, z + 0.4) - G(x, z - 0.4)) / 0.8; this.sunk = Math.min(top - a, SINK / D) * smooth(g, 0.9, 1.7) * D; return a + this.sunk / D; } if (q >= top) break; a = q; } return top;
   }

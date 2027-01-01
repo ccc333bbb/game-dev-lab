@@ -13,7 +13,7 @@ nodes:
       - { label: 告辭 }
   porridge: { lines: [ 慢點喝，燙。你師……你家大人，沒教你吹一吹？ ] }
   fog:
-    lines: [ 從前不這樣。從前霧到橋就停，跟人似的，懂規矩。, 這半年，早上推門，霧在門檻上坐著呢。 ]
+    lines: [ 從前聽見橋頭一響，我就知道山上那姑娘該拿劍鞘敲石頭了。, 這半年夜裡醒來，總以為她回了音。咳……怪我，咳起來也是兩聲。 ]
     onEnter: &fogfx [ { set_var: npc.wang_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
   douzi: { lines: [ 撿的。那年霧裡走出來的，三歲，誰問都不說話。, 現在倒好，話多得攔不住，整天往橋頭跑。 ] }
   deliver:
@@ -22,8 +22,8 @@ nodes:
       - { label: 趁熱喝, when: { quest: herb, stage: deliver_fresh }, effects: [{ remove_item: medicine }, { quest_stage: [herb, cured] }, { gold: 25 }, { add_item: mianpao }, { xp: 45 }], next: thanks_fresh }
       - { label: 趁熱喝, when: { quest: herb, stage: deliver_sub }, effects: [{ remove_item: medicine }, { quest_stage: [herb, eased] }, { gold: 25 }, { xp: 30 }], next: thanks_sub }
       - { label: 其實方子換過一味, ink: red, when: { quest: herb, stage: deliver_sub }, effects: [{ remove_item: medicine }, { quest_stage: [herb, eased] }, { add_item: mantou, count: 3 }, { xp: 40 }, { set_var: npc.wang_honest, value: true }], next: thanks_honest }
-  thanks_fresh: { lines: [ （她喝完，長長吐了一口氣，像是把半年的霧都吐出來了。）, 這件棉袍，本來是給我家老頭子絮的。他沒等到冬天。, 你穿。你穿著，它就有地方去了。 ] }
+  thanks_fresh: { lines: [ （她喝完，長長吐了一口氣，像是把半年的霧都吐出來了。）, 這件棉袍，原給我家老頭子絮的。走鏢的人怕袖口掛刀，我替他收窄了兩指。, 他沒趕上那趟冬鏢。你穿，試試拔劍順不順。 ] }
   thanks_sub: { lines: [ 舒坦多了，舒坦多了。二十五文你拿著，別推。, ……咳。沒事，嗆著了。 ] }
-  thanks_honest: { lines: [ 我嚐出來了。喝了半輩子藥，甘草多放一片我都知道。, 你肯說，就是好孩子。饅頭帶上，剛起鍋的。 ] }
+  thanks_honest: { lines: [ 我嚐出來了。喝了半輩子藥，甘草多放一片我都知道。, 走江湖，替人瞞一回容易，肯當面說破的少。三個饅頭，拿去。 ] }
   well: { lines: [ 這兩日喘氣都是甜的。你說怪不怪，人好了，連粥都香。 ], options: *hub }
-  eased: { lines: [ 好些了，夜裡能睡兩個時辰了。你坐。 ], options: *hub }
+  eased: { lines: [ 好些了，夜裡能睡兩個時辰了。替我把被角穿兩針，別叫小豆子瞧見。 ], options: *hub }

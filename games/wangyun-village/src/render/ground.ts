@@ -6,6 +6,7 @@ import { ARENA, CREASE, MASON, RIVER_HALF, STEPS, brinkZ, fbm, hillFoot, streetZ
 import { LAYER as L } from './layers.ts';
 import { FOG, NOISE, patch, U } from './shared.ts';
 import { TILE_PARS } from './tilemat.ts';
+import { SEE_BANK, SEE_BOX_PARS } from './see.ts';
 
 export const WATER_Y = -0.62;
 type W4 = [number, number, number, number]; // 土、石、泥、落葉
@@ -34,13 +35,19 @@ export function groundMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, ki
   return patch(mat, {
     key: 'ground' + kind, uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet },
     vPars: 'attribute vec4 aS; varying vec4 vS; varying vec3 vNw;', vMain: 'vS=aS; vNw=mat3(modelMatrix)*objectNormal;',
-    fPars: /* glsl */`${TILE_PARS} uniform float uWet,uLamp; varying vec4 vS; varying vec3 vNw; vec2 tNxy; float tR,tPud; vec2 gU;
+    fPars: /* glsl */`${TILE_PARS} ${kind === 'mason' ? SEE_BOX_PARS + ' uniform vec3 uHero;' : ''} uniform float uWet,uLamp; varying vec4 vS; varying vec3 vNw; vec2 tNxy; float tR,tPud; vec2 gU;
 void cliffAt(vec2 q,float mid,float up,out vec4 c,out vec2 cn){ float rk=smoothstep(.36,.64,fbm3(q*.21+13.)); vec2 qr=mat2(.94,.34,-.34,.94)*q/7.4+.37; c=mix(texture(tA,vec3(q/3.6,${L[cl]}.)),texture(tA,vec3(qr,${L[cl]}.)),rk); cn=mix(texture(tN,vec3(q/3.6,${L[cl]}.)).ra,texture(tN,vec3(qr,${L[cl]}.)).ra,rk)*2.-1.;
-    float st=vn(vec2(q.y*.62+vn(q*.16)*2.6,3.)),dr=smoothstep(.55,.85,vn(vec2(q.x*1.5+vn(q*.5),q.y*.10)))*smoothstep(.2,.7,vn(q*.23+9.)),ms=smoothstep(.56,.78,mid*.7+vn(q*.33+4.)*.45+up*.25-.12); c.rgb*=mix(vec3(.50,.53,.55),vec3(.80,.74,.64),st)*mix(.78,1.12,vn(q*.11+21.)); c.rgb*=1.-.42*dr; c.rgb=mix(c.rgb,vec3(.072,.090,.042)*(.55+.9*mid),ms*.50*(.35+.65*smoothstep(.30,.62,vn(q*6.3)*.6+vn(q*17.)*.4))); }
+    // 高度當唯一的岩層座標，入夜會形成橫跨山坡的等高條紋。橫向也取樣，混入被侵蝕的節理。
+    vec2 fracture=q*vec2(.26,.49)+vn(q*.17)*1.7;
+    float st=mix(vn(fracture),vn(mat2(.84,.54,-.54,.84)*q*.64),.24+.36*uLamp),dr=smoothstep(.55,.85,vn(vec2(q.x*1.5+vn(q*.5),q.y*.10)))*smoothstep(.2,.7,vn(q*.23+9.)),ms=smoothstep(.56,.78,mid*.7+vn(q*.33+4.)*.45+up*.25-.12); c.rgb*=mix(vec3(.50,.53,.55),vec3(.80,.74,.64),st)*mix(.78,1.12,vn(q*.11+21.)); c.rgb*=1.-.42*dr; c.rgb=mix(c.rgb,vec3(.072,.090,.042)*(.55+.9*mid),ms*.50*(.35+.65*smoothstep(.30,.62,vn(q*6.3)*.6+vn(q*17.)*.4))); }
 vec2 rip(vec2 p){ vec2 o=vec2(0.); if(uWet<.05||length(vW-uEye)>22.) return o; for(int i=0;i<2;i++){ vec2 g=p*(2.3+float(i)*1.4)+float(i)*7.3,c=floor(g),r=fract(g)-.5; float k=h21(c+float(i)*13.),ph=fract(uTime*(1.1+.5*k)+k*7.); vec2 q=r-(vec2(h21(c+3.),h21(c+5.))-.5)*.45; float d=length(q),R=ph*.42; o+=q/max(d,1e-3)*sin((d-R)*70.)*smoothstep(.07,.0,abs(d-R))*(1.-ph); } return o*.55; } // 雨點打出的圈
 void lay(float l,vec2 uv,float w,inout vec4 A,inout vec2 N,inout float H){ if(w<=.004) return; vec4 a=texture(tA,vec3(uv,l)); vec2 n=texture(tN,vec3(uv,l)).ra*2.-1.; float h=w+ (dot(a.rgb,vec3(.6,1.1,.3))-.35)*.55*w; float k=clamp((h-H*.0-(1.-w)*.55)*3.2,0.,1.)*step(.01,w); k=smoothstep(0.,1.,k); A=mix(A,a,k); N=mix(N,n,k); }`,
-    fMap: /* glsl */`{ vec2 p=vW.xz; vec4 s_=clamp(vS,0.,1.); /* 三角形邊緣的取樣點會落在三角形外，權重外插出界 */ vec3 nw=normalize(vNw); float big=fbm3(p*.12+5.), mid=fbm3(p*.75+2.);
-  vec4 A=texture(tA,vec3(p/2.6,${L[base]}.)); vec4 A2=texture(tA,vec3(mat2(.8,.6,-.6,.8)*p/5.3,${L[base]}.)); float mm=smoothstep(.35,.65,vn(p*.31)); A=mix(A,A2,mm*.7); vec2 N=texture(tN,vec3(p/2.6,${L[base]}.)).ra*2.-1.; float H=0.;
+    fMap: /* glsl */`{ ${kind === 'mason' ? SEE_BANK : ''} vec2 p=vW.xz; vec4 s_=clamp(vS,0.,1.); /* 三角形邊緣的取樣點會落在三角形外，權重外插出界 */ vec3 nw=normalize(vNw); float big=fbm3(p*.12+5.), mid=fbm3(p*.75+2.);
+  vec4 A=texture(tA,vec3(p/2.6,${L[base]}.)); vec4 A2=texture(tA,vec3(mat2(.8,.6,-.6,.8)*p/5.3,${L[base]}.)); float mm=smoothstep(.35,.65,vn(p*.31)); A=mix(A,A2,mm*.7); vec2 N=texture(tN,vec3(p/2.6,${L[base]}.)).ra*2.-1.;
+  // 暗坡上反光仍按主紋的週期重複。第二層法線也要轉回同一切線空間再混合。
+  mat2 turn=mat2(.8,.6,-.6,.8);
+  vec2 altN=texture(tN,vec3(turn*p/5.3,${L[base]}.)).ra*2.-1.;
+  N=mix(N,transpose(turn)*altN,mm*.7); float H=0.;
   ${kind === 'village' ? '{ float tf=smoothstep(.40,.58,fbm3(p*.85+vec2(20.,7.))); A.rgb*=mix(vec3(.60,.76,.42),vec3(.96,.98,.62),smoothstep(.3,.7,big))*mix(1.,.70,tf)*mix(vec3(1.),vec3(.50,.58,.46),smoothstep(20.,42.,length(p)))*(1.-.62*uLamp*smoothstep(22.,33.,length(p))); }' : kind === 'arena' ? 'A.rgb*=vec3(.86,.88,.9);' : kind === 'mason' ? 'A.rgb*=mix(vec3(.66,.74,.46),vec3(1.02,.94,.64),smoothstep(.3,.7,big))*mix(1.,.74,smoothstep(.42,.6,fbm3(p*.85+vec2(20.,7.))));' : 'A.rgb*=mix(vec3(.82,.92,.72),vec3(1.1,1.04,.86),big);'}
   lay(${L.litter}.,p/3.2,s_.w,A,N,H); lay(${kind === 'village' ? L.path : L.dirt}.,p/3.1,s_.x,A,N,H); ${kind === 'trail' ? `lay(${L.pebble}.,p/2.3,s_.x*.56*smoothstep(.46,.74,fbm3(p*.62+11.)),A,N,H); lay(${L.litter}.,p/2.7,s_.x*smoothstep(.42,.70,fbm3(p*.30+40.))*.72,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(.62,.80,.40),smoothstep(.56,.74,fbm3(p*.42+70.))*.8*s_.x);` : ''} ${kind === 'mason' ? `{ /* 採石場：鑿平的岩床、踩實的石粉，石屑只在幾處成堆 */ float bed=smoothstep(.38,.58,fbm3(p*.19+3.)), chip=smoothstep(.55,.72,fbm3(p*.46+11.)); lay(${L.silt}.,p/3.,s_.z*.9,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(1.16,1.07,.92)+.02,s_.z); lay(${L.rock}.,p/3.6,s_.z*bed*.96,A,N,H); lay(${L.pebble}.,p/1.1,s_.z*chip*.78,A,N,H); A.rgb*=mix(1.,.78+.4*mid,s_.z); }` : `lay(${L.silt}.,p/3.,s_.z*.8,A,N,H); lay(${L.pebble}.,p/2.,smoothstep(.55,1.,s_.z)*.9,A,N,H);`} lay(${L[stone]}.,p/${kind === 'arena' ? '3.' : '3.2'},s_.y,A,N,H); ${kind === 'trail' ? `lay(${L.litter}.,p/2.7,s_.y*smoothstep(.50,.72,fbm3(p*.36+22.))*.62,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(.50,.68,.28)*1.1,s_.y*smoothstep(.45,.70,fbm3(p*.55+9.))*.75);` : ''}
   vec3 gn=abs(normalize(cross(dFdx(vW),dFdy(vW)))); float fw_=smoothstep(.66,.80,nw.y), steep=max(smoothstep(.80,.62,nw.y+(mid-.5)*.16),smoothstep(.60,.40,gn.y)*fw_); /* 面法線每個三角形跳一次，只在平滑法線量不出陡面的崖腳才用 */
