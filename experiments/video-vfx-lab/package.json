@@ -1,0 +1,11 @@
+{
+  "name": "video-vfx-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-gallery": "node check-gallery.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
