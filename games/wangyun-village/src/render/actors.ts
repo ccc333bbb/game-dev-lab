@@ -6,7 +6,7 @@ import { AnimLib } from './anim.ts';
 import type { Assets } from './assets.ts';
 import { url } from './assets.ts';
 import { Body, dequant, type GroundFn } from './body.ts';
-import { heldGeo, heldMaterial, sheathGeo, SWORDS } from './held.ts';
+import { CHISEL_TIP, heldGeo, heldMaterial, sheathGeo, SWORDS } from './held.ts';
 import { lin, patch, U } from './shared.ts';
 import COLORS from './colors.json';
 
@@ -154,30 +154,56 @@ export class Human {
       if (dao) dao.visible = act === 'guard' && !this.talking;
     }
     const pl = this.held.get('pole'); if (pl) pl.visible = mv; const tool = this.held.get('tool'); if ((tool?.userData.n ?? '') !== (mv ? '' : A.held ?? '')) { if (!mv && A.held) { const t = A.hand === 'two' ? new THREE.Matrix4().makeRotationZ(Math.PI) : undefined, o = this.hand(A.held, A.hand === 'l' ? 'l' : 'r', 'tool', t); if (o) o.userData.n = A.held; } else this.attach('tool', null, 'hand_r', null); }
+    if (act === 'carve' && !this.key) this.body.leanF = 0.31; // 過場第一格就坐定，手才夠得到石面。
     if (mv || !A.c) { this.go('walk' + (mv ? 1 : 0), 0.28); this.gait.write(this.body, L, d, dt, this.talking && !mv ? this.st.talk : this.st.idle, this.st.walk, this.st.run, this.time); twistLegs(this.body, L, this.gait.twist); } else { this.go('act' + act + (this.talking && !A.seat ? 't' : ''), 0.35); const c = this.talking ? (A.seat ? 'sitting-talking' : act === 'guard' || act === 'kneel' ? A.c : this.st.talk) : A.c; const wk = this.talking ? undefined : WORK[act]; if (act[0] === '@') { /* 擺拍用：@動作名:比例，把任一動作定在某一格 */ const [n, t] = act.slice(1).split(':'); L.sample(n!, Number(t) * L.dur(n!), P, 1, false); } else if (wk) { L.sample(this.st.idle, this.time, P); const [r, l, tw] = wk(this.time * 1.6), k = this.body.height / 1.7; twistSpine(this.body, L, tw); this.hands = { r: this.local(d, r, k), l: this.local(d, l, k) }; } else if (c === 'polearm-idle') { L.sample(this.st.idle, this.time, P); L.sample(c, this.time, P, 1, true, UPPER!); const w = this.time * 2.0; const sw = Math.sin(w - 0.35 * Math.sin(w)), at = (r: number, y: number, f: number) => this.local(d, [r, y, f]); twistSpine(this.body, L, -0.26 * sw); const tip = at(0.10 + 0.40 * sw, 0.03 + 0.05 * Math.max(0, Math.cos(w)) ** 3, 0.96), ax = at(0.05 - 0.08 * sw, 1.10, 0.40).sub(tip).normalize(); this.broom = { tip, ax, r: 0.92, o: 0.97, l: tip.clone().addScaledVector(ax, 1.26) }; } else if (act === 'stir') { /* 攪鍋：勺頭在鍋裡慢慢畫圈，左手扶著灶沿 */ L.sample(this.st.idle, this.time, P); const w = this.time * 1.7, at = (r: number, y: number, f: number) => this.local(d, [r, y, f]), tip = at(0.03 + 0.10 * Math.cos(w), 0.90, 0.80 + 0.08 * Math.sin(w)), ax = at(0.15 + 0.03 * Math.cos(w - 0.4), 1.22, 0.44 + 0.03 * Math.sin(w - 0.4)).sub(tip).normalize(); twistSpine(this.body, L, 0.05 * Math.cos(w)); this.broom = { tip, ax, r: 0.46, o: 0.46, l: at(-0.24, 0.90, 0.46) }; } else if (c === 'fixing-kneeling') { const q = L.dur(c), u = (this.time / (q * 0.44)) % 2; L.sample(c, q * (0.28 + 0.44 * (u < 1 ? u : 2 - u)), P); /* 這段動作頭尾會站起來，只在跪著的中段來回 */ } else if (act === 'carve') { /* 坐著刻石：左手扶住石頂，右手執鑿，一下一下往下劃 */ L.sample(c, this.time, P); const w = (this.time * 0.9) % 1, st = w < 0.7 ? w / 0.7 : (1 - w) / 0.3; L.sample('hammering', 0.4, P, 1, true, GRIP ??= Float32Array.from(L.bones, b => (/(thumb|index|middle|ring|pinky).*_r$/.test(b.n) ? 1 : 0))); this.nib = this.local(d, [0.05 - 0.02 * st, 0.47 - 0.07 * st, 0.655 + 0.01 * st]); this.hands = { r: this.local(d, [0.04, 0.60 - 0.07 * st - 0.008 * Math.sin(w * 25), 0.50]), l: this.local(d, [-0.03, 0.80, 0.66]) }; } else L.sample(c, this.time * (A.rate ?? 1), P); this.inPlace(0.25); } if (this.talking) L.sample('idle-a', this.time, P, 0.82, true, FINGERS ??= fingerMask(L)); /* 說話的手勢只用手臂，手指維持自然微彎 */ this.body.leanF += ((!mv && !this.talking ? (act === 'sweep' ? 0.40 : act in WORK || act === 'stir' ? 0.24 : 0) : 0) - this.body.leanF) * Math.min(1, dt * 5);
-    this.body.plant = !mv && /kneel|crouch/.test(act) ? 1 : 0; this.body.leanF += ((act === 'carve' ? 0.6 : 0) - this.body.leanF) * Math.min(1, dt * 5); this.body.footIK = (!A.seat && !this.body.plant && act !== 'rest') || mv; this.body.cm.sit.value += ((A.seat && !mv ? 1 : 0) - this.body.cm.sit.value) * Math.min(1, dt * 7); if (A.seat && !mv) { P.p[0] = L.rest.p[0]!; P.p[1] = L.rest.p[1]!; P.p[2] = P.p[2]! + seatY / this.body.ps; } const B = this.broom, tl = this.held.get('tool'); this.body.reach = B && tl ? { r: B.tip.clone().addScaledVector(B.ax, B.r), l: B.l } : this.hands; this.body.turn = !A.seat && !this.hands && !B && !!ground; this.body.apply(dt, ground); if (B && tl) { const M = new THREE.Matrix4().makeRotationFromQuaternion(tq.setFromUnitVectors(UP, B.ax)).setPosition(tv.copy(B.tip).addScaledVector(B.ax, B.o)); M.premultiply(tl.parent!.matrixWorld.clone().invert()).decompose(tl.position, tl.quaternion, tl.scale); } if (this.nib && tl) this.carveGrip(this.nib, tl); this.track();
+    this.body.plant = !mv && /kneel|crouch/.test(act) ? 1 : 0; this.body.leanF += ((act === 'carve' ? 0.6 : 0) - this.body.leanF) * Math.min(1, dt * 5); this.body.footIK = (!A.seat && !this.body.plant && act !== 'rest') || mv; this.body.cm.sit.value += ((A.seat && !mv ? 1 : 0) - this.body.cm.sit.value) * Math.min(1, dt * 7); if (A.seat && !mv) { P.p[0] = L.rest.p[0]!; P.p[1] = L.rest.p[1]!; P.p[2] = P.p[2]! + seatY / this.body.ps; } const B = this.broom, tl = this.held.get('tool'); this.body.reach = B && tl ? { r: B.tip.clone().addScaledVector(B.ax, B.r), l: B.l } : this.hands; this.body.turn = !A.seat && !this.hands && !B && !!ground; this.body.apply(dt, ground); if (B && tl) { const M = new THREE.Matrix4().makeRotationFromQuaternion(tq.setFromUnitVectors(UP, B.ax)).setPosition(tv.copy(B.tip).addScaledVector(B.ax, B.o)); M.premultiply(tl.parent!.matrixWorld.clone().invert()).decompose(tl.position, tl.quaternion, tl.scale); } if (tl && act === 'hammer') tl.visible = !this.talking; if (tl?.visible && (this.nib || act === 'hammer')) this.toolGrip(tl, this.nib); this.track();
   }
-  /** 刻字時手掌已在彎指握錘的姿勢。用指節求出握孔，繞腕轉到鑿尖落在石面。 */
-  private carveGrip(tip: THREE.Vector3, tool: THREE.Object3D) {
+  /** 量動作當下的握孔。石錘隨腕擺動，刻字時則要轉腕，讓鑿尖落在指定位置。 */
+  private toolGrip(tool: THREE.Object3D, tip: THREE.Vector3 | null) {
     const joints = this.body.by;
     const pos = (name: string) => new THREE.Vector3().setFromMatrixPosition(joints.get(name)!.matrixWorld);
     const knuckle = (finger: string, i: number) => pos(finger + '_0' + i + '_r');
     const middle = knuckle('middle', 1).lerp(knuckle('middle', 3), 0.5);
     const ring = knuckle('ring', 1).lerp(knuckle('ring', 3), 0.5);
     const axis = knuckle('index', 1).sub(knuckle('pinky', 1)).normalize();
-    const wrist = pos('hand_r'), toTip = tip.clone().sub(wrist);
-    const offset = middle.lerp(ring, 0.5).sub(wrist);
-    offset.addScaledVector(axis, -offset.dot(axis));
-    // 腕與鑿尖的距離固定，解柄與握孔的交點。
-    const ray = offset.clone().addScaledVector(axis, -Math.sqrt(Math.max(0, toTip.lengthSq() - offset.lengthSq())));
-    const rotate = new THREE.Quaternion().setFromUnitVectors(ray.normalize(), toTip.normalize());
-    const wristBone = tool.parent!, parentQ = wristBone.parent!.getWorldQuaternion(new THREE.Quaternion());
-    wristBone.quaternion.premultiply(parentQ).premultiply(rotate).premultiply(parentQ.invert());
-    wristBone.updateMatrixWorld(true);
-    axis.applyQuaternion(rotate);
-    const m = new THREE.Matrix4().makeRotationFromQuaternion(tq.setFromUnitVectors(UP, axis));
-    m.setPosition(tip.clone().addScaledVector(axis, 0.17));
-    m.premultiply(wristBone.matrixWorld.clone().invert()).decompose(tool.position, tool.quaternion, tool.scale);
+    const center = middle.lerp(ring, 0.5), wristBone = tool.parent!, parentQ = new THREE.Quaternion();
+    const m = new THREE.Matrix4();
+    if (tip) {
+      const wrist = pos('hand_r'), toTip = tip.clone().sub(wrist);
+      const offset = center.clone().sub(wrist);
+      offset.addScaledVector(axis, -offset.dot(axis));
+      // 腕與鑿尖的距離固定，解柄與握孔的交點。
+      const ray = offset.clone().addScaledVector(axis, -Math.sqrt(Math.max(0, toTip.lengthSq() - offset.lengthSq())));
+      const rotate = new THREE.Quaternion().setFromUnitVectors(ray.normalize(), toTip.normalize());
+      wristBone.parent!.getWorldQuaternion(parentQ);
+      wristBone.quaternion.premultiply(parentQ).premultiply(rotate).premultiply(parentQ.invert());
+      wristBone.updateMatrixWorld(true);
+      axis.applyQuaternion(rotate);
+      // 老石頭臂展較短，配一柄長鑿，手指才不會握到柄端外面。
+      const length = this.id === 'shitou' ? 1.3 : 1;
+      center.copy(tip).addScaledVector(axis, CHISEL_TIP * length);
+      m.makeRotationFromQuaternion(tq.setFromUnitVectors(UP, axis)).scale(tv.set(1, length, 1));
+    } else {
+      // 保持錘面與腕部方向一致。
+      const fwd = center.clone().sub(pos('hand_r')), x = axis.clone().cross(fwd).normalize();
+      m.makeBasis(x, axis, x.clone().cross(axis));
+    }
+    m.setPosition(center).premultiply(wristBone.matrixWorld.clone().invert()).decompose(tool.position, tool.quaternion, tool.scale);
+    // 握錘的原動作握得較緊。從掌指關節依次繞著木柄切線收指，留出指腹厚度。
+    for (const finger of ['index', 'middle', 'ring', 'pinky']) for (let i = 1; i <= 3; i++) {
+      const joint = joints.get(finger + '_0' + i + '_r')!;
+      const a = knuckle(finger, i), b = i === 3 ? pos(finger + '_04_leaf_r') : knuckle(finger, i + 1);
+      const radial = a.clone().sub(center);
+      radial.addScaledVector(axis, -radial.dot(axis));
+      const radius = (finger === 'pinky' ? 0.018 : 0.0195) + (tip ? 0 : 0.003);
+      const sin = Math.min(1, radius / Math.max(1e-6, radial.length()));
+      const tangent = axis.clone().cross(radial.normalize());
+      const dir = tangent.multiplyScalar(sin).addScaledVector(radial, -Math.sqrt(1 - sin * sin));
+      joint.parent!.getWorldQuaternion(parentQ);
+      joint.quaternion.premultiply(parentQ).premultiply(tq.setFromUnitVectors(b.sub(a).normalize(), dir)).premultiply(parentQ.invert());
+      joint.updateMatrixWorld(true);
+    }
+    if (!tip) return;
     // 左掌按住石頭，指間稍微分開。
     const palm = pos('middle_01_l').sub(pos('hand_l')).cross(pos('index_01_l').sub(pos('pinky_01_l'))).normalize();
     for (const [name, a] of [['index', 0.12], ['ring', -0.08], ['pinky', -0.18]] as const) {

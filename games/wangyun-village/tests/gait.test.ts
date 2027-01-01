@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Human, type CharLib } from '../src/render/actors.ts';
 import { nearestLog } from '../src/render/drape.ts';
 import { AnimLib } from '../src/render/anim.ts';
-import { heldMaterial } from '../src/render/held.ts';
+import { CHISEL_TIP, heldMaterial } from '../src/render/held.ts';
 import { DT, paceOf } from '../src/sim/battle.ts';
 import { duel, root } from './helpers.ts';
 
@@ -112,23 +112,33 @@ it('大角度轉向先頭後肩再轉髖，髮尾落後髮根。重置與出招�
   }
 });
 
-it('刻石一整個循環中鑿柄穿過握孔，鑿尖隨石面下移', async () => {
-  const h = new Human(chars, 'hero', await gltf.parseAsync(asset('hero.glb'), ''));
+it.each([['hero', 'carve'], ['shitou', 'carve'], ['shigan', 'hammer'], ['achui', 'hammer']])('%s 做 %s 一整個循環中四指環握木柄，工具隨動作落下', async (id, act) => {
+  const h = new Human(chars, id, await gltf.parseAsync(asset(id + '.glb'), ''));
   h.time = 0;
   h.body.cloth = false;
   const pos = (bone: string) => new Vector3().setFromMatrixPosition(h.body.by.get(bone)!.matrixWorld);
-  const heights: number[] = [];
+  const heights: number[] = [], distances: number[] = [], ends: number[] = [];
   for (let i = 0; i < 68; i++) {
-    h.live(still, 'carve', DT, null);
+    h.live(still, act, DT, null);
     const tool = h.held.get('tool')!;
-    const grip = new Vector3();
-    for (const finger of ['middle', 'ring']) for (const n of [1, 3]) grip.addScaledVector(pos(finger + '_0' + n + '_r'), 0.25);
-    tool.worldToLocal(grip);
-    expect(Math.hypot(grip.x, grip.z)).toBeLessThan(0.005);
-    expect(Math.abs(grip.y)).toBeLessThan(0.075);
-    heights.push(tool.localToWorld(new Vector3(0, -0.17, 0)).y);
+    // 在木柄座標量每節指骨和木柄軸的最短距離，含指尖。
+    for (const finger of ['index', 'middle', 'ring', 'pinky']) {
+      const joints = ['01', '02', '03', '04_leaf'].map(n => tool.worldToLocal(pos(finger + '_' + n + '_r')));
+      for (const p of joints) { ends.push(p.y); p.y = 0; }
+      for (let j = 0; j < joints.length - 1; j++) {
+        const a = joints[j]!, d = joints[j + 1]!.clone().sub(a);
+        distances.push(a.clone().addScaledVector(d, Math.max(0, Math.min(1, -a.dot(d) / d.lengthSq()))).length());
+      }
+    }
+    heights.push(tool.localToWorld(new Vector3(0, act === 'carve' ? -CHISEL_TIP : 0.285, 0)).y);
   }
-  expect(range(heights)).toBeCloseTo(0.07, 2);
+  console.log('木柄軸至指骨的最短距離（毫米）', Math.round(Math.min(...distances) * 1000), '至', Math.round(Math.max(...distances) * 1000));
+  expect(Math.min(...distances)).toBeGreaterThan(0.016);
+  expect(Math.max(...distances)).toBeLessThan(0.024);
+  expect(Math.min(...ends)).toBeGreaterThan(-0.07);
+  expect(Math.max(...ends)).toBeLessThan(0.070);
+  if (act === 'carve') expect(range(heights)).toBeCloseTo(0.07, 2);
+  else expect(range(heights)).toBeGreaterThan(0.5);
 });
 
 it('石敢守營持刀、交談收刀、回村打石時只握錘', async () => {

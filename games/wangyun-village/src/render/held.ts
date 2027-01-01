@@ -4,6 +4,7 @@ import { LAYER as LY } from './layers.ts';
 import { patch } from './shared.ts';
 import { Kit, S } from './kit.ts';
 
+export const CHISEL_TIP = 0.201; // 握柄中心至刃口，公尺
 type V3 = [number, number, number];
 const cache = new Map<string, THREE.BufferGeometry>();
 const make = (key: string, f: (k: Kit) => void) => { let g = cache.get(key); if (!g) { const k = new Kit(); k.base = -3; k.seed = 7; f(k); g = k.build(); cache.set(key, g); } return g; };
@@ -32,7 +33,7 @@ export const HELD: Record<string, (k: Kit) => void> = {
   hammer: k => { k.tube([[0, -0.12, 0], [0, 0.26, 0]], t => 0.013 + 0.002 * t, 8, S('furn', '#7a5a38')); k.box(0, 0.285, 0.01, 0.062, 0.062, 0.15, S('iron', '#4a4d50'), { bevel: 0.012 }); },
   chisel: k => {
     const steel = S('iron', '#7d8184', { wear: 0.9 });
-    k.tube([[0, -0.17, 0], [0, -0.07, 0]], t => 0.0045 + 0.004 * t, 8, steel);
+    k.tube([[0, -CHISEL_TIP, 0], [0, -0.07, 0]], t => 0.0045 + 0.004 * t, 8, steel);
     k.lathe([[0.009, -0.08], [0.012, -0.06], [0.013, 0.02], [0.016, 0.070]], 10, S('furn', '#81472b'));
     for (const y of [-0.067, 0.07]) k.in(0, y, 0, 0, () => k.lathe([[0.013, -0.006], [0.016, 0.004], [0.015, 0.008]], 10, steel));
     k.lathe([[0.016, 0.077], [0.014, 0.083], [0.001, 0.086]], 10, S('iron', '#595d60'));
