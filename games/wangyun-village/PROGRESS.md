@@ -15,6 +15,8 @@
 | 7 試玩修復 | 完成，試玩報告 11 項全修；手感與幀率**待實機驗證** | [PLAYTEST-FIXES.md](PLAYTEST-FIXES.md) 逐項對照；四種操作方式自動通關 |
 | 8 石匠村 | 完成：新區域、兩位村民、兩條支線；**畫面沒有送獨立審查** | `tests/mason.test.ts`；`npm run play -- --from mason` |
 
+V2 的量測、影片、試聽與真機複驗項目集中在 [PLAYTEST-FIXES.md](PLAYTEST-FIXES.md)。棋翁支線改名「一子三劍」，遊戲進度與道具鍵沿用舊版。
+
 第 2 到 6 階段沒有另開 PR：後面的階段一直在改前面的檔案，拆開會互相疊改同一批檔案，不好審。
 
 逐條證據見 [ACCEPTANCE.md](ACCEPTANCE.md)。玩家說明見 [README.md](README.md) 與[遊戲手冊](docs/MANUAL.md)。
@@ -60,6 +62,9 @@
 cd games/wangyun-village
 npm start        # 安裝並啟動
 npm run check    # 型別 + 測試 + 建置
+node tools/audio-live.mjs  # 首次手勢、聲音恢復與靜音，使用瀏覽器預設播放政策
+npm run audio -- listen    # 30 秒固定時序試聽
+node tools/sword.mjs       # 量出招前後亮度，可加 --clip sword.mp4 錄四分之一速
 npm run shoot    # 固定機位截圖，輸出到 shots/（先 build；需要 Playwright）
 npm run play     # 自動通關，--touch 觸控、--portrait 直拿手機、--pad 手把、--ending guard|oath、--sides 帶支線、--from mason 從石匠村開始；順便查動作當下有沒有現編著色器
 npm run walls    # 找隱形牆與穿模：實際網格的平面投影跟走得到的範圍逐格比對，要加 --zones village,mason
