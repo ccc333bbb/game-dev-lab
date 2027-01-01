@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { routes, simulate } from '../tools/economy.ts';
 import { GameCore } from '../src/sim/core.ts';
 import { stateHash } from '../src/sim/state.ts';
-import { DATA, newGame } from './helpers.ts';
+import { DATA, newGame, talk } from './helpers.ts';
 
 it('四條路線到結局，收入、支出、成長與命令重播一致', () => {
   const runs = routes.map(k => simulate(k, 1193));
@@ -54,4 +54,27 @@ it('舊版復甦日誌仍能從原快照接續遊戲和重播', () => {
   expect(next.state).toEqual(old.snapshot);
   next.dispatch({ type: 'time', m: 5 });
   expect(GameCore.replay(DATA, next.save()).ok).toBe(true);
+});
+
+it('窮到只剩救急藥也能交給沈大夫，但不能反覆領送藥賞金', () => {
+  const c = newGame();
+  const chat = (who: string, ...choices: string[]) => talk(c, who, choices, who);
+  chat('innkeeper', '我師父');
+  chat('doctor', '能幫', '想辦法');
+  const revive = () => {
+    c.dispatch({ type: 'hurt', amount: 9999, by: 'wolf' });
+    c.dispatch({ type: 'revive', zone: 'village', spawn: 'start' });
+  };
+  for (let i = 0; i < 2; i++) c.dispatch({ type: 'sell', item: 'herb' });
+  revive();
+  chat('doctor', '兩株止血草');
+  expect(c.state.aidHerbs).toBeUndefined();
+  chat('wang', '趁熱');
+  expect(c.state.quests.herb).toBe('eased');
+  const paid = c.state.gold;
+  revive();
+  chat('doctor'); chat('wang');
+  expect(c.state.gold).toBe(paid);
+  expect(c.state.inventory.herb).toBe(2);
+  expect(c.aidOnly()).toBe(true);
 });
