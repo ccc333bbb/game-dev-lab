@@ -5,10 +5,10 @@ boar:
   { name: 野豬, model: boar, hp: 520, atk: 21, def: 12, poise: 120, poiseRegen: 8, speed: 1.1, run: 4.2, radius: 0.7, aggro: 10, leash: 24, xp: 22, guts: 2, brain: boar,
     moves: { main: boar_charge, near: boar_gore }, drops: [{ item: herb, chance: 0.4 }], lore: 蠻衝不轉彎。讓牠撞樹，比硬接划算。 }
 blade:
-  { name: 山賊刀客, model: bandit_blade, hp: 470, atk: 24, def: 10, poise: 85, poiseRegen: 8, speed: 1.5, run: 4.0, radius: 0.42, aggro: 12, leash: 26, xp: 24, gold: [6, 14], guts: 2, brain: blade,
+  { name: 攔山刀客, model: bandit_blade, hp: 470, atk: 24, def: 10, poise: 85, poiseRegen: 8, speed: 1.5, run: 4.0, radius: 0.42, aggro: 12, leash: 26, xp: 24, gold: [6, 14], guts: 2, brain: blade,
     moves: { main: blade_slash1, heavy: blade_chop }, drops: [{ item: iron_ore, chance: 0.35 }, { item: coarse_tea, chance: 0.25 }], lore: 刀是柴刀改的，人是逃荒來的。 }
 archer:
-  { name: 山賊弓手, model: bandit_archer, hp: 260, atk: 20, def: 6, poise: 45, poiseRegen: 6, speed: 1.5, run: 4.0, radius: 0.42, aggro: 16, leash: 28, xp: 22, gold: [5, 12], brain: archer,
+  { name: 攔山弓手, model: bandit_archer, hp: 260, atk: 20, def: 6, poise: 45, poiseRegen: 6, speed: 1.5, run: 4.0, radius: 0.42, aggro: 16, leash: 28, xp: 22, gold: [5, 12], brain: archer,
     moves: { main: archer_shot, near: archer_kick }, drops: [{ item: herb, chance: 0.35 }], lore: 箭羽是山雞毛。格擋得準，能把箭送回去。 }
 wraith:
   { name: 霧傀, model: wraith, hp: 430, atk: 27, def: 8, poise: 80, poiseRegen: 5, speed: 1.4, run: 2.6, radius: 0.45, aggro: 13, leash: 26, xp: 30, guts: 2, brain: wraith,
@@ -18,7 +18,7 @@ gu:
     moves: { main: gu_cut1, far: gu_thrust }, lore: 橋頭練劍十年。劍聲停了，霧就會過河。 }
 shigan:
   { name: 石敢, model: shigan, hp: 2500, atk: 27, def: 16, poise: 210, poiseRegen: 9, speed: 1.4, run: 3.8, radius: 0.5, aggro: 14, leash: 40, xp: 70, gold: [40, 60], guts: 2, brain: duelist,
-    moves: { main: blade_slash1, near: shi_sweep, far: shi_leap }, lore: 原是山那頭的石匠。霧吞了他的村子，他就占了這條路。 }
+    moves: { main: blade_slash1, near: shi_sweep, far: shi_leap }, lore: 原是山那頭的石匠。用鑿石的腕勁使刀。擋在山口，一年不曾收過路錢。 }
 lu:
   name: 守劍人・陸聽雪
   model: lu
@@ -37,7 +37,7 @@ lu:
   boss: true
   moves: { main: lu_cut1, far: lu_thrust, heavy: lu_draw }
   phases:
-    - { below: 0.55, moves: { main: lu_cut1, far: lu_thrust, heavy: lu_draw, wave: lu_wave, rain: lu_rain, vanish: lu_vanish }, line: 師弟……是你麼？還是，又是霧？ }
+    - { below: 0.55, moves: { main: lu_cut1, far: lu_thrust, heavy: lu_draw, wave: lu_wave, rain: lu_rain, vanish: lu_vanish }, line: 這一劍……師兄，你又讓我？ }
   lore: 望雲三劍之首。守了十年，也被守著的東西守了十年。
 dummy:
   { name: 木人樁, model: dummy, hp: 99999, atk: 0, def: 0, poise: 99999, poiseRegen: 99999, speed: 0, run: 0, radius: 0.4, aggro: 0, leash: 0, xp: 0, brain: dummy, moves: { main: dummy_none }, lore: 阿錘紮的，換過三回稻草。 }

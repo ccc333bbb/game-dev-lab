@@ -15,7 +15,7 @@ nodes:
   first:
     lines:
       - （鑿子停了。他沒有轉頭。）
-      - 左腳重，右腰掛著東西。鞋底的泥裡有茶葉。……望雲村那頭來的。
+      - 右腳先落，左腳跟。腰間那點鐵器聲，到了我跟前才停。望雲門的劍客？
       - 坐。別碰左邊那堆，剛開的口子，割手。
     options: &hub
       - { label: 崖上那頭獅子，是你刻的？, when: { not: { var: npc.shitou_met, value: true } }, next: lion }
@@ -26,7 +26,7 @@ nodes:
       - { label: 石敢守在山道上，不讓人往上走, ink: red, when: { and: [{ var: npc.met_shigan, op: '>', value: 0 }, { not: { var: npc.shigan, value: slain } }, { not: { var: npc.shigan, value: home } }, { not: { var: npc.shitou_son, value: true } }] }, next: son }
       - { label: 石敢……死在我的劍下, ink: red, when: { and: [{ var: npc.shigan, value: slain }, { not: { var: npc.shitou_son, value: true } }] }, next: slain }
       - { label: 走了 }
-  again: { lines: [ 又是你。左腳還是重。 ], options: *hub }
+  again: { lines: [ 你又來了。上回離我五步收勢，這回四步半。 ], options: *hub }
   lion:
     lines:
       - 我爹起的稿，我開的荒，石敢鑿的背。他閨女在爪子底下刻了個圈，說是牠的球。
@@ -52,7 +52,7 @@ nodes:
   why:
     lines:
       - 她每天得有個人可以哄。沒了這個，她那條腿，早上就不肯下床了。
-      - 我呢，每天得誇一句：張家的雞，今天叫得精神。
+      - 我每天誇一句張家的雞，她就把火鉗往灶沿上碰兩下。我聽見了，這錘才落得下去。
       - ……她要是問你，你看著說。
     onEnter: [ { quest_stage: [stove, tell] }, { xp: 30 }, { chronicle: 三十二戶人家，只有一個人的腳步聲。他頭一天就聽出來了。 } ]
     next: more
@@ -60,7 +60,7 @@ nodes:
   shared: { lines: [ 她不學狗了，自己哼了一早上的歌。, 比狗難聽。（他鑿得很輕，像是怕蓋過去。） ], options: *hub }
   eyes:
     lines:
-      - 獅子雕好，最後才開眼。開了眼，牠就得看著。
+      - 行裡有個講究。獅子開眼，頭一眼看見誰，就替誰鎮一輩子門。
       - 三十二戶都走了。叫牠看什麼？
     options:
       - { label: 看煙。三十二道，天天都有, next: chisel }
@@ -70,7 +70,7 @@ nodes:
     lines:
       - （他把手裡的鑿子擱下了。）
       - ……開眼的鑿子是另一把。細，鋼口是我爹留下的。上個月從架子上掉下去，落在南邊，吊架那一頭。
-      - 我去摸過一回。摸到一隻袖子，裡頭沒有手。
+      - 我去摸過一回。人家捉住我的手，把鑿子往我掌心放。我回握過去，袖子裡頭空空的。
       - 你眼睛好。霧裡要是有人招呼你，別應。
     onEnter: [ { quest_stage: [lion, chisel] }, { set_var: npc.shitou_met, value: true } ]
   waiting: { lines: [ 南邊，吊架再過去。聽見衣角拖地，就往亮處退。 ], options: *hub }
@@ -84,13 +84,13 @@ nodes:
   open:
     lines:
       - （叮。叮。停了一會兒，又是兩下。石屑落在你肩上。）
-      - 好了。
+      - 好了。三十二道煙，三十二家。這下牠有得忙了。
       - （場子裡的霧往後退了一步，像是被誰看了一眼。）
       - 這個給你。我爹刻的，我刻的，石敢刻的，都說是獅子。
   wait:
     lines:
       - 好。四十年都等了。
-      - 鑿子擱我這兒。哪天聽見第二個人的腳步聲，我就上去。
+      - 你這雙鞋底我記下了，過路的不算。哪天多一個人回家，我便上去。
       - 這個給你。是獅子。……誰說不是，叫他自己來刻。
   opened: { lines: [ 牠看著呢。我聽得出來，風到牠跟前，拐了個彎。 ], options: *hub }
   unopened: { lines: [ （那把細鑿子橫在他膝上，沒有收起來。） ], options: *hub }

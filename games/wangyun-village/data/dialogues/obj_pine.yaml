@@ -2,5 +2,5 @@ entries:
   - { when: { and: [{ quest: kite, stage: active }, { not: { looted: kite_t } }] }, node: kite }
   - { node: view }
 nodes:
-  kite: { speaker: —, lines: [ 枯松伸在崖外，枝上掛著一只燕子樣的紙鳶。, 風大的時候，它還在用力地飛。 ] }
+  kite: { speaker: —, lines: [ 枯松伸在崖外，枝上掛著一隻燕子樣的紙鳶。, 鳶腹有個歪歪斜斜的「謝」字。旁邊一個大手印，是霜凝的，日頭底下也不化。 ] }
   view: { speaker: —, lines: [ 從這裡看得見整個村子。炊煙、祠堂、橋，都小得能放進手心。 ] }

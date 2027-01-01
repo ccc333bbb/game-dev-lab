@@ -1,28 +1,28 @@
 main:
-  name: 望雲
+  name: 劍問歸期
   main: true
   giver: —
-  summary: 師父臨終說：望雲村若再起劍聲，替我去看一眼。
+  summary: 師父臨終彈劍一聲，等了整夜。望雲村裡，誰還欠他一聲答覆？
   stages:
     arrive: { text: 進村，找間客棧落腳, at: [innkeeper], hint: 沿大路往西，門上懸著「望雲客棧」匾額的就是 }
-    ask: { text: 向村裡人打聽山上的霧（三個人）, at: [[scholar, npc.scholar_fog], [water, npc.water_fog], [chess, npc.chess_fog], [wang, npc.wang_fog], [farmer, npc.farmer_fog]], hint: 書生、挑水嫂、棋翁、王大娘、老農都是久住的人 }
+    ask: { text: 向村裡人打聽山上的霧（三個人）, at: [[scholar, npc.scholar_fog], [water, npc.water_fog], [chess, npc.chess_fog], [wang, npc.wang_fog], [farmer, npc.farmer_fog]], hint: 書生柳遲、挑水嫂、棋翁、王大娘、老農都是久住的人 }
     night: { text: 入夜後，到橋頭看看, at: [bm], hint: 客棧二樓的床可以歇到天黑 }
-    climb: { text: 上望雲山道，找到斷劍碑, at: [stele], hint: 村子西北，柴門後面那條路 }
-    tomb: { text: 上劍塚，見守劍人, at: [arena__center], hint: 祠堂裡供著三把劍的牌位，也許該先去看看 }
-    complete: { text: 霧有了著落, end: complete }
+    climb: { text: 上問鞘山道，找到斷劍碑, at: [stele], hint: 村子西北，柴門後面那條路 }
+    tomb: { text: 進藏聲劍塚，見守劍人, at: [arena__center], hint: 祠堂裡供著三把劍的牌位，也許該先去看看 }
+    complete: { text: 師父等的那句話，終於有了回音, end: complete }
 tea:
-  name: 一包雲霧茶
+  name: 一客三盞
   giver: 許掌櫃
-  summary: 客棧斷了雲霧茶。貨郎有賣，南岸茶壟也有。
+  summary: 顧長亭獨飲，偏要備齊三盞。客棧斷了雲霧茶，許掌櫃請我幫忙。
   stages:
-    active: { text: 替掌櫃弄一包雲霧茶, at: [peddler, farmer], hint: 向貨郎買，或跟老農說一聲，自己去南岸摘三把茶青 }
-    bought: { text: 茶送到了，今晚房錢免了, end: complete }
-    picked: { text: 掌櫃說，這才是望雲的味道, end: complete }
+    active: { text: 替掌櫃弄一包雲霧茶, at: [peddler, farmer], hint: 向貨郎唐七買，或跟老農說一聲，自己去南岸摘三把茶青 }
+    bought: { text: 茶是買的，三盞只喝了一盞, end: complete }
+    picked: { text: 一盞敬山，一盞敬遠路，還有一盞歸我, end: complete }
     swindled: { text: 拿粗茶充了數，掌櫃什麼也沒說, end: failed }
 herb:
-  name: 王大娘的咳嗽
+  name: 方中一味
   giver: 沈大夫
-  summary: 缺一味鮮藥草。採得到最好，採不到，止血草也能頂。
+  summary: 王大娘怕咳醒小豆子，咬破了被角。鮮藥草能斷根，止血草只能緩一時。
   stages:
     gather: { text: 採三株鮮藥草，或弄兩株止血草頂替, hint: 鮮藥草長在竹林邊，村西兩處、上山小徑旁一處 }
     deliver_fresh: { text: 把藥送去給王大娘, at: [wang] }
@@ -30,22 +30,22 @@ herb:
     cured: { text: 王大娘的咳嗽好了, end: complete }
     eased: { text: 咳嗽緩了些，斷不了根, end: complete }
 trial:
-  name: 試劍
+  name: 試劍聽火
   giver: 阿錘
-  summary: 阿錘想看你的劍。木人樁在他鋪子東邊。
+  summary: 劍上有阿錘學藝時砸的缺口。他想再試一次。木人樁在鋪子東邊。
   stages:
     active: { text: 在木人樁上使完：四連斬、一記重劈、一式劍意, at: [dummy_side] }
     report: { text: 回去找阿錘, at: [achui] }
     edged: { text: 阿錘替舊劍開了新鋒, end: complete }
-    forged: { text: 換了一把鐵線劍, end: complete }
+    forged: { text: 留下青鋒劍，換了阿錘的一線潮, end: complete }
 kite:
-  name: 斷線的燕子
+  name: 飛燕傳書
   giver: 小豆子
-  summary: 紙鳶掛在山道的枯松上。取回來，或者重做一隻。
+  summary: 小豆子托燕子給山上的白衣姐姐捎句話。線斷了，紙鳶掛在山道的枯松上。
   stages:
-    active: { text: 替小豆子找回紙鳶，或做一隻新的, at: [pine], hint: 枯松在山道岔口往東；竹篾得去竹林削，書生會糊紙 }
-    strips: { text: 帶竹篾去找書生, at: [scholar] }
-    returned: { text: 舊燕子回來了, end: complete }
+    active: { text: 替小豆子找回紙鳶，或做一隻新的, at: [pine], hint: 枯松在山道岔口往東；竹篾得去竹林削，柳遲會糊紙 }
+    strips: { text: 帶竹篾去找書生柳遲, at: [scholar] }
+    returned: { text: 燕子背回一個不化的霜手印, end: complete }
     remade: { text: 新燕子肚皮上有半句詩, end: complete }
 chess:
   name: 一子三劍
@@ -57,18 +57,18 @@ chess:
     yielded: { text: 你沒落子，陪他把茶喝完了, end: complete }
     lost: { text: 落子無悔, end: failed }
 thief:
-  name: 胭脂盒
+  name: 榴字一刀
   giver: 福伯
-  summary: 鋪子裡少了一盒胭脂，兩個饅頭。
+  summary: 福伯櫃上六隻胭脂盒全給翻了個底朝天。只少了隻空盒，還有兩個饅頭。
   stages:
     active: { text: 找出是誰拿了福伯的東西, at: [d_w2], hint: 空屋的窗紙是新破的。白天沒人，夜裡再去 }
     found: { text: 告訴福伯，或者替她瞞下來, at: [fubo] }
     reported: { text: 東西還了，人也走了, end: complete }
     covered: { text: 你付了錢，福伯多找了你兩文, end: complete }
 stove:
-  name: 灶是溫的
+  name: 三十二道煙
   giver: 灶婆婆
-  summary: 石匠村三十二口灶，天天有人點。村裡只看得見一個人。
+  summary: 石匠村三十二口灶，天天有人點。煙火氣都在，人呢？
   stages:
     light: { text: 替灶婆婆點上坎子上的三口灶, at: [[stove_a, npc.stove_a], [stove_b, npc.stove_b], [stove_c, npc.stove_c]], hint: 廣場北邊的石階上去就是坎子。灶冷著的時候，霧會摸過來 }
     report: { text: 三口灶都著了，回去告訴灶婆婆, at: [zaopo] }
@@ -77,9 +77,9 @@ stove:
     kept: { text: 你說他信了。她明天要學牛叫, end: complete }
     shared: { text: 她知道了。灶照點，點給走的人看, end: complete }
 lion:
-  name: 開眼
+  name: 石獅鎮誰家
   giver: 老石頭
-  summary: 崖上的石獅刻了四十年，就差一雙眼。
+  summary: 石獅開眼，頭一眼看見誰，就替誰鎮一輩子門。這一眼，老石頭等了四十年。
   stages:
     chisel: { text: 找回掉在霧裡的開眼鑿, at: [eye_chisel], hint: 採石場南邊，過了吊架。霧裡有人招呼，別應 }
     return: { text: 把開眼鑿交給老石頭, at: [shitou] }
