@@ -61,6 +61,18 @@ class Gait { ph = Math.random(); v = 0; twist = 0; back = 0;
     const sp = Math.hypot(d.vx, d.vz), k = Math.min(1, dt * 12); this.v += (sp - this.v) * k; const s = b.ps, ws = lib.speed(walk) * s, rs = lib.speed(run) * s, v = this.v; const run0 = THREE.MathUtils.smoothstep(v, Math.min(ws * 1.9, rs * 0.55), Math.max(ws * 2, rs * 0.78)), mv = THREE.MathUtils.smoothstep(v, 0.06, Math.min(0.7, ws * 0.6));
     let rel = 0, bk = 0; if (sp > 0.15 && tw) { rel = Math.atan2(d.vx, d.vz) - d.face; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); if (Math.abs(rel) > 1.9) { bk = 1; rel -= Math.sign(rel) * Math.PI; } } this.twist += (rel * (sp > 0.15 ? 1 : 0) - this.twist) * k; this.back += (bk - this.back) * k; const dir = this.back > 0.5 ? -1 : 1;
     const run01 = run0 * (1 - 0.42 * Math.abs(Math.sin(this.twist))); const cyc = v / (lib.stride(walk, run, run01) * s); this.ph = (this.ph + dir * cyc * dt + 10) % 1; lib.sample(idle, time, b.pose); if (mv > 0.001) { const pw = this.ph + lib.phase0(walk), pr = this.ph + lib.phase0(run); if (run01 < 1) lib.sample(walk, pw * lib.dur(walk), b.pose, mv); if (run01 > 0) lib.sample(run, pr * lib.dur(run), b.pose, run01); }
+    // jog 的骨盆只橫移 3.4 公分，胸椎扭擺卻把頭帶出 35 公分。
+    // 只收這段跑姿的側傾與扭轉，保留繞局部 X 軸的前傾、髖部重心與落腳相位。
+    if (run === 'jog' && run01 > 0) {
+      const keep = 1 - 0.75 * run01;
+      for (const name of ['spine_02', 'spine_03']) {
+        const i = lib.index.get(name)! * 4;
+        tq.fromArray(b.pose.q, i);
+        tq.y *= keep;
+        tq.z *= keep;
+        tq.normalize().toArray(b.pose.q, i);
+      }
+    }
     return { mv, run01 };
   }
 }
