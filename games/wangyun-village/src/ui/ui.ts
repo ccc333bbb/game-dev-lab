@@ -29,6 +29,14 @@ export class Ui {
   // ---------- HUD ----------
   hud(on: boolean) { this.root.classList.toggle('busy', !on); this.hd.show(on); if (!on) { this.g.audio.stopBark(); this.barkT = 0; this.bannerT = 0; this.bannerEl.classList.add('hide'); this.barkEl.classList.add('hide'); } }
   update(dt: number, g: Game) {
+    if (this.titleEl) {
+      const foot = this.titleEl.querySelector('.foot')!;
+      const o = g.opt;
+      const state = !o.master || (!o.sfx && !o.music) ? '已靜音' : !g.audio.playing ? '點按或按鍵開聲'
+        : !o.music ? '配樂已關' : !o.sfx ? '音效已關' : '風起，琴聲入霧';
+      const tip = state + '　設定裡有遊戲手冊';
+      if (foot.textContent !== tip) foot.textContent = tip;
+    }
     if (this.panels.open) this.panels.tick(dt, g); if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.bannerEl.classList.add('hide'); if (g.mode !== 'play' && g.mode !== 'dead') return;
     // 牽掛橫幅排隊出：交手時不出，前一則收了隔一下再出
     const fight = !!g.battle?.inCombat; if (this.qbanT > 0 && (this.qbanT -= dt) <= 0) { this.qban.classList.add('hide'); this.qgap = 0.6; } if (fight && this.qbanT > 0) { this.qbanT = 0; this.qban.classList.add('hide'); } if (fight && this.zoneOn && this.bannerT > 0) { this.bannerT = 0; this.bannerEl.classList.add('hide'); }

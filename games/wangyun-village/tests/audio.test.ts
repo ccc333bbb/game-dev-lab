@@ -1,13 +1,19 @@
 // 配樂排程：沒有聲音可聽，改查「每個音都在響之前就接好」與「每格接幾個」。假的音訊環境只記下誰在什麼時候被叫起來。
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AIRS } from '../src/score.ts';
+import { DialogueCue, DialogueNode } from '../src/data/schema.ts';
 import { GameAudio } from '../src/audio.ts';
 import { DATA } from './helpers.ts';
 import { DEFAULTS } from '../src/save.ts';
 
-const real = (globalThis as { AudioContext?: unknown }).AudioContext; let now = 0, starts: number[] = [], strings = 0;
+const real = (globalThis as { AudioContext?: unknown }).AudioContext; let solo: [number, number][] = [];
+let now = 0, starts: number[] = [], strings = 0;
 class Fake {
   state = 'running'; sampleRate = 44100; destination = {}; get currentTime() { return now; }
-  private node(): unknown { const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }), n: Record<string, unknown> = { connect: (x: unknown) => x, disconnect() {}, stop() {}, start: (t = 0) => void starts.push(t - now) }; for (const k of ['gain', 'frequency', 'Q', 'pan', 'detune', 'playbackRate', 'threshold', 'ratio', 'attack', 'release']) n[k] = param(); return n; }
+  private node(): unknown { const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }), n: Record<string, unknown> = { connect: (x: unknown) => x, disconnect() {}, stop() {}, start: (t = 0, _offset?: number, duration?: number) => {
+    starts.push(t - now);
+    if (duration !== undefined) solo.push([t, duration]);
+  } }; for (const k of ['gain', 'frequency', 'Q', 'pan', 'detune', 'playbackRate', 'threshold', 'ratio', 'attack', 'release']) n[k] = param(); return n; }
   createGain() { return this.node(); } createDynamicsCompressor() { return this.node(); } createConvolver() { return this.node(); } createOscillator() { return this.node(); } createBufferSource() { return this.node(); } createBiquadFilter() { return this.node(); } createStereoPanner() { return this.node(); }
   createBuffer(ch: number, n: number, sampleRate: number) { if (ch === 1 && n !== 44100 * 3) strings++; const d = Array.from({ length: ch }, () => new Float32Array(n)); return { sampleRate, length: n, getChannelData: (i: number) => d[i]! }; }
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
@@ -24,6 +30,52 @@ describe('配樂排程', () => {
   it('每秒 60、30、20 格都趕在音響起之前接好，開打換曲也一樣', () => { for (const fps of [60, 30, 20]) for (const [m, k] of [['village', 'village'], ['trail', 'trail'], ['boss', 'arena'], ['mason', 'mason']] as const) { const r = run(m, k, 40, fps, t => t > 14 && t < 30); expect(r.late, `${m} 每秒 ${fps} 格`).toBeGreaterThanOrEqual(-0.02); } });
   it('一小節的音分到好幾格去接，不擠在同一格', () => { for (const [m, k] of [['trail', 'trail'], ['boss', 'arena']] as const) { const r = run(m, k, 60, 60, t => t > 8); expect(r.most, m).toBeLessThan(24); } });
   it('弦音在要彈之前就趁空檔算好', () => { strings = 0; now = 0; const a = new GameAudio(); a.volumes(DEFAULTS); a.scene('trail', 'trail', 'trail'); a.unlock(); const s = { hour: 12, rain: 0, boss: false, indoor: true, wind: 1, pos: { x: 0, y: 0, z: 90 } as never, yaw: 0, spots: [] }; for (let i = 0; i < 900; i++) { a.update(1 / 60, { ...s, combat: false }); now += 1 / 60; } const ready = strings; expect(ready).toBeGreaterThan(10); for (let i = 0; i < 3600; i++) { a.update(1 / 60, { ...s, combat: true }); now += 1 / 60; } expect(strings).toBe(ready); });
+});
+
+describe('借燈獨奏與江湖異聞', () => {
+  const runScene = (scene: string, kind: string, fight = false) => {
+    now = 0; solo = [];
+    const a = new GameAudio();
+    a.volumes(DEFAULTS); a.scene(scene, 'village', kind); a.unlock();
+    for (let i = 0; i < 30 * 35; i++) {
+      now = i / 30;
+      a.update(1 / 30, { hour: 11, rain: 0, boss: fight && kind === 'arena', combat: fight,
+        indoor: kind === 'interior', wind: 1, pos: { x: 0, y: 0, z: 90 } as never, yaw: 0, spots: [] });
+    }
+    return solo;
+  };
+  it('標題與入村都先留風聲；每句六個音，日常句間留白', () => {
+    for (const [scene, kind] of [['title', 'village'], ['village', 'village'], ['trail', 'trail']] as const) {
+      const notes = runScene(scene, kind);
+      expect(notes.length).toBeGreaterThanOrEqual(7);
+      expect(notes[0]![0]).toBeGreaterThanOrEqual(1.5);
+      expect(notes[6]![0] - notes[5]![0] - notes[5]![1]).toBeGreaterThanOrEqual(2.99);
+    }
+    for (const air of Object.values(AIRS)) for (const line of air.lines) expect(line).toHaveLength(6);
+  });
+  it('過門收琴，劍塚未交手時不搶風聲。交手後指法變急但不疊奏', () => {
+    expect(runScene('village', 'interior')).toEqual([]);
+    expect(runScene('boss', 'arena')).toEqual([]);
+    const notes = runScene('boss', 'arena', true);
+    expect(notes.length).toBeGreaterThan(36);
+    for (let i = 1; i < notes.length; i++) {
+      const [prev, duration] = notes[i-1]!;
+      expect(notes[i]![0] - prev).toBeGreaterThanOrEqual(duration - 1e-6);
+    }
+  });
+  it('彈劍、收劍、石碑回叩跟字幕走，不能排到不存在的一行', () => {
+    const all = Object.values(DATA.dialogues).flatMap(d => Object.values(d.nodes));
+    const cues = all.flatMap(n => n.cues ?? []).filter(c => c !== null);
+    expect(new Set(cues)).toEqual(new Set(DialogueCue.options));
+    expect(DialogueNode.safeParse({ lines: ['一聲。'], cues: [null, 'call'] }).success).toBe(false);
+    const a = new GameAudio(); a.volumes(DEFAULTS); a.unlock();
+    for (const cue of ['strike', 'echo', 'reply'] as const) {
+      now += 3; starts = [];
+      a.dialogue(cue);
+      expect(starts.filter(t => t < .05)).toHaveLength(2);
+      expect(starts.filter(t => t > .35 && t < .39)).toHaveLength(2);
+    }
+  });
 });
 
 describe('第一次手勢與中斷恢復', () => {

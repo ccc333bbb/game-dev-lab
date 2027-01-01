@@ -21,7 +21,7 @@ tassel: { name: 斷穗, kind: quest, icon: tassel, desc: 斷口黏了一點燈�
 oath_scroll: { name: 三劍誓書, kind: quest, icon: scroll, desc: 祠堂匾後藏的。三個名字，三種筆跡。 }
 eye_chisel: { name: 開眼鑿, kind: quest, icon: chisel, desc: 比小指還細，一點鏽也沒有。老石頭的爹留下的。 }
 # ── 兵器 ──
-qingfeng: { name: 青鋒劍, kind: equip, slot: hand, stats: { atk: 12 }, sell: 10, tier: fan, icon: sword_green, desc: 護手下缺了一塊。拇指按在這裡，使流光恰好能收得住。 }
+qingfeng: { name: 青鋒劍, kind: equip, slot: hand, stats: { atk: 12 }, sell: 10, tier: fan, icon: sword_green, desc: 護手下缺了一塊。拇指按在這裡，使踏霧穿坊，恰好留得住三分。 }
 tiexian: { name: 一線潮, kind: equip, slot: hand, stats: { atk: 21, poise: 6 }, price: 140, sell: 60, tier: liang, icon: sword_iron, desc: 阿錘三年磨成。劍脊上一線水紋，橫過來看，便是望雲溪。 }
 tingyu: { name: 聽雨劍, kind: equip, slot: hand, stats: { atk: 18, ling: 14 }, sell: 80, tier: zhen, icon: sword_rain, desc: 雨落劍身，清響如磬。鐔上的落款只有一個「雪」字。 }
 # ── 衣飾 ──

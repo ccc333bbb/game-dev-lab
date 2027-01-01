@@ -2,14 +2,14 @@ main:
   name: 劍問歸期
   main: true
   giver: —
-  summary: 師父臨終彈劍一聲，等了整夜。望雲村裡，誰還欠他一聲答覆？
+  summary: 替師父來討一聲回音，先欠了望雲客棧一盞燈。借燈的人，得送一人回家。
   stages:
-    arrive: { text: 進村，找間客棧落腳, at: [innkeeper], hint: 沿大路往西，門上懸著「望雲客棧」匾額的就是 }
+    arrive: { text: 去望雲客棧，認下燈債, at: [innkeeper], hint: 牌坊旁有張告示。沿大路往西找許掌櫃 }
     ask: { text: 向村裡人打聽山上的霧（三個人）, at: [[scholar, npc.scholar_fog], [water, npc.water_fog], [chess, npc.chess_fog], [wang, npc.wang_fog], [farmer, npc.farmer_fog]], hint: 書生柳遲、挑水嫂、棋翁、王大娘、老農都是久住的人 }
-    night: { text: 入夜後，到橋頭看看, at: [bm], hint: 客棧二樓的床可以歇到天黑 }
-    climb: { text: 上問鞘山道，找到斷劍碑, at: [stele], hint: 村子西北，柴門後面那條路 }
+    night: { text: 入夜，到橋頭問劍, at: [bm], hint: 村口告示寫著橋上的規矩。到客棧二樓翻看枕下酒帳，歇到天黑 }
+    climb: { text: 上問鞘山道，找到斷劍碑, at: [stele], hint: 過村西北的柴門。山上那個等了十年的人，該回家了 }
     tomb: { text: 進藏聲劍塚，見守劍人, at: [arena__center], hint: 祠堂裡供著三把劍的牌位，也許該先去看看 }
-    complete: { text: 師父等的那句話，終於有了回音, end: complete }
+    complete: { text: 師父等到了回音。我的燈債也清了, end: complete }
 tea:
   name: 一客三盞
   giver: 許掌櫃

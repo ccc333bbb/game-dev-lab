@@ -18,7 +18,7 @@ nodes:
       - { label: 改日 }
   remind: { lines: [ 木人樁就在鋪子東邊。四連斬要一氣呵成，斷了重來。 ] }
   report:
-    lines: [ 你連斬四下，我趁隙落了五錘。多的那一錘，正好趕在你收勢的空當。, 我教你補上。劍收，腕子一翻，叫火留在外頭。這是我爐邊悟的「燎原留火」。, （你伸手，那道火繞著劍脊走了一圈，沒有燙。） ]
+    lines: [ 你連斬四下，我趁隙落了五錘。多的那一錘，正好趕在你收勢的空當。, 我教你補上。劍收，腕子一翻，叫火留在外頭。這是我爐邊悟的「燎原留火」。, （東邊的爐口飛出一蓬火星。你在劍譜上記下「東爐落星」。） ]
     onEnter: [ { learn_skill: liaoyuan } ]
     options:
       - { label: 替這把青鋒開個新鋒, ink: red, effects: [{ quest_stage: [trial, edged] }, { refine: qingfeng, by: 2 }, { xp: 40 }], next: edged }

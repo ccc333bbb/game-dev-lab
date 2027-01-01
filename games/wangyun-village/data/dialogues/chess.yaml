@@ -11,7 +11,7 @@ nodes:
       - { label: 三塊牌位，有一塊沒名字, when: { and: [{ var: global.saw_tablets, value: true }, { not: { var: npc.chess_tablet, value: true } }] }, next: tablet }
       - { label: 告辭 }
   fog:
-    lines: [ 老夫在這樹下坐了四十年，山還是那座山。, 霧不是。霧是十年前才認得路的。, 十年前，望雲三劍上山。後來一個遠走，一個守橋。你算算，少了誰？ ]
+    lines: [ （一枚白子滾到劍穗底下。棋翁伸手來拾，捏住的卻是那截紅線。）, 老夫在這樹下坐了四十年，山還是那座山。, 霧不是。霧是十年前才認得路的。, 十年前，望雲三劍上山。後來一個遠走，一個守橋。你算算，少了誰？ ]
     onEnter: [ { set_var: npc.chess_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
   offer:
     lines:

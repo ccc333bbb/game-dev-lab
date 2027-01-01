@@ -9,7 +9,7 @@ import { rainWindow, toMin } from '../src/sim/clock.ts';
 import { npcPose } from '../src/sim/schedule.ts';
 import { evalCondition } from '../src/sim/dsl.ts';
 import { baseStats } from '../src/sim/stats.ts';
-import { DATA, newGame, talk } from './helpers.ts';
+import { DATA, newGame, setClock, talk } from './helpers.ts';
 
 const quest = (c: GameCore, q: string) => c.state.quests[q];
 const where = (c: GameCore, n: string) => npcPose(DATA, n, c.state);
@@ -36,6 +36,70 @@ function boss(c: GameCore): void {
   c.dispatch({ type: 'slay', zone: 'arena', spawn: 'lu', kind: 'lu' }); expect(c.state.vars.global.boss_active).toBe(false); expect(where(c, 'lu')).toMatchObject({ act: 'sit' });
 }
 const replayOk = (c: GameCore) => expect(GameCore.replay(DATA, JSON.parse(JSON.stringify(c.save())))).toMatchObject({ ok: true, hash: stateHash(c.state) });
+
+describe('借燈與橋上的村約', () => {
+  function arrive(answer = '我師父') {
+    const c = newGame();
+    const line = talk(c, 'innkeeper', [answer], 'innkeeper');
+    expect(line.join('')).toContain('須帶一人歸');
+    expect(c.state.gold).toBe(20);
+    expect(c.state.skills.tingxi).toBeUndefined();
+    for (const who of ['water', 'chess', 'farmer']) talk(c, who, ['霧'], who);
+    expect(c.state.quests.main).toBe('night');
+    setClock(c, '19:40');
+    return c;
+  }
+
+  it('可以否認師承，燈債還是記在自己名下。回客棧不再記一筆', () => {
+    const c = arrive('撿來的');
+    talk(c, 'innkeeper', ['告辭'], 'innkeeper');
+    expect(c.state.vars.npc.innkeeper_knows).toBeFalsy();
+    expect(c.state.chronicle.filter(x => x.text.includes('送一人回家'))).toHaveLength(1);
+    replayOk(c);
+  });
+
+  it('只讀到一處不能護燈，兩處的順序不限。拔劍截風仍會進入比試', () => {
+    for (const first of ['obj_notice', 'obj_bed']) {
+      const c = arrive();
+      talk(c, first);
+      expect(() => talk(c, 'gu', ['解下', '收劍護燈'], 'gu')).toThrow('沒有選項');
+      talk(c, first === 'obj_notice' ? 'obj_bed' : 'obj_notice');
+      talk(c, 'gu', ['解下', '收劍護燈', '拔劍截風'], 'gu');
+      expect(c.state.vars.global.gu_duel).toBe(true);
+      expect(c.state.skills.tingxi).toBeUndefined();
+      expect(c.state.quests.main).toBe('night');
+      replayOk(c);
+    }
+  });
+
+  it('順水送風只學劍一次，沒比試修為，能接上劍塚與護燈尾聲', () => {
+    const c = arrive();
+    talk(c, 'obj_notice');
+    c.dispatch({ type: 'enter', zone: 'inn2', spawn: 'stairs' });
+    talk(c, 'obj_bed', ['不睡']);
+    c.dispatch({ type: 'enter', zone: 'village', spawn: 'inn1' });
+    const next = newGame();
+    next.load(JSON.parse(JSON.stringify(c.save())));
+    talk(next, 'gu', ['先說', '收劍護燈', '順水'], 'gu');
+    const s = next.state;
+    expect(s.quests.main).toBe('climb');
+    expect(s.skills.tingxi).toBe(1);
+    expect(s.vars.global.gu_duel).toBeFalsy();
+    expect(s.vars.npc.gu_result).toBe('lamp');
+    talk(next, 'gu', [], 'gu');
+    expect(s.chronicle.filter(x => x.text.includes('聽溪回瀾'))).toHaveLength(1);
+    expect([s.gold, s.level, s.xp]).toEqual([c.state.gold, c.state.level, c.state.xp]);
+    next.dispatch({ type: 'enter', zone: 'trail', spawn: 'village' });
+    toBoss(next); boss(next);
+    talk(next, 'lu', ['斷劍', '人比茶'], 'lu');
+    expect(s.quests.main).toBe('complete');
+    const echo = DATA.endings.common!.pages.find(p => p.text.includes('持劍護燈'))!;
+    expect(evalCondition(echo.when, s)).toBe(true);
+    const duel = newGame(); toStele(duel);
+    expect(evalCondition(echo.when, duel.state)).toBe(false);
+    replayOk(next);
+  });
+});
 
 describe('主線', () => {
   it('斷劍結局：最短路線走得完，重播一致', () => { const c = newGame(); toStele(c); toBoss(c); boss(c); talk(c, 'lu', ['斷劍', '人比茶'], 'lu'); expect(quest(c, 'main')).toBe('complete'); expect(c.state.vars.global.ending).toBe('broken'); replayOk(c); });

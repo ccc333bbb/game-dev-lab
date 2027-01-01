@@ -13,7 +13,7 @@ nodes:
       - { label: 告辭 }
   porridge: { lines: [ 慢點喝，燙。你師……你家大人，沒教你吹一吹？ ] }
   fog:
-    lines: [ 從前聽見橋頭一響，我就知道山上那姑娘該拿劍鞘敲石頭了。, 這半年夜裡醒來，總以為她回了音。咳……怪我，咳起來也是兩聲。 ]
+    lines: [ （她伸手要替你把斷穗接上。摸到斷口，手縮回了袖裡。）, 從前聽見橋頭一響，我就知道山上那姑娘該拿劍鞘敲石頭了。, 這半年夜裡醒來，總以為她回了音。咳……怪我，咳起來也是兩聲。 ]
     onEnter: &fogfx [ { set_var: npc.wang_fog, value: true }, { inc_var: global.fog_talks, by: 1 }, { fire_event: fog_talk } ]
   douzi: { lines: [ 撿的。那年霧裡走出來的，三歲，誰問都不說話。, 現在倒好，話多得攔不住，整天往橋頭跑。 ] }
   deliver:

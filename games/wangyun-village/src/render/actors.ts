@@ -107,7 +107,7 @@ function gripOf(g: GLTF): Record<string, THREE.Matrix4> {
 }
 export class Human {
   body: Body; lib: AnimLib; st: Style; gait = new Gait(); key = ''; time = Math.random() * 20; private kt = 0; held = new Map<string, THREE.Object3D>(); armed = 0; wantArmed = false; private swap = 0; id: string; talking = false; private lastRel = 0; swordTip = new THREE.Vector3(); swordBase = new THREE.Vector3(); sword: string | null = null; bladeLen = 0; private alt = 0;
-  constructor(public cl: CharLib, id: string, g: GLTF, colors?: string[]) { this.id = id; this.lib = cl.human; this.g = g; this.body = new Body(g, cl.human, cl.atlas, colors ?? (COLORS as Record<string, string[]>)[id] ?? (COLORS as Record<string, string[]>).hero!); this.st = { ...DEF, ...STYLES[id.replace(/_.*/, '')] }; UPPER ??= upperMask(cl.human); }
+  constructor(public cl: CharLib, id: string, g: GLTF, colors?: string[]) { this.id = id; this.lib = cl.human; this.g = g; this.body = new Body(g, cl.human, cl.atlas, colors ?? (COLORS as Record<string, string[]>)[id] ?? (COLORS as Record<string, string[]>).hero!, id); this.st = { ...DEF, ...STYLES[id.replace(/_.*/, '')] }; UPPER ??= upperMask(cl.human); }
   private g: GLTF;
   /** 掛件：手（握把座標）或任意骨頭。 */
   attach(slot: string, geo: THREE.BufferGeometry | null, bone: string, m: THREE.Matrix4 | null, mat: THREE.Material = this.cl.held) { const o = this.held.get(slot); if (o) { o.removeFromParent(); this.held.delete(slot); } if (!geo) return null; const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; if (m) { m.decompose(me.position, me.quaternion, me.scale); } this.body.by.get(bone)!.add(me); this.held.set(slot, me); return me; }

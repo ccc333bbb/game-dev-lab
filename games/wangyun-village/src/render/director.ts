@@ -185,7 +185,7 @@ export class Director {
   headOf(id: string): THREE.Vector3 | null { const h = id === 'player' ? this.hero : (this.npcs.get(id)?.h ?? this.foes.get(id)?.h); return h instanceof Human ? h.head(new THREE.Vector3()) : null; }
   project(p: THREE.Vector3): { x: number; y: number; on: boolean; d: number } { const c = this.gfx.camera, d = p.distanceTo(c.position), q = this.tmp.copy(p).project(c); return { x: (q.x * 0.5 + 0.5) * this.gfx.w, y: (-q.y * 0.5 + 0.5) * this.gfx.h, on: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1, d }; }
   /** 看得見的村民正弄出什麼聲響。 */
-  sounds(talking: string | null): Spot[] { const o: Spot[] = []; for (const [id, n] of this.npcs) { if (!n.seen || !n.pose || n.pose.moving || id === talking) continue; if (n.pose.act === 'carve') o.push({ k: 'chisel', x: n.x, z: n.z }); else if (n.pose.place.endsWith('rope_side')) o.push({ k: 'loom', x: n.x, z: n.z + 1.6 }); } return o; }
+  sounds(talking: string | null): Spot[] { const o: Spot[] = []; for (const [id, n] of this.npcs) { if (!n.seen || !n.pose || n.pose.moving || id === talking) continue; if (n.pose.act === 'hammer') o.push({ k: 'anvil', x: n.x, z: n.z }); else if (n.pose.act === 'carve') o.push({ k: 'chisel', x: n.x, z: n.z }); else if (n.pose.place.endsWith('rope_side')) o.push({ k: 'loom', x: n.x, z: n.z + 1.6 }); } return o; }
   npcAt(id: string) { const n = this.npcs.get(id); return n?.seen && n.h.body.root.visible ? n : null; }
   get heroAt() { return this.heroPos; }
   // ---------- 戰鬥事件 → 打擊感 ----------
