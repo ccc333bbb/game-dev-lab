@@ -46,7 +46,45 @@ try {
     console.log(name, peak.toFixed(5));
     return peak;
   };
-  assert.ok(await measure('觸控開聲・標題配樂', 0.8, 0.6, 0) > 0.001);
+  // 不調音量，旁聽兩條分軌及送往 destination 的混音。第一次手勢即有風，第一句留到風後。
+  const first = await page.evaluate(async () => {
+    const w = window.__wy, a = w.audio, c = window.meter.context;
+    const tap = node => {
+      const meter = c.createAnalyser();
+      meter.fftSize = 2048;
+      node.connect(meter);
+      return meter;
+    };
+    const amb = tap(a.amb), music = tap(a.mus);
+    const buf = new Float32Array(2048);
+    const peak = node => {
+      node.getFloatTimeDomainData(buf);
+      let v = 0;
+      for (const x of buf) v = Math.max(v, Math.abs(x));
+      return v;
+    };
+    const v = { wind: 0, before: 0, solo: 0, outWind: 0, outSolo: 0 };
+    for (let i = 0; i < 120; i++) {
+      w.step(1 / 30, 1, false);
+      await new Promise(r => setTimeout(r, 30));
+      if (c.currentTime < 1.3) {
+        v.wind = Math.max(v.wind, peak(amb));
+        v.before = Math.max(v.before, peak(music));
+        v.outWind = Math.max(v.outWind, peak(window.meter));
+      } else if (c.currentTime > 1.8) {
+        v.solo = Math.max(v.solo, peak(music));
+        v.outSolo = Math.max(v.outSolo, peak(window.meter));
+        if (v.outSolo > .05 && v.solo > .05) break;
+      }
+    }
+    a.amb.disconnect(amb); a.mus.disconnect(music);
+    return v;
+  });
+  console.log('首次觸控・環境先響、獨奏後入', first);
+  assert.ok(first.wind > .005 && first.outWind > .002);
+  assert.equal(first.before, 0);
+  assert.ok(first.solo > .05 && first.outSolo > .05);
+  assert.ok(await measure('僅開配樂', .8, .6, 0) > .001);
   await page.evaluate(() => window.__wy.audio.suspend(true));
   await waitForState('suspended');
   await page.keyboard.press('ArrowDown');
@@ -69,6 +107,21 @@ try {
   const bell = await peak();
   console.log('設定試聽', bell.toFixed(5));
   assert.ok(bell > .01);
+  // 音效關閉仍可單獨試琴。從畫面切換，確認試聽不會覆蓋音量設定。
+  const volume = (label, value) => page.locator('.opt span').filter({ hasText: label })
+    .locator('xpath=following-sibling::*[1]').getByRole('button', { name: value, exact: true }).tap();
+  await volume('音效', '無');
+  await page.waitForTimeout(2600);
+  await ring.tap();
+  let qin = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(45);
+    qin = Math.max(qin, await peak());
+  }
+  console.log('音效關閉，單獨試琴', qin.toFixed(5));
+  assert.ok(qin > .03);
+  assert.equal(await page.evaluate(() => window.__wy.game.opt.sfx), 0);
+  await volume('音效', '高');
   await page.getByRole('button', { name: '遊戲手冊' }).tap();
   await page.getByText('一　找店', { exact: true }).waitFor();
   await page.getByRole('button', { name: '交手', exact: true }).tap();

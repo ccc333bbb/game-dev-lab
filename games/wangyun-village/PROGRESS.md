@@ -16,6 +16,7 @@
 | 8 石匠村 | 完成：新區域、兩位村民、兩條支線；已補[獨立審圖](docs/SCENERY-REVIEW.md) | `tests/mason.test.ts`；`npm run play -- --from mason` |
 | 9 V2 試玩 | 已處理三項真機回報、遊戲內手冊與已知粗糙處，實機由玩家複驗 | [逐項記錄與影片](PLAYTEST-FIXES.md)、[角色對照](docs/img/fix-actors.webp)、[環境覆核](docs/SCENERY-REVIEW.md) |
 | 10 故事與資源 | 主線、八條支線、三結局改寫，加入人物語音及內嵌繁體字型 | [遊戲手冊](docs/MANUAL.md)、[配音與字型](docs/VOICE.md)、[256 局收支](docs/ECONOMY.md) |
+| 11 借燈 | 燈債與橋規可改變過關方式，加入單琴、環境聲與 22 張臉。聽感與認人待真人試玩 | [310 項測試與五輪通關](PLAYTEST-FIXES.md)、[近景](docs/img/face-compare.webp)、[試聽](docs/media/lantern.mp3) |
 
 主線現名「劍問歸期」。任務與道具識別碼沿用舊版，舊存檔的處理見[收支記錄](docs/ECONOMY.md)。
 
@@ -52,6 +53,10 @@ cd games/wangyun-village
 npm start        # 安裝並啟動
 npm run check    # 型別 + 測試 + 建置
 node tools/audio-live.mjs  # 首次手勢、聲音恢復與靜音，使用瀏覽器預設播放政策
+npm run audio -- lantern   # 32 秒，風、琴、打鐵、護燈與守劍人
+node tools/faces.mjs shots/faces      # 拍正面及轉側近景
+node tools/face-match.mjs shots/faces # 打亂順序，盲配用圖與解答分開存
+npm run play -- --lamp      # 讀村約、酒帳，夜橋收劍護燈，再走到結局
 npm run audio -- listen    # 30 秒固定時序試聽
 npm run audio -- echo      # 10 秒彈劍問安與三種回應
 npm run economy            # 四條路線各 64 個種子
@@ -72,17 +77,17 @@ node tools/slide.mjs    # 量走、跑、側移、後退的腳步滑動
 - 繁體字型已內嵌。截圖若退回系統字型，先檢查 `assets/font/wangyun.woff2` 的載入和 MIME 類型。
 - 自動通關的第一個目標只看畫面上的箭頭與提示，之後才用內部路線圖。用固定步進快轉，機器快慢不影響戰鬥結果；差別來自每輪不同的亂數。機器人只會閃避、不會格擋，倒下零到兩次都算正常。
 
-## V2 高畫質效能抽測
+## 借燈高畫質效能抽測
 
-`npm run perf` 在高畫質的十個固定機位取樣。單位為十進位 MB，文字資源另估 gzip 後的傳輸量。此輪量在彈劍音效與石匠村最後兩個轉角微調前。
+`npm run perf` 在高畫質的十個固定機位取樣。單位為十進位 MB，文字資源另估 gzip 後的傳輸量。本輪包含新字型、角色造型與配樂。標題請求數依背景預載進度而變。
 
 | 測項 | 實測 |
 |---|---|
-| 標題 | 91 個請求，壓縮估計 22.68 MB，原始 24.10 MB |
-| 入村 | 103 個請求，壓縮估計 24.02 MB，原始 25.44 MB。主機需壓縮文字資源才能守住 25 MB。未預載對話 |
-| 十機位合計 | 原始 27.73 MB，不含未觸發的按需資源 |
+| 標題 | 100 個請求，壓縮估計 23.75 MB，原始 25.17 MB |
+| 入村 | 102 個請求，壓縮估計 24.01 MB，原始 25.44 MB。主機需壓縮文字資源才能守住 25 MB。未預載對話 |
+| 十機位合計 | 原始 27.72 MB，不含未觸發的按需資源 |
 | 繪製呼叫 | 40–200 次，山道入口最多，低於 300 |
-| 三角面 | 村口 150.9 萬、山道 174.9 萬、石匠村 73.9–108.8 萬、劍塚 91.8 萬 |
+| 三角面 | 村口 152.0 萬、山道 174.9 萬、石匠村 73.9–108.8 萬、劍塚 91.8 萬 |
 | 貼圖／幾何記憶體 | 各自最高 67.14／62.89 MB，依工具遍歷到的資源估算 |
 
 ## 歷史基準（高畫質檔，2026-12-31，跑在 `55f3943`）
@@ -110,7 +115,7 @@ node tools/slide.mjs    # 量走、跑、側移、後退的腳步滑動
 | 擺放 | `src/sim/layout.ts`、`terrain.ts` | 碰撞與渲染共用同一份結果 |
 | 渲染 | `src/render/` | 只讀模擬狀態；`director.ts` 是唯一入口，`zoneview.ts` 建場景，`actors.ts`/`body.ts` 管人物 |
 | 介面 | `src/ui/` | HUD、對話、面板；圖樣全部來自 `public/assets/ui`，由 `tools/assets/ui.mjs` 生成 |
-| 聲音 | `src/audio.ts` | WebAudio 即時合成，沒有音檔 |
+| 聲音 | `src/audio.ts`、`src/score.ts` | Web Audio 即時合成環境、動作和獨奏。人物對話按句載入 MP3 |
 | 流程 | `src/game.ts` | 模式切換（標題、遊玩、對話、選單、敗北、結局）與存讀檔 |
 
 ## 決策與理由

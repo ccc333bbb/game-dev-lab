@@ -9,11 +9,12 @@ nodes:
   welcome:
     lines:
       - 客官，劍擱門邊。小店有個規矩，動了手，連桌椅錢一併算。
+      - （你攤開掌心。許掌櫃拈起燈芯，湊近一聞，目光落在你腰間。）
       - 咦，你那截劍穗……斷頭上有一滴燈油。
       - 七年前，姓沈的就在這張桌上把穗子割成兩截。碰翻我一盞燈，還欠我三罈酒。
     options:
-      - { label: 他是我師父。他回不來了, next: master, ink: red }
-      - { label: 撿來的, next: found }
+      - { label: 他是我師父。燈債我認，他回不來了, next: master, ink: red }
+      - { label: 劍穗是撿來的。燈是我借的, next: found }
   master:
     lines: [ （他把抹布疊了又疊，疊得很方正。）, 欠條還在樓上。我留著。萬一閻王爺問起來，他在陽世還有筆帳沒了。, 樓上那間朝北的房，他從前住。你住吧，別提錢。 ]
     onEnter: [ { set_var: npc.innkeeper_knows, value: true } ]
@@ -26,6 +27,14 @@ nodes:
       - 有件事我倒想問你。橋頭每夜一聲劍響，山上總有兩聲應。這半年，山上怎麼啞了？
       - 問問柳遲、挑水嫂、棋翁、王大娘，還有南岸的老農。問足三個，入夜再去橋頭。
     onEnter: [ { quest_stage: [main, ask] }, { set_var: global.room, value: true } ]
+    next: lamp
+  lamp:
+    speaker: —
+    lines:
+      - 你才要摸錢，他搖搖頭，把那截燈芯往你掌心一按。芯子竟還紅著。
+      - 他翻開帳簿，指給你看：「領路燈一盞。還時，須帶一人歸。」
+      - 欠燈人那一欄，已經有了你的名字。墨是乾的。
+    onEnter: [{ chronicle: 望雲客棧的燈救了我一命。許掌櫃不收錢，要我送一人回家。 }]
     next: hub
   rain:
     lines: [ 這雨一時停不了。灶上有熱湯，樓上有床。 ]

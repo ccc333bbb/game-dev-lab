@@ -81,6 +81,8 @@
 - [ ] BH 試玩回饋處理（v8 已發 BH 的 Muse）
 
 ## 已完成（節錄）
+
+- [x] 2027-01-01 Codex 接續 `task/wangyun-playtest-fixes`，望雲村借燈、獨奏與人物近景。[測試與通關](games/wangyun-village/PLAYTEST-FIXES.md)、[試聽](games/wangyun-village/docs/media/lantern.mp3)、[六人近景](games/wangyun-village/docs/img/face-compare.webp)。真人試玩待複驗。
 - [x] 望雲村正式版 V2 試玩修復、遊戲內手冊、繁體字型、配音、三結局及收支模擬。[證據與真機複驗清單](games/wangyun-village/PLAYTEST-FIXES.md) · [設計案例](framework/cases/wangyun-playtest.md)
 - [x] 望雲村正式版：試玩報告 11 項修復、新區域石匠村（證據見 `games/wangyun-village/PLAYTEST-FIXES.md`）
 - [x] Video VFX Lab 與通用 Cloudflare 臨時站工具（Codex，2026-12-31，`task/video-vfx-lab`）。[可重跑的離線驗收與限制](experiments/video-vfx-lab/VALIDATION.md)

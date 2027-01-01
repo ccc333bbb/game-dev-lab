@@ -22,7 +22,7 @@ nodes:
   wake:
     speaker: 陸聽雪
     lines:
-      - （她靠著劍坐下來，像一個走了很遠的人。眼睛裡的白，退了。）
+      - （她靠著劍坐下來，眼睛裡的白，退了。你拿出那截燈芯。她一眼就認得，伸手替你掐掉了焦頭。）
       - ……又是三分。敢把命交到對手手裡的，我只見過你們師徒。
       - 橋上還在問嗎？半年前，我忘了怎樣答。昨日想起來，卻又忘了是誰在問。
       - 這十年，望雲劍吃盡我的記性。它還鎮著一村人的生計。你說，這一劍該怎麼下？
@@ -37,16 +37,17 @@ nodes:
     speaker: 陸聽雪
     lines: [ 斷了，霧會散，散得乾乾淨淨。望雲的茶也就只是茶了，村裡人要換個活法。, 你想好了？ ]
     options:
-      - { label: 人比茶要緊, ink: red, effects: [{ set_var: global.ending, value: broken }, { quest_stage: [main, complete] }, { signal: ending, arg: broken }] }
+      - { label: 人比茶要緊。我送您回家, ink: red, effects: [{ set_var: global.ending, value: broken }, { quest_stage: [main, complete] }, { signal: ending, arg: broken }] }
       - { label: 再想想, next: wake }
   guard_ask:
     speaker: 陸聽雪
     lines: [ 你記性好嗎？先挑幾個捨不得忘的人，把名字刻下來。越早越好。, 你想好了？ ]
     options:
-      - { label: 師父欠的，我來還, ink: red, effects: [{ set_var: global.ending, value: guard }, { quest_stage: [main, complete] }, { signal: ending, arg: guard }] }
+      - { label: 師父欠的，我來還。您帶燈下山, ink: red, effects: [{ set_var: global.ending, value: guard }, { quest_stage: [main, complete] }, { signal: ending, arg: guard }] }
       - { label: 再想想, next: wake }
   oath:
+    cues: [call, reply]
     speaker: 陸聽雪
     lines: [ （石階上有人彈劍。一聲。）, （陸聽雪摸索著劍鞘。你扶住她的手，在石上輕輕敲了兩下。）, ……顧長亭。瞧你這結打的，還是那麼醜。, （他想笑。第一聲沒笑出來。） ]
     options:
-      - { label: 一人守，二人醒, ink: red, effects: [{ set_var: global.ending, value: oath }, { quest_stage: [main, complete] }, { signal: ending, arg: oath }] }
+      - { label: 一人守，二人醒。咱們輪流回家, ink: red, effects: [{ set_var: global.ending, value: oath }, { quest_stage: [main, complete] }, { signal: ending, arg: oath }] }

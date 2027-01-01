@@ -116,6 +116,7 @@ flowchart LR
   W --> W8[石匠村 ✅ 新區域、兩位村民、兩條支線與獨立審圖]
   W --> W9[試玩 V2 🔄 步態、劍光、聲音、鏡頭與手冊，待真機複驗]
   W --> W10[劍問歸期 ✅ 劇情、配音、繁體字型、經濟模擬]
+  W --> W11[借燈 🔄 橋規分支、單琴與角色近景，待真人複驗]
 ```
 
 [V2 修復證據](../games/wangyun-village/PLAYTEST-FIXES.md) · [五項設計與驗收方法](cases/wangyun-playtest.md)

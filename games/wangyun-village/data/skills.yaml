@@ -1,11 +1,11 @@
 liuguang:
-  name: 流光
+  name: 踏霧
   element: wind
   move: skill_wind
   mp: 10
   cooldown: 5
   role: 近身位移：穿過敵陣，全程不受傷
-  desc: 「流光過隙」。師父拿兩根竹簪比出一道縫，叫我穿過去，簪上露珠不可掉。
+  desc: 「踏霧穿坊」。師父教「流光過隙」，要我從兩根竹簪間穿過，露珠不許掉。穿過村口牌坊，兩盞燈連晃也沒晃。
   ranks:
     - { desc: 冷卻縮短 1.5 秒, cost: 1, mods: { cooldown: -1.5 } }
     - { desc: 穿身後三秒內下一擊必定會心, cost: 2, mods: { crit_after: 3 } }
@@ -16,29 +16,29 @@ tingxi:
   mp: 12
   cooldown: 9
   role: 守勢反擊：架勢中受擊即化解，回血並震開四周
-  desc: 「聽溪卸甲」。顧長亭教我把劍當作一溪活水。來人劍重，借來的力也重。
+  desc: 「聽溪回瀾」。顧長亭的「聽溪卸甲」。看望雲溪撞上橋墩，去時幾分力，回頭便還你幾分。
   ranks:
     - { desc: 化解時回復體力加倍, cost: 1, mods: { heal: 2 } }
     - { desc: 化解後全身劍意流轉，真氣回復 14, cost: 2, mods: { refund: 14 } }
 liaoyuan:
-  name: 燎原
+  name: 東爐
   element: fire
   move: skill_fire
   mp: 16
   cooldown: 11
   role: 控場：在身前留下火域，逼退敵人，也能燒散霧氣
-  desc: 「燎原留火」。阿錘聽出我收劍時少了一招，拿一錘爐火替我補足。
+  desc: 「東爐落星」。阿錘管這招叫「燎原留火」。村東鐵砧上，他第五錘落下，火星在我劍前排成半弧。
   ranks:
     - { desc: 火域延長 2 秒, cost: 1, mods: { life: 2 } }
     - { desc: 火域範圍擴大三成, cost: 2, mods: { radius: 1.3 } }
 jingzhe:
-  name: 驚蟄
+  name: 叩碑
   element: thunder
   move: skill_thunder
   mp: 22
   cooldown: 14
   role: 破勢：遠處落雷，削韌極重，前搖也長
-  desc: 「驚蟄叩關」。劍鞘叩石兩下，山裡睡了整冬的雷，循聲破關。
+  desc: 「叩碑引雷」。問鞘山道的斷劍碑上刻著「驚蟄叩關」。劍鞘才叩第二下，遠處山頭已白了一白。
   ranks:
     - { desc: 蓄勢縮短 8 幀, cost: 1, mods: { startup: -8 } }
     - { desc: 對破勢的敵人傷害加五成, cost: 2, mods: { vs_broken: 1.5 } }

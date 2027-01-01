@@ -25,16 +25,16 @@ riposte:
     shape: { type: line, reach: 2.9, width: 1.5 }, cancel: { light: 9, skill: 6, dodge: 6, guard: 10, move: 15 }, anim: thrust, sfx: swing_heavy, vfx: thrust, next: light2 }
 # ── 主角：四種劍意（用途各異）──
 skill_wind:      # 位移：穿身突進，全程無敵，路徑上皆命中
-  { name: 流光過隙, startup: 7, active: 9, recovery: 16, power: 1.5, scale: ling, poise: 16, knockback: 0.2, hitstop: 5, stun: 24, lunge: 6.0, iframes: [2, 17],
+  { name: 踏霧穿坊, startup: 7, active: 9, recovery: 16, power: 1.5, scale: ling, poise: 16, knockback: 0.2, hitstop: 5, stun: 24, lunge: 6.0, iframes: [2, 17],
     shape: { type: line, reach: 2.0, width: 2.0 }, cancel: { light: 4, heavy: 4, dodge: 4, guard: 4, skill: 8, move: 10 }, anim: dash, sfx: skill_wind, vfx: wind }
 skill_fire:      # 控場：在身前留下火域，持續灼燒並驅散霧傀
-  { name: 燎原留火, startup: 16, active: 4, recovery: 22, power: 0.5, scale: ling, poise: 7, knockback: 0, hitstop: 1, stun: 6, hits: 1,
+  { name: 東爐落星, startup: 16, active: 4, recovery: 22, power: 0.5, scale: ling, poise: 7, knockback: 0, hitstop: 1, stun: 6, hits: 1,
     shape: { type: zone, radius: 2.7, offset: 2.4, life: 5, every: 0.5 }, cancel: { dodge: 8, guard: 10, light: 12, move: 14 }, anim: cast_ground, sfx: skill_fire, vfx: fire }
 skill_water:     # 守勢：架勢期間受擊即化解、回血並反震
-  { name: 聽溪卸甲, startup: 3, active: 48, recovery: 12, power: 1.8, scale: ling, poise: 40, knockback: 2.2, hitstop: 8, stun: 40,
+  { name: 聽溪回瀾, startup: 3, active: 48, recovery: 12, power: 1.8, scale: ling, poise: 40, knockback: 2.2, hitstop: 8, stun: 40,
     shape: { type: circle, radius: 3.4, offset: 0 }, cancel: { dodge: 0, light: 4, move: 6 }, anim: stance, sfx: skill_water, vfx: water }
 skill_thunder:   # 破勢：遠距落雷，極高削韌，前搖長
-  { name: 驚蟄叩關, startup: 30, active: 4, recovery: 26, power: 3.0, scale: ling, poise: 90, knockback: 1.0, hitstop: 10, stun: 44, armor: true,
+  { name: 叩碑引雷, startup: 30, active: 4, recovery: 26, power: 3.0, scale: ling, poise: 90, knockback: 1.0, hitstop: 10, stun: 44, armor: true,
     shape: { type: circle, radius: 2.3, offset: 6.0 }, cancel: { dodge: 10, guard: 14, light: 16, move: 18 }, anim: cast_sky, sfx: skill_thunder, vfx: thunder }
 # ── 霧狼：繞圈、撲咬、退開 ──
 wolf_bite:
