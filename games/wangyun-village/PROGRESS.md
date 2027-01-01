@@ -61,7 +61,7 @@ npm run shoot    # 固定機位截圖，輸出到 shots/（先 build；需要 Pl
 npm run play     # 自動通關，--touch 觸控、--portrait 直拿手機、--pad 手把、--ending guard|oath、--sides 帶支線、--from mason 從石匠村開始；順便查動作當下有沒有現編著色器
 npm run walls    # 找隱形牆與穿模：實際網格的平面投影跟走得到的範圍逐格比對，要加 --zones village,mason
 npm run camera   # 逐個機位數主角露出幾個像素，並量俯仰對距離的影響
-npm run layout   # 每種畫面 × 20 種視窗 × 一般與放大字，找疊字、出框、按不到的按鈕（約一分鐘）
+npm run layout   # 每種畫面 × 20 種視窗 × 一般與放大字，找疊字、出框、按不到的按鈕
 npm run perf     # 首次可玩下載量、各機位繪製呼叫、三角面、貼圖記憶體；邊走邊轉頭時每格要算多久
 npm run audio    # 離線算出各情境聲音，量響度與峰值
 npm run clip     # 逐格錄短片
