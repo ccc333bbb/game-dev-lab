@@ -5,7 +5,7 @@ import { paintScroll } from './paint.ts';
 import { DITHER, GONE, SEE_BOX, SEE_BOX_PARS } from './see.ts';
 import { FOG, lin, NOISE, patch, U, WIND } from './shared.ts';
 
-export const KAI = '"DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","AR PL UKai HK","Noto Serif CJK TC","Songti TC","PMingLiU",serif';
+export const KAI = '"Wangyun Song","DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","AR PL UKai HK","Noto Serif CJK TC","Songti TC","PMingLiU",serif';
 /** 招牌字與紙張畫進同一張畫布，一次繪製全區招牌。 */
 export function signMesh(signs: Sign[]): { mesh: THREE.Mesh; tex: THREE.CanvasTexture } | null {
   if (!signs.length) return null; const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], nrm: number[] = [], idx: number[] = []; let x = 4, y = 4, row = 0; const seen = new Map<string, [number, number, number, number]>();

@@ -15,7 +15,8 @@ import { LOOKS, PLANT_PROP } from '../src/render/zoneview.ts';
 import { CREDITS } from '../src/ui/credits.ts';
 // @ts-expect-error 建置腳本是純 JS
 import { LAYERS as SRC_LAYERS } from '../tools/assets/layers.mjs';
-import { DATA, root } from './helpers.ts';
+import { npcPose } from '../src/sim/schedule.ts';
+import { DATA, root, newGame } from './helpers.ts';
 
 const pub = (p: string) => join(root, 'public/assets', p), clips = (f: string, r: string, feet: string[]) => { const b = readFileSync(pub('chars/' + f)); return new AnimLib(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, r, feet); };
 const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? files(join(d, e.name)) : [join(d, e.name)]));
@@ -28,7 +29,17 @@ describe('素材', () => {
   });
   it('遊戲內名錄列出了每個外部來源', () => { const t = JSON.stringify(CREDITS); for (const s of ['MakeHuman', 'Mesh2Motion', 'Quaternius', 'Poly Haven', 'three.js', 'Basis Universal']) expect(t).toContain(s); });
   it('首次可玩下載不超過 25 MB', () => { // 進村所需：全部材質、植被、介面、動作，加上村內角色；敵人與換裝模型延後載入。程式以 gzip 後 0.4 MB 計
-    const later = /(wolf|boar|blade|archer|wraith|shigan|lu|gu|hero_\w+|gear_\w+)\.glb$/; const first = files(join(root, 'public')).filter(f => !later.test(f)).reduce((a, f) => a + statSync(f).size, 0); expect(first / 1e6 + 0.4).toBeLessThan(25);
+    // 對話按句請求，其他區域的居民、裝備與敵人亦按需載入。開局村內即使看不到也全計。
+    const s = newGame().state;
+    const visible = new Set(['hero', 'fubo', 'innkeeper', ...DATA.zones.village!.enemies.map(e => e.kind)]);
+    for (const id of Object.keys(DATA.npcs)) if (npcPose(DATA, id, s)?.zone === 'village') visible.add(id);
+    const first = files(join(root, 'public')).filter(f => {
+      if (/[/\\]voice[/\\][^/\\]+\.mp3$/.test(f)) return false;
+      const id = /[/\\]chars[/\\](\w+)\.glb$/.exec(f)?.[1];
+      if (!id || visible.has(id)) return true;
+      return !DATA.npcs[id] && !DATA.enemies[id] && !/^(hero_|gear_)/.test(id);
+    }).reduce((a, f) => a + statSync(f).size, 0);
+    expect(first / 1e6 + 0.4).toBeLessThan(25);
   });
 });
 describe('資料 → 畫面', () => {

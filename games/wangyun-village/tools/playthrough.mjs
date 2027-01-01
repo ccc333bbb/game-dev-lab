@@ -36,7 +36,7 @@ async function choose(sel) { for (let i = 0; i < 60; i++) { const r = await page
 const state = () => ev(() => { const g = window.__wy.game, s = g.core.state; return { mode: g.mode, zone: s.zone, hp: s.hp, max: g.core.stats.hp, mp: s.mp, gold: s.gold, level: s.level, quests: { ...s.quests }, busy: g.busy, fight: !!g.battle?.inCombat, clock: s.clock, target: g.target ? [g.target.kind, g.target.id] : null }; });
 
 // ---------- 頁面內的尋路與判斷（只讀狀態，不改） ----------
-await page.goto(srv.url + '/?test&tier=low'); await page.waitForFunction(() => window.__wy?.game.mode === 'title');
+await page.goto(srv.url + '/?test&manual&tier=low'); await page.waitForFunction(() => window.__wy?.game.mode === 'title');
 await ev(() => {
   const w = window.__wy; w.manual(true); const C = 0.4, bot = (window.__bot = {});
   const rel = (wx, wz) => { const y = w.dir.rig.moveYaw, s = Math.sin(y), c = Math.cos(y), l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l; return [c * wx - s * wz, -s * wx - c * wz]; };

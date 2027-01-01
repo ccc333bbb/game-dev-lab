@@ -1,5 +1,6 @@
 /* 水墨元件：底色一律來自宣紙、墨幅、乾筆與印泥貼圖，CSS 只負責排版。 */
-:root { --kai: "DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","AR PL UKai HK","Noto Serif CJK TC","Songti TC","PMingLiU",serif; --ink: #1d1e20; --ink2: #4b463c; --paper: #e9e0cb; --red: #a2352a; --gold: #b0873f; --u: clamp(9px, min(1.02vw, 1.78vh), 19px); font-size: var(--u); }
+@font-face { font-family: "Wangyun Song"; src: url(/assets/font/wangyun.woff2) format("woff2"); font-display: swap; }
+:root { --kai: "Wangyun Song","DFKai-SB","BiauKai","標楷體","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","AR PL UKai HK","Noto Serif CJK TC","Songti TC","PMingLiU",serif; --ink: #1d1e20; --ink2: #4b463c; --paper: #e9e0cb; --red: #a2352a; --gold: #b0873f; --u: clamp(9px, min(1.02vw, 1.78vh), 19px); font-size: var(--u); }
 :root.big { --u: clamp(11px, min(1.2vw, 2.1vh), 22px); }
 /* 橫拿手機：視窗越矮、字跟著小一點，直向才一直有四十行上下可排；瀏覽器的網址列會再吃掉一截高度 */
 @media (max-height: 420px) and (min-aspect-ratio: 1001/1000) { :root { --u: clamp(7.4px, 2.4vh, 9px); } :root.big { --u: clamp(8.2px, 2.64vh, 10.2px); } }
@@ -100,3 +101,22 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (prefers-reduced-motion: reduce) { .talk .more { animation: none; } }
 .busy .toasts { bottom: 38vh; }
 .busy .teach, .busy .banner, .busy .qban { opacity: 0 !important; transition: opacity .15s; }
+/* 從設定翻閱手冊。章名留在紙頁上緣，正文可獨立捲動。 */
+.setting-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: .65rem; }
+.setting-head h2 { margin: 0 auto 0 0; white-space: nowrap; }
+.setting-head button { padding: .6rem 1.45rem; font-size: 1.65rem; }
+.panel.wide.guide { width: min(78rem, 94vw); flex-direction: column; gap: 1.5rem; font-size: 1.8rem; }
+.guide > .guide-nav { flex: none; height: auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+.guide-nav button { text-align: center; padding: .8rem .1rem; }
+.guide .scroll { padding-inline: .6rem; }
+.guide h2 { display: flex; align-items: center; gap: .8rem; margin-top: 0; }
+.guide h2 .ic { font-size: 3.2rem; }
+.guide section { margin-bottom: 1.5rem; }
+.guide section p { line-height: 1.65; }
+/* 音訊權限與試聽警告也要在標題、設定紙頁之上。 */
+.toasts:has(.warn) { z-index: 50; pointer-events: none; }
+/* 直握把地名移出右上角，商店多留一列。 */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .t-on .banner { top: 31%; }
+  .shop { top: 5vh; bottom: 4vh; }
+}
