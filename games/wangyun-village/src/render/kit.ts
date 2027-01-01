@@ -10,11 +10,13 @@ const srgb = new Map<string, [number, number, number]>();
 const rgb = (h = '#ffffff') => { let v = srgb.get(h); if (!v) { const n = parseInt(h.slice(1), 16); v = [n >> 16, (n >> 8) & 255, n & 255]; srgb.set(h, v); } return v; };
 export const S = (l: LayerName, c?: string, x: Partial<Surf> = {}): Surf => ({ l, c, ...x });
 
+export interface Cover { x: number; y: number; z: number; c: number; s: number; w: number; d: number; up: number; hip: boolean }
 export class Kit {
   pos = new Float32Array(3 * 4096); nrm = new Int8Array(4 * 4096); uv = new Float32Array(2 * 4096); at = new Uint8Array(4 * 4096); col = new Uint8Array(4 * 4096); idx: number[] = []; n = 0;
   m = new THREE.Matrix4(); private stack: THREE.Matrix4[] = []; base = 0; seed = 1; private nm = new THREE.Matrix3(); private flip = false; private v = new THREE.Vector3();
   constructor() { this.sync(); }
-  private sync() { this.nm.getNormalMatrix(this.m); this.flip = this.m.determinant() < 0; }
+  /** 直接改過 m 之後要呼叫。 */
+  sync() { this.nm.getNormalMatrix(this.m); this.flip = this.m.determinant() < 0; }
   /** 進入子座標系：平移＋繞 Y（再繞 X、Z）旋轉＋縮放。 */
   at_(x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s: number | V3 = 1): this {
     this.stack.push(this.m.clone()); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
@@ -22,6 +24,9 @@ export class Kit {
   }
   pop(): this { this.m = this.stack.pop()!; this.sync(); return this; }
   in(x: number, y: number, z: number, ry: number, f: () => void, rx = 0, rz = 0, s: number | V3 = 1): this { this.at_(x, y, z, ry, rx, rz, s); f(); return this.pop(); }
+  /** 記下一片遮雨的屋面（半寬、半深、簷口高、翹角高）；雨絲不會穿過去，簷口會滴水。 */
+  covers: Cover[] = [];
+  cover(w: number, d: number, y: number, up = 0, hip = true) { const e = this.m.elements, p = this.world(0, y, 0), k = Math.hypot(e[8]!, e[10]!); this.covers.push({ x: p.x, y: p.y, z: p.z, c: e[10]! / k, s: e[8]! / k, w: w * k, d: d * k, up: up * k, hip }); }
   /** 大件裡可以單獨淡出的零件（亭柱、橋燈）；top 是淡到多高為止。 */
   parts: { from: number; to: number; x: number; y: number; z: number; rot: number; top: number }[] = [];
   part(f: () => void, top = 1e9) { const e = this.m.elements, from = this.n; f(); this.parts.push({ from, to: this.n, x: e[12]!, y: e[13]!, z: e[14]!, rot: Math.atan2(e[8]!, e[10]!), top: e[13]! + top }); }
@@ -117,8 +122,8 @@ export class Kit {
   /** 平面多邊形（凸或星形，繞第一點）。 */
   poly(p: readonly V3[], s: Surf, n: V3, uvAxis: [V3, V3] = [[1, 0, 0], [0, 1, 0]]) { const rep = s.rep ?? LAYERS[LAYER[s.l]]!.rep, st = this.n, d = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; for (const q of p) this.vert(q[0], q[1], q[2], n[0], n[1], n[2], d(q, uvAxis[0]) / rep, d(q, uvAxis[1]) / rep, s); for (let i = 1; i + 1 < p.length; i++) this.tri(st, st + i, st + i + 1); }
   /** 併入現成網格（岩石等）；預設三面投影。 */
-  mesh(g: THREE.BufferGeometry, s: Surf, o: { ao?: (x: number, y: number, z: number) => number } = {}) {
-    const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv'), st = this.n, ix = g.getIndex(); for (let i = 0; i < p.count; i++) this.vert(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, s, o.ao?.(p.getX(i), p.getY(i), p.getZ(i)) ?? 1);
+  mesh(g: THREE.BufferGeometry, s: Surf, o: { ao?: (x: number, y: number, z: number) => number; /** 遮蔽烘在頂點色的紅色通道 */ baked?: boolean } = {}) {
+    const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv'), st = this.n, ix = g.getIndex(), ca = o.baked ? g.getAttribute('color') : undefined; for (let i = 0; i < p.count; i++) this.vert(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, s, ca ? ca.getX(i) : o.ao?.(p.getX(i), p.getY(i), p.getZ(i)) ?? 1);
     if (ix) for (let i = 0; i < ix.count; i += 3) this.tri(st + ix.getX(i), st + ix.getX(i + 1), st + ix.getX(i + 2)); else for (let i = 0; i < p.count; i += 3) this.tri(st + i, st + i + 1, st + i + 2);
   }
   /** 以頂點法線為準統一三角形繞向：掃掠與鏡射會讓部分面反掉，單面材質會看穿、雙面材質會變成掠射反光。 */

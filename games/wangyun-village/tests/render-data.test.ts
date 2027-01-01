@@ -9,6 +9,7 @@ import { FOE_MODEL } from '../src/render/director.ts';
 import { HELD } from '../src/render/held.ts';
 import { LAYERS } from '../src/render/layers.ts';
 import { DECOR } from '../src/render/decor.ts';
+import { CRAFT } from '../src/render/mason.ts';
 import { PROPS } from '../src/render/props.ts';
 import { LOOKS, PLANT_PROP } from '../src/render/zoneview.ts';
 import { CREDITS } from '../src/ui/credits.ts';
@@ -31,7 +32,7 @@ describe('素材', () => {
   });
 });
 describe('資料 → 畫面', () => {
-  it('道具都有外形', () => { const miss = new Set<string>(); for (const z of Object.values(DATA.zones)) for (const p of z.layout.props) if (!PROPS[p.k] && !DECOR[p.k] && !PLANT_PROP[p.k]) miss.add(p.k); expect([...miss]).toEqual([]); });
+  it('道具都有外形', () => { const miss = new Set<string>(); for (const z of Object.values(DATA.zones)) for (const p of z.layout.props) if (!PROPS[p.k] && !DECOR[p.k] && !CRAFT[p.k] && !PLANT_PROP[p.k]) miss.add(p.k); expect([...miss]).toEqual([]); });
   it('招式的動作都有對應的切段，且切段引用的片段存在', () => {
     const h = clips('human.anim', 'pelvis', ['foot_l', 'foot_r']), b = clips('beast.anim', 'hips', ['front_leg_foot_l', 'back_leg_foot_l']); for (const [k, m] of Object.entries(DATA.moves)) if (k !== 'dummy_none') expect(HUMAN_MOVES[m.anim] ?? BEAST_MOVES[m.anim], `${k} → ${m.anim}`).toBeTruthy();
     for (const [k, c] of Object.entries(HUMAN_MOVES)) expect(() => h.clip(c.c), k).not.toThrow(); for (const [k, c] of Object.entries(BEAST_MOVES)) expect(() => b.clip(c.c), k).not.toThrow(); for (const [k, a] of Object.entries(ACTS)) { if (a.c) expect(() => h.clip(a.c), k).not.toThrow(); if (a.held) expect(HELD[a.held], a.held).toBeTruthy(); }

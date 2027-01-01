@@ -8,7 +8,7 @@
 
 | 資料夾 | 遊戲 | 狀態 | 入口 |
 |---|---|---|---|
-| `wangyun-village/` | 望雲村正式版 | 主線；大改版在外進行，合併回來前**不要動**（本地目前只有 PLAYTEST-REPORT.md，正式版源碼以合併進來的為準） | 合併後定 |
+| `wangyun-village/` | 望雲村正式版 | 主線；大改版已併入，改了什麼見 `games/wangyun-village/PLAYTEST-FIXES.md` | `cd games/wangyun-village && npm start`（Vite，不能直接開檔案） |
 | `wangyun-idle/` | 望雲村放置 | 第二主線，單機原型 | `wangyun-idle.html` |
 | `golden-island/` | 金毛小島 · 星星燈籠祭典 | 第三，約一半，擱置 | `golden-island-v3.html`（最新；`golden-island.html`/`-map2` 為舊版，`build_game*.py` 為產生器） |
 | `bangkok-lunch/` | 曼谷午餐保衛戰 | 早期塔防，擱置練功 | `bangkok-lunch-td.html` |

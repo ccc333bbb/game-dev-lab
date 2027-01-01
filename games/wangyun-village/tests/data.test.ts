@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Condition, Effect } from '../src/data/schema.ts';
-import { DATA, root } from './helpers.ts';
+import { evalCondition } from '../src/sim/dsl.ts';
+import { DATA, newGame, root } from './helpers.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const errs: string[] = [];
@@ -17,6 +18,24 @@ const cond = (c: Condition | undefined, at: string): void => {
   else if ('slain' in c) need(DATA.enemies[c.slain], `${at} 敵種 ${c.slain}`);
   else if ('looted' in c) need(Object.values(DATA.zones).some(z => z.pickups.some(p => p.id === c.looted)), `${at} 拾取 ${c.looted}`);
 };
+/** 這些條件最多能同時成立幾個：條件提到的每樣東西各取會改變結果的幾個值，所有組合都過一遍。 */
+function together(when: (Condition | undefined)[]): number {
+  const s = newGame().state, knobs = new Map<string, Map<unknown, () => void>>(), clocks: Condition[] = []; let best = 0;
+  const put = <T>(k: string, vs: T[], f: (v: T) => void) => { const m = knobs.get(k) ?? new Map<unknown, () => void>(); knobs.set(k, m); for (const v of vs) m.set(v, () => f(v)); };
+  const see = (c: Condition | undefined): void => {
+    if (!c) return;
+    if ('and' in c) c.and.forEach(see); else if ('or' in c) c.or.forEach(see); else if ('not' in c) see(c.not);
+    else if ('quest' in c) put('任務 ' + c.quest, ['inactive', ...Object.keys(DATA.quests[c.quest]!.stages)], v => { s.quests[c.quest] = v; });
+    else if ('has_item' in c) put('物品 ' + c.has_item, [0, c.count ?? 1], v => { s.inventory[c.has_item] = v; });
+    else if ('var' in c) { const [dom, key] = c.var.split('.') as ['u' | 'npc' | 'global', string], t = c.value; put<typeof t>('變數 ' + c.var, typeof t === 'number' ? [t - 1, t, t + 1] : typeof t === 'boolean' ? [true, false] : ['', t], v => { s.vars[dom][key] = v; }); }
+    else if ('gold_gte' in c) put('銀', [0, c.gold_gte], v => { s.gold = v; }); else if ('level_gte' in c) put('重', [1, c.level_gte], v => { s.level = v; });
+    else if ('zone' in c) put('區域', ['', c.zone], v => { s.zone = v; }); else if ('skill' in c) put('劍意 ' + c.skill, [0, 1], v => { s.skills[c.skill] = v; });
+    else if ('equipped' in c) put('手上', [null, c.equipped], v => { s.equipment.hand = v; }); else if ('slain' in c) put('擊倒 ' + c.slain, [0, c.count ?? 1], v => { s.slain[c.slain] = v; });
+    else if ('looted' in c) put('拾取 ' + c.looted, [false, true], v => { if (v) s.looted[c.looted] = 0; else delete s.looted[c.looted]; }); else clocks.push(c); // 時辰與天氣一起看
+  };
+  when.forEach(see); if (clocks.length) { const seen = new Set<string>(), at: number[] = []; for (s.clock = 0; s.clock < 1440 * 8; s.clock += 5) { const k = clocks.map(c => +evalCondition(c, s)).join(''); if (!seen.has(k)) { seen.add(k); at.push(s.clock); } } put('時刻', at, v => { s.clock = v; }); }
+  const all = [...knobs.values()].map(m => [...m.values()]), turn = (i: number): void => { if (i === all.length) best = Math.max(best, when.filter(c => evalCondition(c, s)).length); else for (const f of all[i]!) { f(); turn(i + 1); } }; turn(0); return best;
+}
 const fired = new Set<string>(), written = new Set<string>(), read = new Set<string>();
 const vars = (c: Condition | undefined): void => { if (!c) return; if ('and' in c) c.and.forEach(vars); else if ('or' in c) c.or.forEach(vars); else if ('not' in c) vars(c.not); else if ('var' in c) read.add(c.var); };
 const fx = (list: Effect[] | undefined, at: string) => {
@@ -46,6 +65,9 @@ describe('資料完整性', () => {
       need(d.entries.at(-1)!.when === undefined || f === 'shiliu', `${f} 最後一個入口必須無條件`);
     }
     flush();
+  });
+  it('對話同一刻最多六個選項：再多，橫拿的小手機就放不下（tools/layout.mjs 拿六個去撐）', () => {
+    const seen = new Set<string>(); for (const [f, d] of Object.entries(DATA.dialogues)) for (const [id, n] of Object.entries(d.nodes)) { const when = (n.options ?? []).map(o => o.when), k = JSON.stringify(when); if (when.length < 6 || seen.has(k)) continue; seen.add(k); const m = together(when); need(m <= 6, `${f}/${id} 同時有 ${m} 個選項`); } expect(seen.size).toBeGreaterThan(0); flush();
   });
   it('村民、事件、商店、敵人、劍意、區域的引用都成立', () => {
     for (const [id, n] of Object.entries(DATA.npcs)) {

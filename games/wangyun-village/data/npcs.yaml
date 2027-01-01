@@ -154,6 +154,7 @@ chess:
   look: { base: m, hair: beard, outfit: robe, color: '#8b8573', trim: '#544d3f', pants: '#635c4f', skin: '#d6a985', hairColor: '#d9d6cf', hand: staff, scale: 0.94 }
   barks:
     - { when: { quest: chess, stage: solved }, text: 四十年……原來在這裡。 }
+    - { when: &dawn { and: [{ quest: main, stage: arrive }, { time: ['05:00', '07:00'] }] }, must: true, text: 找掌櫃？在客棧門口掃地呢。 } # 掌櫃七點才進櫃台，先進門的人要知道去哪找
     - { text: 落子如登山。 }
   schedule:
     - { at: '06:00', place: chess_a, act: sit }
@@ -200,6 +201,7 @@ gu:
   when: { and: [{ not: { var: global.gu_duel, value: true } }, { not: { quest: main, stage: complete } }] }
   barks:
     - { when: { time: ['19:15', '05:00'] }, text: …… }
+    - { when: *dawn, must: true, text: 掌櫃在外頭掃地。 }
     - { text: 山裡的霧，比往年重。 }
   schedule:
     - { at: '05:30', place: inn1__seat_w, act: sit }
@@ -226,13 +228,15 @@ shigan:
   dialogue: shigan
   speed: 1.3
   look: { base: m, hair: beard, outfit: duanda, color: '#4a3a30', trim: '#7e2d22', pants: '#33291f', skin: '#a9714e', scarf: '#6e2a22', hand: dao, scale: 1.1, pelt: true }
-  when: { and: [{ not: { var: global.shigan_fight, value: true } }, { not: { var: npc.shigan, value: slain } }, { quest: main, stage: [climb, tomb] }] }
+  when: { and: [{ not: { var: global.shigan_fight, value: true } }, { not: { var: npc.shigan, value: slain } }, { or: [{ quest: main, stage: [climb, tomb] }, { var: npc.shigan, value: home }] }] }
   barks:
+    - { when: { var: npc.shigan, value: home }, text: 瓦補了一半。 }
     - { when: { var: npc.shigan, value: friend }, text: 路給你讓開了。 }
     - { text: 站住。 }
   schedule:
     - { at: '00:00', place: trail__shigan_fire, act: guard }
   overrides:
+    - { when: { var: npc.shigan, value: home }, place: mason__son, act: hammer }
     - { when: { var: npc.shigan, value: 'yield' }, place: trail__shigan_fire, act: kneel }
     - { when: { var: npc.shigan, op: '!=', value: '' }, place: trail__shigan_fire, act: sit }
 lu:
@@ -249,3 +253,35 @@ lu:
     - { at: '00:00', place: arena__center, act: guard }
   overrides:
     - { when: { var: global.boss_down, value: true }, place: arena__sword_side, act: sit }
+zaopo:
+  name: 灶婆婆
+  dialogue: zaopo
+  speed: 0.68
+  look: { base: f, hair: buns, outfit: ruqun, color: '#4c5661', trim: '#30343a', skirt: '#5a5145', skin: '#cf9d79', hairColor: '#c4bfb5', scarf: '#6a5a48', apron: '#a39a87', scale: 0.93 }
+  barks:
+    - { when: { quest: main, stage: complete }, text: 煙是直的。今天沒有霧。 }
+    - { when: { quest: stove, stage: shared }, text: 狗今天歇著。 }
+    - { when: { time: ['19:30', '05:00'] }, text: （她哼著一段曲子，哼到一半，停了。） }
+    - { text: （她學了一聲雞叫，清了清嗓子。） }
+  schedule:
+    - { at: '05:00', place: mason__hearth_side, act: work }
+    - { at: '08:30', place: mason__rope_side, act: work }
+    - { at: '09:30', place: mason__hearth_side, act: work }
+    - { at: '13:00', place: mason__n2_yard, act: sweep }
+    - { at: '14:00', place: mason__hearth_side, act: work }
+    - { at: '17:00', place: mason__rope_side, act: work }
+    - { at: '18:00', place: mason__hearth_side, act: work }
+    - { at: '21:30', place: mason__hearth_rest, act: sit }
+shitou:
+  name: 老石頭
+  title: 石匠
+  dialogue: shitou
+  speed: 0.6
+  look: { base: m, hair: beard, outfit: duanda, color: '#7f7a6e', trim: '#4d483f', pants: '#545047', skin: '#b8876a', hairColor: '#b3aea4', apron: '#6a4c34', scale: 1.0 }
+  barks:
+    - { when: { var: npc.shigan, value: home }, text: 手穩一點。你爺爺看著呢。 }
+    - { when: { quest: lion, stage: opened }, text: 風拐彎了。 }
+    - { text: 叮。叮。……叮。 }
+  schedule:
+    - { at: '05:30', place: mason__shed, act: carve }
+    - { at: '20:30', place: mason__shed, act: sit }

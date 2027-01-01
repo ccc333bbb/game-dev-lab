@@ -4,6 +4,7 @@ coarse_tea: { name: 粗茶, kind: consumable, heal: 18, mp: 14, price: 5, sell: 
 cloud_tea: { name: 雲霧茶, kind: consumable, heal: 30, mp: 45, price: 15, sell: 12, icon: cloud_tea, desc: 望雲村頭一茬。霧越重，茶越香。 }
 mantou: { name: 熱饅頭, kind: consumable, heal: 30, price: 4, sell: 1, icon: mantou, desc: 客棧灶上剛起鍋的。 }
 ginger_soup: { name: 薑湯, kind: consumable, heal: 90, mp: 20, price: 18, sell: 8, icon: soup, desc: 沈大夫的方子，驅山裡的濕氣。 }
+roast_yam: { name: 煨山芋, kind: consumable, heal: 60, mp: 12, sell: 3, icon: yam, desc: 從灶灰裡刨出來的。皮焦了，心是甜的。 }
 # ── 材料 ──
 iron_ore: { name: 帶紋鐵石, kind: material, price: 22, sell: 9, icon: ore, desc: 村南河裡偶爾撿得到，淬鍊兵器用。 }
 wolf_fang: { name: 霧狼牙, kind: material, sell: 7, icon: fang, desc: 握在手裡是涼的。 }
@@ -18,6 +19,7 @@ bamboo_strip: { name: 竹篾, kind: quest, icon: bamboo, desc: 削得很薄，�
 rouge_tin: { name: 胭脂盒, kind: quest, icon: tin, desc: 福伯鋪子裡丟的那盒。盒底刻著「榴」字。 }
 tassel: { name: 半截劍穗, kind: quest, icon: tassel, desc: 師父臨終交到我手上的。另外半截，他說在望雲村。 }
 oath_scroll: { name: 三劍誓書, kind: quest, icon: scroll, desc: 祠堂匾後藏的。三個名字，三種筆跡。 }
+eye_chisel: { name: 開眼鑿, kind: quest, icon: chisel, desc: 比小指還細，一點鏽也沒有。老石頭的爹留下的。 }
 # ── 兵器 ──
 qingfeng: { name: 青鋒劍, kind: equip, slot: hand, stats: { atk: 12 }, sell: 10, tier: fan, icon: sword_green, desc: 村裡鐵匠早年的作品，後來賣到了外地，又跟著我回來了。 }
 tiexian: { name: 鐵線劍, kind: equip, slot: hand, stats: { atk: 21, poise: 6 }, price: 140, sell: 60, tier: liang, icon: sword_iron, desc: 阿錘淬火聽聲之作。劍脊有一道細線，像水紋。 }
@@ -34,3 +36,4 @@ buxue: { name: 千層底, kind: equip, slot: feet, stats: { spd: 4, def: 2 }, pr
 yupei: { name: 雲紋玉佩, kind: equip, slot: acc, stats: { luck: 9 }, sell: 50, tier: liang, icon: jade, desc: 棋翁說是贏來的，沒說贏了誰。 }
 wolf_charm: { name: 狼牙墜, kind: equip, slot: acc, stats: { atk: 5, luck: 4 }, sell: 30, tier: liang, icon: charm, desc: 小豆子拿紅繩串的，說能避邪。 }
 half_jade: { name: 守劍玉牌, kind: equip, slot: acc, stats: { ling: 12, mp: 15 }, sell: 0, tier: zhen, icon: token, desc: 刻著「望雲」二字，背面被磨平了。 }
+stone_cat: { name: 小石獅, kind: equip, slot: acc, stats: { def: 5, poise: 12 }, sell: 20, tier: liang, icon: stone_cat, desc: 揣在懷裡沉甸甸的，站得穩。三代石匠都說是獅子。 }

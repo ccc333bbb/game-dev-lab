@@ -5,13 +5,15 @@ const PANTS = /^(thigh|calf|foot|ball)_/, SK = /^skirt_/;
 /** 每個頂點標記：x＝1 裙、2 圍裙、3 垂帶、4 褲與鞋；y＝腰際淡入。另量出褲腿五處半徑（公尺，靜止姿勢）。 */
 export function tagLegs(m: THREE.SkinnedMesh): number[] {
   const g = m.geometry; if (g.userData.legR) return g.userData.legR as number[];
-  const c = g.getAttribute('color'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), p = g.getAttribute('position'), n = p.count, out = new Uint8Array(n * 2), bs = m.skeleton.bones, names = bs.map(b => b.name), pel = names.indexOf('pelvis');
+  const c = g.getAttribute('color'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), p = g.getAttribute('position'), n = p.count, out = new Uint8Array(n * 2), bs = m.skeleton.bones;
+  // 骨頭先分好類：一萬多個頂點逐一比對名字，人物第一次走近時畫面會頓一下
+  const skirt = bs.map(b => SK.test(b.name)), pants = bs.map(b => PANTS.test(b.name)), thigh = bs.map(b => b.name.startsWith('thigh')), kids = bs.map((b, k) => (thigh[k] || b.name.startsWith('calf') ? bs.find(q => q.name === (thigh[k] ? 'calf' : 'foot') + b.name.slice(-2)) ?? null : null));
   const R = [0.095, 0.085, 0.062, 0.058, 0.048, 0], bins: number[][] = [[], [], [], [], []], q = new THREE.Vector3(), a = new THREE.Vector3(); let skirts = false; const hem = new Float32Array(12).fill(1e9); let cx = 0, cz = 0, cn = 0; /* 十二個方位各自的衣襬高度 */ for (let i = 0; i < n; i += 7) { cx += p.getX(i); cz += p.getZ(i); cn++; } cx /= cn; cz /= cn;
   for (let i = 0; i < n; i++) {
-    let sk = 0, hip = 0, best = -1, bw = 0; for (let j = 0; j < 4; j++) { const w = sw.getComponent(i, j), b = si.getComponent(i, j); if (!w) continue; if (SK.test(names[b]!)) sk += w; if (b === pel) hip += w; if (w > bw) { bw = w; best = b; } }
+    let sk = 0, best = -1, bw = 0; for (let j = 0; j < 4; j++) { const w = sw.getComponent(i, j); if (!w) continue; const b = si.getComponent(i, j); if (skirt[b]) sk += w; if (w > bw) { bw = w; best = b; } }
     const pal = Math.floor(c.getX(i) * 255 / 16 + 0.01); if (sk > 0.02) { skirts = true; const zh = Math.floor((Math.atan2(p.getX(i) - cx, p.getZ(i) - cz) / 6.28319 + 1) * 12) % 12; if (pal !== 11 && pal !== 8) hem[zh] = Math.min(hem[zh]!, p.getY(i)); out[i * 2] = pal === 11 ? 2 : pal === 8 ? 3 : 1; out[i * 2 + 1] = Math.max(0, Math.min(255, (sk - 0.36) * 2.4 * 255)); continue; }
-    if (best < 0 || !PANTS.test(names[best]!) || pal === 0) continue; out[i * 2] = 4; out[i * 2 + 1] = 255;
-    const nm = names[best]!, th = nm.startsWith('thigh'), kid = th || nm.startsWith('calf') ? bs.find(b => b.name === (th ? 'calf' : 'foot') + nm.slice(-2)) : null; if (!kid || bw < 0.55) continue;
+    if (best < 0 || !pants[best] || pal === 0) continue; out[i * 2] = 4; out[i * 2 + 1] = 255;
+    const kid = kids[best], th = thigh[best]; if (!kid || bw < 0.55) continue;
     q.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[best]!); a.copy(kid.position); const L2 = a.lengthSq(), t = q.dot(a) / L2, d = q.addScaledVector(a, -t).length(), k = th ? (t < 0.32 ? 0 : t < 0.7 ? 1 : 2) : t < 0.2 ? 2 : t < 0.62 ? 3 : 4; if (t > -0.1 && t < 1) bins[k]!.push(d);
   }
   bins.forEach((b, i) => { if (b.length < 6) return; b.sort((x, y) => x - y); R[i] = b[Math.floor(b.length * 0.86)]!; });

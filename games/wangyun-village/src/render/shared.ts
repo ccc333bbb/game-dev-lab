@@ -5,12 +5,15 @@ import * as THREE from 'three';
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '1.25 / ( pow( lightDistance, decayExponent ) + 0.8 )');
 export const U = {
   uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, // 風向 xz、強度、陣風相位
+  uBlow: { value: 0 },   // 風走過的路（強度對時間累加）：飄落物與雨照它位移。直接拿「強度×總時間」算，風一變整片就橫掃過去
   uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uFogCol: { value: new THREE.Color(0.7, 0.75, 0.78) }, uFogSun: { value: new THREE.Color(1, 0.85, 0.7) },
   uFog: { value: new THREE.Vector4(0.008, 0.05, 0, 3.5) },   // 遠霧密度、地霧密度、地霧底高、地霧衰減高
   uFogMax: { value: 0.96 }, uLamp: { value: 0 }, uWet: { value: 0 }, uMoss: { value: 0.2 }, uFade: { value: new THREE.Vector4(0, 0, 0, 0) },
   uWin: { value: new THREE.Color(0, 0, 0) }, uEye: { value: new THREE.Vector3() }, uHero: { value: new THREE.Vector3() },
-  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時擋在鏡頭與對手之間的道具要化開：xyz 對手胸口、w 強度
+  uSeeK: { value: 0 }, uSeeN: { value: 0 },   // 擋住主角的東西要化開：強度（固定機位與對話時為 0）、整件淡出的道具數
+  uSee: { value: new THREE.Vector4(0, 0, 0, 0) },   // 交手時多顧一條到對手的視線：xyz 對手胸口、w 強度
+  uRoom: { value: new THREE.Vector4(-99, -99, 99, 99) }, uCut: { value: new THREE.Vector4() },   // 室內四面牆的內緣（西北東南）與各自化開的程度
   uSeeA: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uSeeB: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, -1)) }, uSeeY: { value: Array.from({ length: 10 }, () => new THREE.Vector2()) },   // 整件淡出的小道具外框，見 see.ts
   uRim: { value: new THREE.Vector4(0.34, 0.52, 0.86, 0) },   // 夜裡替人物勾邊的月光：rgb、w 強度
   uFoes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) },   // 敵人腳邊的草要伏下去：xyz 位置、w 強度
@@ -53,7 +56,7 @@ export function patch<M extends THREE.Material>(mat: M, p: Patch): M {
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${NOISE}\n${p.mist === false || dep ? '' : FOG}\n${p.fPars ?? ''}`);
     const at = (chunk: string, code?: string) => { if (code) f = f.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`); };
     at('map_fragment', p.fMap); at('normal_fragment_maps', p.fNormal); at('metalnessmap_fragment', p.fRough); at('aomap_fragment', p.fAO); at('emissivemap_fragment', p.fEmis);
-    if (!dep) f = f.replace('#include <opaque_fragment>', `${p.fEnd ?? ''}\n#include <opaque_fragment>\n${p.mist === false ? '' : 'gl_FragColor.rgb=applyMist(gl_FragColor.rgb,vW);'}\ngl_FragColor.rgb=min(gl_FragColor.rgb,vec3(12.));`);
+    if (!dep) f = f.replace('#include <opaque_fragment>', `${p.fEnd ?? ''}\n#include <opaque_fragment>\n${p.mist === false ? '' : 'gl_FragColor.rgb=applyMist(gl_FragColor.rgb,vW);'}\ngl_FragColor.rgb=min(max(vec3(0.),gl_FragColor.rgb),vec3(12.)); /* 負值或無效值被泛光一擴散就是一團黑斑，一個像素都不能放出去 */`);
     s.fragmentShader = f; Object.assign(s.uniforms, used(s.vertexShader + f), p.uniforms ?? {});
   };
   mat.customProgramCacheKey = () => p.key; return mat;

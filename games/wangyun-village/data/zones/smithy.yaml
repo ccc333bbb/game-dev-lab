@@ -19,7 +19,7 @@ links:
   - [sm1, forge]
   - [mid, bench]
 portals:
-  - { id: out, pos: [0, 3.9], r: 1.2, label: 出門, to: [village, smithy] }
+  - { id: out, pos: [0, 3.9], r: 1.8, verb: 離開, label: 鐵匠鋪, to: [village, smithy], into: 0 }
 layout:
   style: smithy
   props:

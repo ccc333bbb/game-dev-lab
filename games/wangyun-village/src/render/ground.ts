@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import type { Zone } from '../data/schema.ts';
 import type { ZoneLayout } from '../sim/layout.ts';
-import { ARENA, RIVER_HALF, STEPS, fbm, riverC, roadEW, roadNS, smooth, trailNearest, trailX, TRAIL_HALF, CLEARINGS } from '../sim/terrain.ts';
+import { ARENA, CREASE, MASON, RIVER_HALF, STEPS, brinkZ, fbm, hillFoot, streetZ, riverC, roadEW, roadNS, smooth, trailNearest, trailX, TRAIL_HALF, CLEARINGS } from '../sim/terrain.ts';
 import { LAYER as L } from './layers.ts';
-import { patch, U } from './shared.ts';
+import { FOG, NOISE, patch, U } from './shared.ts';
 import { TILE_PARS } from './tilemat.ts';
 
 export const WATER_Y = -0.62;
@@ -20,10 +20,17 @@ export function splat(kind: string, x: number, z: number, lay: ZoneLayout): W4 {
     return [Math.min(1, Math.max(road, ns, tr, pier, yard * 0.85, tea)), Math.max(plaza, walk, up), mud, Math.min(1, forest)];
   }
   if (kind === 'trail') { const d = trailNearest(x, z).d, e = (n - 0.5) * 2.4, p = 1 - smooth(0.8, TRAIL_HALF + 0.2, d + e * 0.7), g = lay.terrain.ground, slope = Math.hypot(g(x + 0.7, z) - g(x - 0.7, z), g(x, z + 0.7) - g(x, z - 0.7)) / 1.4, old = smooth(-46, -52, z) * (1 - smooth(1.6, 3.4, d + e)), st = old * (1 - smooth(0.07, 0.15, slope)) * smooth(0.40, 0.50, fbm(x * 0.33 + 3, z * 0.33 + 8)), /* 古道石板只剩平處的殘片，坡上早已散進土裡 */ sp = gaussAt(x, z, -16.6, 18.2, 2.4), camp = 1 - smooth(6, 9.5, Math.hypot(x + 8, z + 28) + e); void CLEARINGS; return [Math.max(p, camp, old), st, sp, Math.min(1, smooth(0.35, 0.7, n2 + 0.2) * 0.9)]; }
+  if (kind === 'mason') {
+    const M = MASON, e = (n - 0.5) * 2.2, d = Math.abs(z - streetZ(x)), way = 1 - smooth(2.3, 3.2, d + e * 0.5), out = smooth(23, 28, x), pit = smooth(-16.4, -18.2, x + e * 0.5) * smooth(M.pit.x - 0.7, M.pit.x, x) * smooth(-21.5, -19.5, z) * (1 - smooth(9.4, 11, z)), foot = hillFoot(x) - z, edge = z - brinkZ(x);
+    const plaza = Math.max(smooth(-6.2, -5.2, x) * (1 - smooth(4.0, 5.2, x + e * 0.3)) * smooth(-13, -12.2, z) * (1 - smooth(8.8, 10.4, z + e * 0.5)), 0), upper = x > M.up.x0 && x < M.up.x1 && z < M.up.z && z > M.up.back - 1, path = upper ? 1 - smooth(1.0, 1.9, Math.abs(z + 15.6) + e * 0.5) : 0;
+    let yard = 0; for (const b of lay.buildings) { const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 90) continue; const u = dx * c - dz * s, v = dx * s + dz * c; yard = Math.max(yard, 1 - smooth(0.4, b.far ? 3.2 : 2.6, Math.max(Math.abs(u) - b.w / 2 - 0.4, Math.abs(v) - b.d / 2 - 0.9) + e * 0.7)); }
+    const track = pit * (1 - smooth(0.5, 1.5, Math.abs(z + 0.6 + Math.sin(x * 0.4) * 1.1) + e * 0.4)), st = Math.max(way * (1 - out) * (x > -17.6 ? 1 : 0), plaza * (0.82 + 0.3 * (n - 0.5)), path * 0.9);
+    return [Math.min(1, Math.max(yard * 0.85, upper ? 0.7 : 0, way * out * 0.95, track * 0.8, !upper && foot < 0.5 && edge < -0.3 && x > -17 && x < 22 ? 0.55 + 0.5 * e * 0.4 : 0)), Math.min(1, st * (1 - pit * 0.6)), pit * (0.72 + 0.42 * n) * (1 - track * 0.5), Math.min(1, smooth(0.42, 0.7, n2 + 0.12) * 0.9 * smooth(1, 5, Math.max(foot, edge)))];
+  }
   const r = Math.hypot(x, z), ring = Math.abs(((r + 0.4) % 5.2) - 2.6); return [smooth(0.62, 0.72, n) * 0.6, 1 - smooth(ARENA.r - 1.5, ARENA.r + 0.6, r + (n - 0.5) * 3) * 0.9, 0, ring < 0.2 ? 0.2 : 0.35 * smooth(0.5, 0.8, n2)];
 }
 export function groundMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, kind: string): THREE.MeshStandardMaterial {
-  const base = kind === 'arena' ? 'rock' : kind === 'trail' ? 'forest' : 'grass', stone = kind === 'arena' ? 'flag' : kind === 'trail' ? 'block' : 'crazy', cl = 'cliff', mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  const base = kind === 'arena' ? 'rock' : kind === 'trail' ? 'forest' : 'grass', stone = kind === 'arena' || kind === 'mason' ? 'flag' : kind === 'trail' ? 'block' : 'crazy', cl = 'cliff', mat = new THREE.MeshStandardMaterial({ roughness: 1 });
   return patch(mat, {
     key: 'ground' + kind, uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet },
     vPars: 'attribute vec4 aS; varying vec4 vS; varying vec3 vNw;', vMain: 'vS=aS; vNw=mat3(modelMatrix)*objectNormal;',
@@ -32,31 +39,31 @@ void cliffAt(vec2 q,float mid,float up,out vec4 c,out vec2 cn){ float rk=smooths
     float st=vn(vec2(q.y*.62+vn(q*.16)*2.6,3.)),dr=smoothstep(.55,.85,vn(vec2(q.x*1.5+vn(q*.5),q.y*.10)))*smoothstep(.2,.7,vn(q*.23+9.)),ms=smoothstep(.56,.78,mid*.7+vn(q*.33+4.)*.45+up*.25-.12); c.rgb*=mix(vec3(.50,.53,.55),vec3(.80,.74,.64),st)*mix(.78,1.12,vn(q*.11+21.)); c.rgb*=1.-.42*dr; c.rgb=mix(c.rgb,vec3(.072,.090,.042)*(.55+.9*mid),ms*.50*(.35+.65*smoothstep(.30,.62,vn(q*6.3)*.6+vn(q*17.)*.4))); }
 vec2 rip(vec2 p){ vec2 o=vec2(0.); if(uWet<.05||length(vW-uEye)>22.) return o; for(int i=0;i<2;i++){ vec2 g=p*(2.3+float(i)*1.4)+float(i)*7.3,c=floor(g),r=fract(g)-.5; float k=h21(c+float(i)*13.),ph=fract(uTime*(1.1+.5*k)+k*7.); vec2 q=r-(vec2(h21(c+3.),h21(c+5.))-.5)*.45; float d=length(q),R=ph*.42; o+=q/max(d,1e-3)*sin((d-R)*70.)*smoothstep(.07,.0,abs(d-R))*(1.-ph); } return o*.55; } // 雨點打出的圈
 void lay(float l,vec2 uv,float w,inout vec4 A,inout vec2 N,inout float H){ if(w<=.004) return; vec4 a=texture(tA,vec3(uv,l)); vec2 n=texture(tN,vec3(uv,l)).ra*2.-1.; float h=w+ (dot(a.rgb,vec3(.6,1.1,.3))-.35)*.55*w; float k=clamp((h-H*.0-(1.-w)*.55)*3.2,0.,1.)*step(.01,w); k=smoothstep(0.,1.,k); A=mix(A,a,k); N=mix(N,n,k); }`,
-    fMap: /* glsl */`{ vec2 p=vW.xz; vec3 nw=normalize(vNw); float big=fbm3(p*.12+5.), mid=fbm3(p*.75+2.);
+    fMap: /* glsl */`{ vec2 p=vW.xz; vec4 s_=clamp(vS,0.,1.); /* 三角形邊緣的取樣點會落在三角形外，權重外插出界 */ vec3 nw=normalize(vNw); float big=fbm3(p*.12+5.), mid=fbm3(p*.75+2.);
   vec4 A=texture(tA,vec3(p/2.6,${L[base]}.)); vec4 A2=texture(tA,vec3(mat2(.8,.6,-.6,.8)*p/5.3,${L[base]}.)); float mm=smoothstep(.35,.65,vn(p*.31)); A=mix(A,A2,mm*.7); vec2 N=texture(tN,vec3(p/2.6,${L[base]}.)).ra*2.-1.; float H=0.;
-  ${kind === 'village' ? '{ float tf=smoothstep(.40,.58,fbm3(p*.85+vec2(20.,7.))); A.rgb*=mix(vec3(.60,.76,.42),vec3(.96,.98,.62),smoothstep(.3,.7,big))*mix(1.,.70,tf)*mix(vec3(1.),vec3(.50,.58,.46),smoothstep(20.,42.,length(p)))*(1.-.62*uLamp*smoothstep(22.,33.,length(p))); }' : kind === 'arena' ? 'A.rgb*=vec3(.86,.88,.9);' : 'A.rgb*=mix(vec3(.82,.92,.72),vec3(1.1,1.04,.86),big);'}
-  lay(${L.litter}.,p/3.2,vS.w,A,N,H); lay(${kind === 'village' ? L.path : L.dirt}.,p/3.1,vS.x,A,N,H); ${kind === 'trail' ? `lay(${L.pebble}.,p/2.3,vS.x*.56*smoothstep(.46,.74,fbm3(p*.62+11.)),A,N,H); lay(${L.litter}.,p/2.7,vS.x*smoothstep(.42,.70,fbm3(p*.30+40.))*.72,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(.62,.80,.40),smoothstep(.56,.74,fbm3(p*.42+70.))*.8*vS.x);` : ''} lay(${L.silt}.,p/3.,vS.z*.8,A,N,H); lay(${L.pebble}.,p/2.,smoothstep(.55,1.,vS.z)*.9,A,N,H); lay(${L[stone]}.,p/${kind === 'arena' ? '3.' : '3.2'},vS.y,A,N,H); ${kind === 'trail' ? `lay(${L.litter}.,p/2.7,vS.y*smoothstep(.50,.72,fbm3(p*.36+22.))*.62,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(.50,.68,.28)*1.1,vS.y*smoothstep(.45,.70,fbm3(p*.55+9.))*.75);` : ''}
+  ${kind === 'village' ? '{ float tf=smoothstep(.40,.58,fbm3(p*.85+vec2(20.,7.))); A.rgb*=mix(vec3(.60,.76,.42),vec3(.96,.98,.62),smoothstep(.3,.7,big))*mix(1.,.70,tf)*mix(vec3(1.),vec3(.50,.58,.46),smoothstep(20.,42.,length(p)))*(1.-.62*uLamp*smoothstep(22.,33.,length(p))); }' : kind === 'arena' ? 'A.rgb*=vec3(.86,.88,.9);' : kind === 'mason' ? 'A.rgb*=mix(vec3(.66,.74,.46),vec3(1.02,.94,.64),smoothstep(.3,.7,big))*mix(1.,.74,smoothstep(.42,.6,fbm3(p*.85+vec2(20.,7.))));' : 'A.rgb*=mix(vec3(.82,.92,.72),vec3(1.1,1.04,.86),big);'}
+  lay(${L.litter}.,p/3.2,s_.w,A,N,H); lay(${kind === 'village' ? L.path : L.dirt}.,p/3.1,s_.x,A,N,H); ${kind === 'trail' ? `lay(${L.pebble}.,p/2.3,s_.x*.56*smoothstep(.46,.74,fbm3(p*.62+11.)),A,N,H); lay(${L.litter}.,p/2.7,s_.x*smoothstep(.42,.70,fbm3(p*.30+40.))*.72,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(.62,.80,.40),smoothstep(.56,.74,fbm3(p*.42+70.))*.8*s_.x);` : ''} ${kind === 'mason' ? `{ /* 採石場：鑿平的岩床、踩實的石粉，石屑只在幾處成堆 */ float bed=smoothstep(.38,.58,fbm3(p*.19+3.)), chip=smoothstep(.55,.72,fbm3(p*.46+11.)); lay(${L.silt}.,p/3.,s_.z*.9,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(1.16,1.07,.92)+.02,s_.z); lay(${L.rock}.,p/3.6,s_.z*bed*.96,A,N,H); lay(${L.pebble}.,p/1.1,s_.z*chip*.78,A,N,H); A.rgb*=mix(1.,.78+.4*mid,s_.z); }` : `lay(${L.silt}.,p/3.,s_.z*.8,A,N,H); lay(${L.pebble}.,p/2.,smoothstep(.55,1.,s_.z)*.9,A,N,H);`} lay(${L[stone]}.,p/${kind === 'arena' ? '3.' : '3.2'},s_.y,A,N,H); ${kind === 'trail' ? `lay(${L.litter}.,p/2.7,s_.y*smoothstep(.50,.72,fbm3(p*.36+22.))*.62,A,N,H); A.rgb=mix(A.rgb,A.rgb*vec3(.50,.68,.28)*1.1,s_.y*smoothstep(.45,.70,fbm3(p*.55+9.))*.75);` : ''}
   vec3 gn=abs(normalize(cross(dFdx(vW),dFdy(vW)))); float fw_=smoothstep(.66,.80,nw.y), steep=max(smoothstep(.80,.62,nw.y+(mid-.5)*.16),smoothstep(.60,.40,gn.y)*fw_); /* 面法線每個三角形跳一次，只在平滑法線量不出陡面的崖腳才用 */
   if(steep>.01){ vec3 b=mix(abs(nw),gn,gn.y<.6? fw_ : 0.); vec4 c,c2; vec2 cn,cn2; float bx=smoothstep(.36,.64,b.x/(b.x+b.z+1e-4)); cliffAt(vW.xy,mid,nw.y,c,cn); cliffAt(vW.zy,mid,nw.y,c2,cn2); c=mix(c,c2,bx); cn=mix(cn,cn2,bx); /* 兩個投影面要漸變相接，硬切會在崖面留一條直縫 */ A=mix(A,c,steep); N=mix(N,cn*1.15,steep); }
   ${kind === 'arena' ? 'float rr=length(p); if(rr<17.4){ float bnd=smoothstep(.34,.28,abs(rr-7.2))+smoothstep(.30,.24,abs(rr-14.6))+smoothstep(2.35,2.28,rr)*.6; vec4 bc=texture(tA,vec3(vec2(atan(p.x,p.y)*rr/1.6,rr/1.6),'+L.block+'.)); A.rgb=mix(A.rgb,bc.rgb*vec3(.62,.66,.70),clamp(bnd,0.,1.)); float cr=abs(vn(p*.42+3.)-.5); A.rgb*=mix(.45,1.,smoothstep(.0,.022,cr+ (vn(p*3.)-.5)*.012)); float mo=smoothstep(.52,.72,fbm3(p*.5+20.)+.18*smoothstep(8.,17.,rr)); A.rgb=mix(A.rgb,vec3(.055,.075,.035),mo*.62); }' : ''}
-  float ed=vS.x*(1.-vS.x)*4.; A.rgb*=1.-.22*ed*mid; A.rgb*=.80+.42*big; tNxy=N; tR=A.a; tPud=uWet*smoothstep(.54,.68,fbm3(p*.42+31.)*(.72+.5*max(vS.x,vS.y)))*smoothstep(.93,.98,nw.y); A.rgb*=1.-.45*uWet; A.rgb=mix(A.rgb,A.rgb*.42,tPud); diffuseColor.rgb=A.rgb; gU=p/3.; }`,
+  float ed=s_.x*(1.-s_.x)*4.; A.rgb*=1.-.22*ed*mid; A.rgb*=.80+.42*big; tNxy=N; tR=A.a; tPud=uWet*smoothstep(.54,.68,fbm3(p*.42+31.)*(.72+.5*max(s_.x,s_.y)))*smoothstep(.93,.98,nw.y); A.rgb*=1.-.45*uWet; A.rgb=mix(A.rgb,A.rgb*.42,tPud); diffuseColor.rgb=A.rgb; gU=p/3.; }`,
     fRough: 'roughnessFactor=mix(clamp(tR,.35,1.),mix(.46,.11,tPud),uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,gU,tNxy*(1.-tPud)+tPud*.16*vec2(vn(vW.xz*8.+vec2(uTime*2.1,-uTime*1.3))-.5,vn(vW.zx*8.+vec2(-uTime*1.7,uTime*2.4)+17.)-.5)+rip(vW.xz)*uWet*(.25+.75*tPud),.9);',
     // 貼地看積水，倒映的是樹與屋腳而不是整片天光
     fAO: 'reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(9.,.55,uWet))); if(tPud>.01){ vec3 e_=normalize(uEye-vW); float sk=smoothstep(.16,.46,e_.y+(vn(vW.xz*vec2(1.7,2.3))-.5)*.10); reflectedLight.indirectSpecular*=mix(1.,.36+.52*sk,tPud); }',
   });
 }
 export function buildGround(zone: Zone, lay: ZoneLayout, tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.Mesh[] {
-  const [x0, z0, x1, z1] = zone.bounds, kind = zone.kind, m = kind === 'village' ? 34 : kind === 'trail' ? 26 : 26, step = kind === 'arena' ? 0.4 : 0.55, X0 = x0 - m, Z0 = z0 - m, w = x1 - x0 + m * 2, d = z1 - z0 + m * 2, mat = groundMaterial(tiles, kind), out: THREE.Mesh[] = [];
+  const [x0, z0, x1, z1] = zone.bounds, kind = zone.kind, m = 26, step = kind === 'arena' ? 0.4 : 0.55, X0 = x0 - m, Z0 = z0 - m, w = x1 - x0 + m * 2, d = z1 - z0 + m * 2, mat = groundMaterial(tiles, kind), out: THREE.Mesh[] = [];
   // 近處細、外圍粗：以非均勻座標軸達成
-  const axis = (a: number, b: number, lo: number, hi: number) => { const r: number[] = []; let x = a; while (x < b) { r.push(x); const o = Math.max(0, lo - x, x - hi); x += step * (1 + Math.min(4, o * 0.16)); } r.push(b); return r; };
-  const xs = axis(X0, X0 + w, x0, x1), zs = axis(Z0, Z0 + d, z0, z1), nx = xs.length, nz = zs.length, tile = 64;
+  const axis = (a: number, b: number, lo: number, hi: number, at: readonly number[] = []) => { const r: number[] = []; let x = a; while (x < b) { r.push(x); const o = Math.max(0, lo - x, x - hi); x += step * (1 + Math.min(4, o * 0.16)); } r.push(b); return at.length ? [...r.filter(v => at.every(q => Math.abs(q - v) > 0.11)), ...at].sort((p, q) => p - q) : r; }; // at：坎邊的座標，網格要剛好切在那裡
+  const cut = kind === 'mason' ? CREASE : { x: [], z: [] }, xs = axis(X0, X0 + w, x0, x1, cut.x), zs = axis(Z0, Z0 + d, z0, z1, cut.z), nx = xs.length, nz = zs.length, tile = 64;
   for (let bz = 0; bz < nz - 1; bz += tile) for (let bx = 0; bx < nx - 1; bx += tile) {
     const cx = Math.min(tile, nx - 1 - bx), cz = Math.min(tile, nz - 1 - bz), n = (cx + 1) * (cz + 1), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), sp = new Uint8Array(n * 4), idx: number[] = [], e = 0.25;
     for (let j = 0, i = 0; j <= cz; j++) for (let k = 0; k <= cx; k++, i++) {
       const x = xs[bx + k]!, z = zs[bz + j]!, g = lay.terrain.ground, y = g(x, z); pos.set([x, y, z], i * 3); const v = new THREE.Vector3(g(x - e, z) - g(x + e, z), 2 * e, g(x, z - e) - g(x, z + e)).normalize(); nrm.set([v.x, v.y, v.z], i * 3); const s = splat(kind, x, z, lay); sp.set(s.map(q => Math.max(0, Math.min(255, q * 255))), i * 4);
       if (j < cz && k < cx) { const a = i, b = i + cx + 1; (k + j) % 2 ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setAttribute('aS', new THREE.BufferAttribute(sp, 4, true)); geo.setIndex(idx); geo.computeBoundingSphere(); const me = new THREE.Mesh(geo, mat); me.receiveShadow = true; me.castShadow = kind !== 'village'; out.push(me);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setAttribute('aS', new THREE.BufferAttribute(sp, 4, true)); geo.setIndex(idx); geo.computeBoundingSphere(); const me = new THREE.Mesh(geo, mat); me.receiveShadow = true; me.castShadow = kind !== 'village' && kind !== 'mason'; out.push(me);
   }
   return out;
 }
@@ -80,3 +87,7 @@ export function waterLamps(m: THREE.Mesh, lamps: readonly { x: number; y: number
   const u = m.userData.lamps as { uWL: { value: THREE.Vector4[] }; uWC: { value: THREE.Color[] } }, near = lamps.filter(l => l.halo !== false && l.y > WATER_Y && Math.abs(l.z - riverC(l.x)) < 17).sort((a, b) => Math.abs(a.z - riverC(a.x)) - Math.abs(b.z - riverC(b.x)));
   u.uWL.value.forEach((v, i) => { const l = near[i]; if (!l) { v.w = 0; return; } v.set(l.x, l.y, l.z, Math.min(1.6, 0.35 + l.i * 0.12)); u.uWC.value[i]!.set(l.c); });
 }
+/** 鏡頭退進山壁裡時，從背面看地形什麼都沒有，腳底以下會露出一塊天空。這時多鋪一層暗的土石：跟著地形走，但最高只到主角腳底，山體裡面就成了一片平地。 */
+const PIT = new THREE.ShaderMaterial({ toneMapped: false, uniforms: Object.fromEntries((['uHero', 'uFog', 'uFogCol', 'uFogSun', 'uSunDir', 'uEye', 'uFogMax', 'uTime'] as const).map(k => [k, U[k]])), vertexShader: 'uniform vec3 uHero; varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; vP.y=min(vP.y,uHero.y-.05)-.04; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
+  fragmentShader: `${NOISE}\n${FOG}\nvarying vec3 vP; void main(){ float n=fbm3(vP.xz*1.7); gl_FragColor=vec4(applyMist(mix(vec3(.055,.049,.040),vec3(.135,.122,.100),n)*(.2+dot(uFogCol,vec3(.45))),vP),1.); }` });
+export function pitOf(ms: THREE.Mesh[]): THREE.Group { const g = new THREE.Group(); g.visible = false; for (const m of ms) { const b = new THREE.Mesh(m.geometry, PIT); b.position.copy(m.position); b.frustumCulled = false; g.add(b); } return g; }
