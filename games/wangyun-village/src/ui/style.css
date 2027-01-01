@@ -86,6 +86,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   /* 教學卡排在左欄、任務底下（--qb 由 ui.ts 量），不擋住正中的主角 */
   .t-on .teach { left: calc(2.6rem + env(safe-area-inset-left)); transform: none; top: var(--qb, 8.4rem); max-width: min(34rem, 36vw); font-size: 1.6rem; border-width: round(1.6rem, 1px); }
   .t-on .teach.fight { top: 8.4rem; max-width: min(36rem, 42vw); }
+  /* 選項跨兩欄時，左欄會伸到人名上方。讓開對話紙的上緣。 */
+  .t-on .opts.many { bottom: calc(18.6rem + env(safe-area-inset-bottom)); }
   .t-on .talk.long .tx { font-size: 1.95rem; line-height: 1.45; }
   /* 裝備頁：兩張紙各讓一點，中間才看得到人 */
   .panel { border-width: round(2.4rem, 1px); } .gear-l, .gear-r, :root.big .gear-l, :root.big .gear-r { width: min(33.5rem, 34vw) !important; } .gear-r .grid { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); }
