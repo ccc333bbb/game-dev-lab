@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遊戲實驗室 · 入口</title>
+<meta name="description" content="望雲村與其他遊戲實驗的入口頁">
+<style>
+  :root{
+    --paper:#f4efe4; --paper-2:#ece3d0; --ink:#2b2620; --muted:#7a6f5e;
+    --card:#fbf7ec; --line:#ddd0b8; --accent:#4338ca; --red:#b91c1c;
+    --teal:#0f766e; --amber:#b45309; --shadow:0 10px 28px rgba(60,45,20,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+    background:
+      radial-gradient(1100px 520px at 85% -10%, #e7dcc0 0%, transparent 60%),
+      radial-gradient(800px 480px at -10% 30%, #e2e8d8 0%, transparent 55%),
+      var(--paper);
+    min-height:100vh}
+  .wrap{max-width:1060px;margin:0 auto;padding:44px 18px 64px}
+  header{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+  h1{font-size:clamp(30px,5vw,44px);margin:0;letter-spacing:.06em;
+     font-family:"Songti TC","PMingLiU","KaiTi",serif}
+  .seal{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:8px;
+    background:var(--red);color:#fff;font-family:"KaiTi",serif;font-size:22px;
+    transform:rotate(-3deg);box-shadow:var(--shadow)}
+  .sub{color:var(--muted);font-size:14px;line-height:1.7;max-width:640px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:26px}
+  .card{display:block;text-decoration:none;color:inherit;background:var(--card);
+    border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow);
+    position:relative;overflow:hidden;transition:transform .15s ease,border-color .15s ease}
+  a.card:hover{transform:translateY(-3px);border-color:var(--accent)}
+  .card.hero{grid-column:1/-1;background:linear-gradient(120deg,#fbf7ec 55%,#e8e2f2)}
+  .head{display:flex;align-items:center;gap:12px}
+  .ico{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+    font-size:23px;color:#fff;flex:none}
+  .head b{font-size:19px;display:block}
+  .head small{color:var(--muted);font-size:12.5px}
+  .pill{margin-left:auto;flex:none;font-size:12px;padding:4px 11px;border-radius:99px;
+    border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+  .pill.main{color:var(--red);border-color:#e5b4b4}
+  .pill.soon{color:var(--amber);border-color:#e8cf9f}
+  .desc{color:#574e40;font-size:14px;line-height:1.75;margin:14px 0 0}
+  .go{margin-top:16px;font-size:13.5px;color:var(--accent);font-weight:600}
+  .card.off{opacity:.62}
+  .card.off .go{color:var(--muted);font-weight:400}
+  footer{margin-top:34px;color:var(--muted);font-size:12.5px;line-height:1.8}
+  footer a{color:var(--accent)}
+  @media(max-width:560px){.wrap{padding-top:28px}.card.hero{background:var(--card)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="seal">遊</span>
+    <h1>遊戲實驗室</h1>
+  </header>
+  <p class="sub">一款一卡，點卡就玩。望雲村是主線，其餘是並行實驗；
+     標「待上架」的還沒進這個站，檔案推上來後會自動亮起。</p>
+
+  <div class="grid" id="grid">
+    <a class="card hero" href="./wangyun-village/" data-check>
+      <div class="head">
+        <span class="ico" style="background:#4338ca">⚔️</span>
+        <span><b>望雲村 · 劍問歸期</b><small>3D 武俠 RPG</small></span>
+        <span class="pill main">主線</span>
+      </div>
+      <p class="desc">進村找客棧落腳，欠下人情再還。主線加六支線、三結局，
+         石匠村在霧退之後。鍵鼠、觸控、手把都能玩。</p>
+      <div class="go">進入望雲村 →</div>
+    </a>
+
+    <a class="card" href="./wangyun-idle/" data-check>
+      <div class="head">
+        <span class="ico" style="background:#0f766e">🌾</span>
+        <span><b>望雲村放置</b><small>派工佇列 · 離線結算</small></span>
+        <span class="pill">第二主線</span>
+      </div>
+      <p class="desc">一角色一工，排好佇列就放著。離線 80% 結算、缺料自動跳段，
+         三十天一季把村子蓋完。</p>
+      <div class="go">開始放置 →</div>
+    </a>
+
+    <a class="card" href="./golden-island/" data-check>
+      <div class="head">
+        <span class="ico" style="background:#b45309">🏮</span>
+        <span><b>金毛小島 · 星星燈籠祭典</b><small>2D 夜祭探索</small></span>
+        <span class="pill">實驗</span>
+      </div>
+      <p class="desc">金毛獵犬陪你逛夜祭小島，還有一張峴港風的第二地圖。</p>
+      <div class="go">上島 →</div>
+    </a>
+
+    <a class="card" href="./bangkok-lunch/" data-check>
+      <div class="head">
+        <span class="ico" style="background:#b91c1c">🍛</span>
+        <span><b>曼谷午餐保衛戰</b><small>塔防原型</small></span>
+        <span class="pill">實驗</span>
+      </div>
+      <p class="desc">守住工作午餐，別讓打拋豬飯被搶走。</p>
+      <div class="go">開戰 →</div>
+    </a>
+
+    <a class="card" href="./tang-star-map/" data-check>
+      <div class="head">
+        <span class="ico" style="background:#1e3a5f">✨</span>
+        <span><b>長安星圖</b><small>HD-2D</small></span>
+        <span class="pill">實驗</span>
+      </div>
+      <p class="desc">唐風星圖，2.5D 固定視角重製版。</p>
+      <div class="go">觀星 →</div>
+    </a>
+
+    <a class="card" href="./gear-and-spell/" data-check>
+      <div class="head">
+        <span class="ico" style="background:#57534e">⚙️</span>
+        <span><b>齒輪與咒文 · 霧都騎士</b><small>3D 原型</small></span>
+        <span class="pill">實驗</span>
+      </div>
+      <p class="desc">蒸汽霧都裡的騎士，齒輪與咒文並行。</p>
+      <div class="go">進霧都 →</div>
+    </a>
+  </div>
+
+  <footer>
+    原始碼與知識庫：<a href="https://github.com/ccc333bbb/game-dev-lab">ccc333bbb/game-dev-lab</a><br>
+    本站由 GitHub Actions 在每次合併後自動部署；各遊戲存檔存在你自己的瀏覽器裡。
+  </footer>
+</div>
+<script>
+  // 連結還沒部署（404）的卡自動降為「待上架」，檔案上站後不用改本頁就會亮。
+  // 只在 http(s) 下檢查；本機 file:// 預覽維持可點。
+  if (location.protocol.startsWith('http')) {
+    document.querySelectorAll('a.card[data-check]').forEach(async (card) => {
+      try {
+        const res = await fetch(card.getAttribute('href'), { method: 'HEAD' });
+        if (res.status === 404) {
+          card.classList.add('off');
+          card.removeAttribute('href');
+          const pill = card.querySelector('.pill');
+          pill.textContent = '待上架';
+          pill.className = 'pill soon';
+          card.querySelector('.go').textContent = '還沒進這個站，推上來後自動開放';
+        }
+      } catch (e) { /* 網路異常不誤殺連結 */ }
+    });
+  }
+</script>
+</body>
+</html>
