@@ -93,14 +93,14 @@ export class Director {
     if (this.fresh) { this.fresh = false; this.gfx.compile(); }
   }
   private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz); if (!on || sp < 0.5) { this.stepPh = 0.35; return; } this.stepPh += dt * (sp > 2.6 ? sp / 1.55 : sp / 0.72); if (this.stepPh >= 1) { this.stepPh -= 1; const run = sp > 2.6; this.onStep?.(surface, run); if (run && U.uWet.value < 0.4 && !this.view!.indoor) this.vfx.dust(d.x - d.vx * 0.05, d.z - d.vz * 0.05, 2, 0.4, 0.26); else if (U.uWet.value >= 0.4) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.vfx.parts.emit(4, d.x, this.view!.space.height(d.x, d.z) + 0.04, d.z, Math.cos(a) * 0.9, 1.3, Math.sin(a) * 0.9, 0.3, 0.05, [0.7, 0.8, 0.85], 0.7, 9); } } }
-  /** 流光的殘影與風痕：每走一段路留一個影子，人停下時劍光才追上來。 */
+  /** 流光的劍鋒始終在前，每走一段路留一個淡影。 */
   private rushOf(a: Actor, h: Human, x: number, y: number, z: number, face: number) {
     const on = a.state === 'attack' && a.move?.vfx === 'wind', fx = Math.sin(face), fz = Math.cos(face), R = this.rush; if (!on && !R.on) { R.done = false; return; } if (R.done) return;
-    if (!R.on) { R.on = true; R.next = 0.45; /* 人離開原位才留影，免得疊在自己身上 */ R.x = x; R.z = z; } const d = Math.hypot(x - R.x, z - R.z); this.vfx.dash(x, y, z, fx, fz); if (d >= R.next) { R.next = d + 1.5; this.vfx.ghosts.snap(h.body, WIND_C, 0.80, 0.40 + d * 0.04); }
+    if (!R.on) { R.on = true; R.next = 0.45; /* 人離開原位才留影，免得疊在自己身上 */ R.x = x; R.z = z; } const d = Math.hypot(x - R.x, z - R.z); this.vfx.dash(x, y, z, fx, fz); if (d >= R.next) { R.next = d + 1.5; this.vfx.ghosts.snap(h.body, WIND_C, 0.38, 0.18 + d * 0.014); }
     if (!on || a.t > a.startup + a.move!.active) { R.on = false; R.done = on; this.vfx.arrive(x, z, fx, fz); }
   }
   private rush = { on: false, done: false, next: 0, x: 0, z: 0 };
-  private trailOf(id: string, a: Actor, h: Human) { const m = a.move, on = a.state === 'attack' && !!m && a.t > a.startup - 3 && a.t <= a.startup + m.active + 2; const key = m?.vfx ?? 'slash', tr = TRAILS[key] ?? TRAILS.slash!; if (!on && !this.vfx.trails.has(id)) return; if (h.sword || h.bladeLen) this.vfx.trail(id, h.swordBase, h.swordTip, PIV.copy(h.body.root.position).setY(h.body.root.position.y + 1.15), on && !['kick', 'bow', 'cast_ground'].includes(m!.anim), tr[0], tr[1]); }
+  private trailOf(id: string, a: Actor, h: Human) { const m = a.move, on = a.state === 'attack' && !!m && a.t > a.startup - 3 && a.t <= a.startup + m.active + 2; const key = m?.vfx ?? 'slash', tr = TRAILS[key] ?? TRAILS.slash!; if (!on && !this.vfx.trails.has(id)) return; if (h.sword || h.bladeLen) this.vfx.trail(id, h.swordBase, h.swordTip, PIV.copy(h.body.root.position).setY(h.body.root.position.y + 1.15), on && !['kick', 'bow', 'cast_ground'].includes(m!.anim), tr[0], tr[1], id === 'player' ? a.face : undefined); }
   // ---------- 敵人 ----------
   private makeFoe(a: Actor): FoeView | null {
     const kind = FOE_MODEL[a.kind], model = a.kind; if (kind === 'none' || !kind) return { h: null, fade: 1, dead: 0, px: 0, pz: 0 }; const g = this.chars.have(model); if (!g) { this.want(model); return null; } let h: Human | Beast; if (kind === 'beast') h = new Beast(this.chars, model, g, this.gfx.tier === 'high' ? 14 : this.gfx.tier === 'mid' ? 9 : 5); else { h = new Human(this.chars, model, g); armFoe(h, a.kind, SWORD_BY_FOE[a.kind]); } this.gfx.scene.add(h.body.root); return { h, fade: 0, dead: 0, px: 0, pz: 0 };

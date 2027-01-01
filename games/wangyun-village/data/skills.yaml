@@ -5,7 +5,7 @@ liuguang:
   mp: 10
   cooldown: 5
   role: 近身位移：穿過敵陣，全程不受傷
-  desc: 師父教的第一式。人先到，劍光後到。
+  desc: 師父教的第一式。劍光開路，人隨鋒走。
   ranks:
     - { desc: 冷卻縮短 1.5 秒, cost: 1, mods: { cooldown: -1.5 } }
     - { desc: 穿身後三秒內下一擊必定會心, cost: 2, mods: { crit_after: 3 } }
