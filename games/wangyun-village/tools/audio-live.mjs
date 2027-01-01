@@ -21,8 +21,9 @@ try {
   await page.evaluate(() => window.__wy.manual(true));
   assert.equal(await page.evaluate(() => !!window.meter), false);
   await page.touchscreen.tap(430, 50);
-  const running = () => page.waitForFunction(() => window.meter?.context.state === 'running', null, { timeout: 5000 });
-  await running();
+  // 軟體算圖時一格可能等很久，音訊狀態獨立於畫面更新。
+  const waitForState = state => page.waitForFunction(s => window.meter?.context.state === s, state, { polling: 40, timeout: 5000 });
+  await waitForState('running');
   const measure = async (name, master, music, sfx, hit = false) => {
     const peak = await page.evaluate(async ({ master, music, sfx, hit }) => {
       const w = window.__wy, a = w.audio;
@@ -47,9 +48,9 @@ try {
   };
   assert.ok(await measure('觸控開聲・標題配樂', 0.8, 0.6, 0) > 0.001);
   await page.evaluate(() => window.__wy.audio.suspend(true));
-  await page.waitForFunction(() => window.meter.context.state === 'suspended');
+  await waitForState('suspended');
   await page.keyboard.press('ArrowDown');
-  await running();
+  await waitForState('running');
   assert.ok(await measure('鍵盤恢復・風聲', 0.8, 0, 0.8) > 0.001);
   assert.ok(await measure('重劈命中', 0.8, 0, 0.8, true) > 0.1);
   assert.ok(await measure('總音量關閉仍出招', 0, 0.6, 0.8, true) < 0.0001);
