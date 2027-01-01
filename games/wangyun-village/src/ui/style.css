@@ -117,6 +117,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .toasts:has(.warn) { z-index: 50; pointer-events: none; }
 /* 直握把地名移出右上角，商店多留一列。 */
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
-  .t-on .banner { top: 31%; }
+  .t-on .banner { top: 26%; }
+  .t-on .banner b { font-size: min(4.4rem, 11vw); letter-spacing: .24em; margin-right: -.24em; }
+  .t-on .banner span { font-size: 1.65rem; letter-spacing: .12em; }
   .shop { top: 5vh; bottom: 4vh; }
 }

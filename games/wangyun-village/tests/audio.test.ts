@@ -1,6 +1,7 @@
 // 配樂排程：沒有聲音可聽，改查「每個音都在響之前就接好」與「每格接幾個」。假的音訊環境只記下誰在什麼時候被叫起來。
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GameAudio } from '../src/audio.ts';
+import { DATA } from './helpers.ts';
 import { DEFAULTS } from '../src/save.ts';
 
 const real = (globalThis as { AudioContext?: unknown }).AudioContext; let now = 0, starts: number[] = [], strings = 0;
@@ -78,4 +79,57 @@ describe('第一次手勢與中斷恢復', () => {
       expect(starts.length).toBeGreaterThan(0);
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
+});
+
+it('翻頁、關聲或離開對話後才解完的上一句不會出聲', async () => {
+  let finish!: (b: unknown) => void;
+  class Late extends Fake {
+    decodeAudioData() { return new Promise(resolve => { finish = resolve; }); }
+  }
+  vi.stubGlobal('AudioContext', Late);
+  const load = vi.fn(async () => new Response(new Uint8Array([1])));
+  vi.stubGlobal('fetch', load);
+  try {
+    const a = new GameAudio();
+    a.volumes(DEFAULTS); a.unlock(); starts = [];
+    a.voice('gu', '（轉身）');
+    expect(load).not.toHaveBeenCalled();
+    a.voice('gu', '慢走。', true);
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    const bark = finish;
+    a.stopBark(); // 閒話逾時或進入戰鬥
+    bark({}); await Promise.resolve();
+    expect(starts).toHaveLength(0);
+    a.voice('gu', '你來了。');
+    await vi.waitFor(() => expect(finish).not.toBe(bark));
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    const late = finish;
+    a.voice('lu', '拔劍。');
+    await vi.waitFor(() => expect(finish).not.toBe(late));
+    late({}); await Promise.resolve();
+    expect(starts).toHaveLength(0);
+    a.stopBark(); // 不應取消正式對話
+    finish({}); await Promise.resolve();
+    expect(starts).toHaveLength(1);
+    const played = finish;
+    a.voice('lu', '且慢。');
+    await vi.waitFor(() => expect(finish).not.toBe(played));
+    a.volumes({ ...DEFAULTS, speech: false });
+    finish({}); await Promise.resolve();
+    a.voice('gu', '不妨。');
+    expect(starts).toHaveLength(1);
+    expect(load).toHaveBeenCalledTimes(4);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('開場只聞彈劍，晴有木杵兩下，守有劍鞘兩下，同守兩人搶答四下', () => {
+  const a = new GameAudio();
+  a.volumes(DEFAULTS); a.unlock();
+  for (const [end, cue, taps] of [['opening', 'call', 0], ['broken', 'wood', 2], ['guard', 'reply', 2], ['oath', 'both', 4]] as const) {
+    expect(DATA.endings[end]!.pages.filter(p => p.cue).map(p => p.cue)).toEqual([cue]);
+    now += 3; starts = [];
+    a.swordCall(cue);
+    expect(starts.some(t => t < .05)).toBe(true);
+    expect(new Set(starts.filter(t => t > .5)).size).toBe(taps);
+  }
 });

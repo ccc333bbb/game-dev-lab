@@ -16,7 +16,7 @@ try {
       return connect.call(this, to, ...args);
     };
   });
-  await page.goto(srv.url + '/?test&tier=low');
+  await page.goto(srv.url + '/?test&manual&tier=low');
   await page.waitForFunction(() => window.__wy?.game.mode === 'title');
   await page.evaluate(() => window.__wy.manual(true));
   assert.equal(await page.evaluate(() => !!window.meter), false);
@@ -55,6 +55,45 @@ try {
   assert.ok(await measure('重劈命中', 0.8, 0, 0.8, true) > 0.1);
   assert.ok(await measure('總音量關閉仍出招', 0, 0.6, 0.8, true) < 0.0001);
   assert.ok(await measure('配樂、音效分別關閉', 0.8, 0, 0, true) < 0.0001);
+  // 設定與手冊走實際觸控入口，按下試聽時不得強制修改舊音量。
+  await page.evaluate(() => window.__wy.audio.volumes({ ...window.__wy.game.opt, music: 0 }));
+  await page.locator('.title button').filter({ hasText: /設\s*定/ }).tap();
+  const ring = page.getByRole('button', { name: '試聽' });
+  await ring.tap();
+  const peak = () => page.evaluate(() => {
+    const buf = new Float32Array(window.meter.fftSize);
+    window.meter.getFloatTimeDomainData(buf);
+    return Math.max(...buf.map(Math.abs));
+  });
+  await page.waitForTimeout(100);
+  const bell = await peak();
+  console.log('設定試聽', bell.toFixed(5));
+  assert.ok(bell > .01);
+  await page.getByRole('button', { name: '遊戲手冊' }).tap();
+  await page.getByText('一　找店', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '交手', exact: true }).tap();
+  await page.getByText('紅圈只能閃', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__wy.step(.04, 1, false));
+  await ring.waitFor();
+  assert.ok(await page.evaluate(() => document.fonts.check('16px "Wangyun Song"', '望雲村')));
+  await page.evaluate(() => {
+    const w = window.__wy;
+    w.audio.voice('innkeeper', w.game.data.dialogues.innkeeper.nodes.welcome.lines[0]);
+  });
+  await page.waitForFunction(() => window.__wy.audio.speech?.buffer?.duration > 1, null, { timeout: 10000 });
+  let voice = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(50);
+    voice = Math.max(voice, await peak());
+  }
+  console.log('掌櫃第一句', voice.toFixed(5));
+  assert.ok(voice > .05);
+  assert.ok(await page.evaluate(() => {
+    const w = window.__wy;
+    w.audio.volumes({ ...w.game.opt, speech: false });
+    return !w.audio.speech;
+  }));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

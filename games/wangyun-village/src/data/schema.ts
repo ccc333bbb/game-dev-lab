@@ -236,7 +236,7 @@ export type Figure = z.infer<typeof Figure>;
 /** 只在這一頁出現的道具；kite 會飛（go 是速度）。 */
 export const StageProp = z.strictObject({ k: z.string(), x: z.number(), z: z.number(), y: z.number().optional(), rot: z.number().optional(), s: z.number().optional(), t: z.string().optional(), go: z.tuple([z.number(), z.number()]).optional() });
 export type StageProp = z.infer<typeof StageProp>;
-export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), when: Condition.optional(), text: z.string().min(1), cast: z.array(Figure).optional(), props: z.array(StageProp).optional(), clear: z.boolean().optional(), broken: z.boolean().optional() })) });
+export const Ending = z.strictObject({ name: z.string(), pages: z.array(z.strictObject({ scene: z.string(), cue: z.enum(['call', 'wood', 'reply', 'both']).optional(), when: Condition.optional(), text: z.string().min(1), cast: z.array(Figure).optional(), props: z.array(StageProp).optional(), clear: z.boolean().optional(), broken: z.boolean().optional() })) });
 export type Ending = z.infer<typeof Ending>;
 
 // ---------- 區域 ----------

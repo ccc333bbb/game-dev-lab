@@ -1,9 +1,10 @@
-// 聲音：全部以 WebAudio 即時合成——撥弦（Karplus–Strong）、洞簫、磬、鼓、風雨鳥蟲、刀劍與腳步。
+// 配樂與音效以 WebAudio 即時合成——撥弦（Karplus–Strong）、洞簫、磬、鼓、風雨鳥蟲、刀劍與腳步。
 // 配樂依場景與戰況分層，切換時交叉淡化；節拍以排程器提前寫入，不受掉幀影響。
 import type * as THREE from 'three';
 import { type Beat, BEATS, gradeOf } from './feel.ts';
 import type { Options } from './save.ts';
 import type { Battle, BattleEvent } from './sim/battle.ts';
+import { spoken } from './spoken.ts';
 import { riverC } from './sim/terrain.ts';
 
 type Note = [deg: number | null, beats: number, vel?: number];
@@ -63,6 +64,7 @@ export class GameAudio {
         if (session && this.opt?.master) session.type = 'playback';
       } catch { /* 瀏覽器未開放切換音訊類別 */ }
       try {
+        this.stopVoice();
         this.cur = null;
         this.due = [];
         this.tick_ = this.lowEnd = 0;
@@ -102,7 +104,7 @@ export class GameAudio {
     else this.resume();
   }
   volumes(o: Options, initial = false) {
-    this.opt = o; if (!this.c) return;
+    this.opt = o; if (!o.master || !o.sfx || !o.speech) this.stopVoice(); if (!this.c) return;
     const set = (node: GainNode, v: number) => {
       if (initial) node.gain.value = v;
       else node.gain.setTargetAtTime(v, this.c!.currentTime, 0.035);
@@ -112,7 +114,7 @@ export class GameAudio {
   }
   /** 配樂與環境音退到一半（−6 dB），刀劍聲不變；s 秒後慢慢回來。 */
   duck(s: number) { if (!this.c) return; const t = this.c.currentTime, g = this.low.gain; this.lowEnd = Math.max(this.lowEnd, t + s); g.cancelScheduledValues(t); g.setTargetAtTime(0.5, t, 0.035); g.setTargetAtTime(1, this.lowEnd, 0.22); }
-  scene(music: string, ambience: string, kind: string) { this.zoneTheme = music; this.ambience = ambience; this.kind = kind; if (kind === 'interior' && this.c) this.hold = 0; }
+  scene(music: string, ambience: string, kind: string) { this.stopVoice(); this.zoneTheme = music; this.ambience = ambience; this.kind = kind; if (kind === 'interior' && this.c) this.hold = 0; }
   // ---------- 樂器 ----------
   private string(m: number, bright: number): Pluck { const k = `${m}|${bright}`; let s = this.ks.get(k); if (!s) this.ks.set(k, (s = new Pluck(this.c!, m, bright))); return s; }
   /** 眼下這首、和隨時會換上的那首（入夜、開打、頭目），趁空檔每格先算一小段弦音。 */
@@ -179,7 +181,63 @@ export class GameAudio {
   // ---------- 音效 ----------
   private ready(k: string, gap: number) { if (!this.c || this.c.state !== 'running') return 0; const t = this.c.currentTime + 0.003; if (t - (this.last[k] ?? -9) < gap) return 0; this.last[k] = t; return t; }
   step(surface: string, run: boolean) { const t = this.ready('step', 0.12); if (!t) return; const v = (run ? 0.22 : 0.14) * (0.8 + Math.random() * 0.4), r = 0.9 + Math.random() * 0.2; if (this.env.rain > 0.4 && surface !== 'wood') this.burst(t, 1900 * r, 0.8, 0.12, v * 0.8, this.sfx, 'bandpass', 700); if (surface === 'wood') { this.tone(t, 128 * r, 0.09, v * 1.5, this.sfx, { f2: 78 }); this.burst(t, 520 * r, 1.4, 0.075, v * 1.25, this.sfx); } else if (surface === 'stone') { this.burst(t, 2300 * r, 1.3, 0.055, v * 0.94, this.sfx); this.tone(t, 160 * r, 0.05, v, this.sfx, { f2: 90 }); } else if (surface === 'grass') { this.burst(t, 3100 * r, 0.6, 0.135, v * 0.72, this.sfx, 'bandpass', 1700, 0.02); this.tone(t, 92 * r, 0.06, v * 0.8, this.sfx, { f2: 60 }); } else { this.burst(t, 950 * r, 0.8, 0.075, v, this.sfx, 'bandpass', 420); this.tone(t, 95 * r, 0.06, v, this.sfx, { f2: 58 }); } }
-  voice(who: string) { const t = this.ready('voice', 0.1); if (!t) return; const base: Record<string, number> = { douzi: 420, shiliu: 330, girl: 350, wang: 240, water: 270, lu: 300, smith: 110, farmer: 130, shigan: 98, gu: 118, player: 165, zaopo: 222, shitou: 104 }; const f = base[who] ?? 150; for (let i = 0; i < 3; i++) this.tone(t + i * 0.075, f * (0.94 + Math.random() * 0.16), 0.06, 0.022, this.sfx, { type: 'triangle', atk: 0.012 }); }
+  private request?: AbortController;
+  private speech?: AudioBufferSourceNode;
+  private barking = false;
+  stopBark() { if (this.barking) this.stopVoice(); }
+  stopVoice() {
+    this.barking = false;
+    this.request?.abort();
+    this.request = undefined;
+    this.speech?.stop();
+    this.speech = undefined;
+  }
+  /** 只串流當前一句。即使翻頁發生在解碼中，上一句也不能追上來播放。 */
+  voice(id: string | null, line: string, bark = false) {
+    this.stopVoice();
+    const c = this.c, part = id && spoken(id, line);
+    if (!part || !c || !this.playing || !this.opt?.speech || !this.opt.sfx || !this.opt.master) return;
+    this.barking = bark;
+    const request = this.request = new AbortController();
+    const { signal } = request;
+    const load = async () => {
+      const res = await fetch(import.meta.env.BASE_URL + 'assets/voice/' + part.file, { signal });
+      if (!res.ok || signal.aborted) return;
+      const buf = await c.decodeAudioData(await res.arrayBuffer());
+      if (signal.aborted || c !== this.c || !this.playing) return;
+      const src = this.speech = c.createBufferSource(), gain = c.createGain();
+      src.buffer = buf;
+      gain.gain.value = bark ? .72 : 1.45;
+      src.connect(gain).connect(this.sfx);
+      src.onended = () => { if (this.speech === src) this.speech = undefined; };
+      src.start();
+    };
+    void load().catch(() => { /* 缺檔或離線時保留字幕與手動翻頁。 */ });
+  }
+  /** 彈劍問安。木杵、劍鞘、兩人搶答分別對應三個結局。 */
+  swordCall(cue: 'call' | 'wood' | 'reply' | 'both') {
+    const t = this.ready('swordCall', .2);
+    if (!t) return;
+    this.metal(t, 716, 1.35, .12, this.sfx, .22);
+    if (cue === 'call') return;
+    const wood = cue === 'wood';
+    const tap = (dt: number, f: number) => {
+      this.burst(t + dt, wood ? 970 : 1720, 1.2, .052, .17, this.sfx);
+      this.tone(t + dt, f, .13, .17, this.sfx, { f2: f * .7, wet: .12 });
+    };
+    for (const time of [.78, 1.14]) {
+      tap(time, wood ? 236 : 381);
+      if (cue === 'both') tap(time + .14, 485);
+    }
+  }
+  testSound() {
+    this.unlock();
+    const c = this.c;
+    if (!c) return;
+    const ring = () => { if (this.c === c && this.playing) this.metal(c.currentTime + .01, 587, 1.6, .24, this.sfx, .14); };
+    if (this.playing) ring();
+    else void c.resume().then(ring, () => this.blocked());
+  }
   ui(k: string) {
     const t = this.ready('ui' + k, 0.03); if (!t) return; const S = this.sfx; switch (k) {
       case 'tick': this.burst(t, 2600, 3, 0.02, 0.05, S); break; case 'page': this.burst(t, 2600, 0.5, 0.11, 0.07, S, 'bandpass', 5200, 0.03); break; case 'choose': this.tone(t, 160, 0.12, 0.14, S, { f2: 90 }); this.burst(t, 900, 1, 0.05, 0.12, S); break; case 'open': this.burst(t, 1400, 0.5, 0.22, 0.10, S, 'bandpass', 4200, 0.06); this.pluck(t, 57, 0.10, S); break; case 'close': this.burst(t, 3800, 0.5, 0.16, 0.08, S, 'bandpass', 1200, 0.03); break; case 'pickup': case 'item': this.pluck(t, 74, 0.16, S, { bright: 0.6 }); this.pluck(t + 0.08, 78, 0.13, S, { bright: 0.6 }); break; case 'coin': for (let i = 0; i < 3; i++) this.metal(t + i * 0.05, 2300 + i * 180, 0.16, 0.035, S, 0.1); break; case 'equip': this.burst(t, 700, 0.7, 0.16, 0.12, S, 'bandpass', 2200, 0.03); this.metal(t + 0.05, 1500, 0.22, 0.02, S, 0.15); break; case 'drink': for (let i = 0; i < 3; i++) this.tone(t + i * 0.15, 260 + i * 40, 0.09, 0.09, S, { f2: 480 + i * 40 }); break; case 'forge': for (let i = 0; i < 3; i++) { this.metal(t + i * 0.34, 760, 0.7, 0.10, S, 0.5); this.burst(t + i * 0.34, 3000, 1, 0.04, 0.16, S); } this.burst(t + 1.15, 3500, 0.4, 1.1, 0.10, S, 'highpass', 1500, 0.05); break; case 'door': this.tone(t, 118, 0.22, 0.10, S, { type: 'sawtooth', f2: 86, atk: 0.05 }); this.burst(t + 0.2, 300, 1, 0.09, 0.22, S); break; case 'deny': this.tone(t, 196, 0.07, 0.16, S, { type: 'triangle', f2: 150 }); this.tone(t + 0.085, 165, 0.09, 0.14, S, { type: 'triangle', f2: 122 }); break; case 'ready': this.pluck(t, 81, 0.09, S, { bright: 0.5 }); this.metal(t + 0.02, 1760, 0.35, 0.012, S, 0.5); break; case 'locked': for (const q of [0, 0.13]) this.burst(t + q, 380, 2, 0.06, 0.2, S); break; case 'lock': this.metal(t, 1900, 0.18, 0.03, S, 0.1); break;

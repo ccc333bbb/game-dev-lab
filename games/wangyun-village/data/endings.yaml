@@ -11,14 +11,14 @@ broken:
       text: 你把劍交給陸聽雪，自己托住她的手。望雲劍斷時，只有輕輕一聲。
     - { scene: mountains, clear: true, text: 第二天早上，望雲村的人推開窗，頭一回看清山的樣子。 }
     - { scene: tea, clear: true, cast: [{ who: farmer, at: [-3.2, 29.0], face: 0.4, act: pick }], text: 茶樹還綠著，只是再也沒有那股味道。老農在壟邊看了半天，說明年改種桑。 }
-    - { scene: brook, clear: true, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], text: 顧長亭照例彈了一聲劍。溪邊有人洗衣，木杵落在青石上。篤。篤。 }
+    - { scene: brook, clear: true, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], cue: wood, text: 顧長亭照例彈了一聲劍。溪邊有人洗衣，木杵落在青石上。篤。篤。 }
     - { scene: yard, clear: true, when: { quest: herb, stage: cured }, cast: [{ who: wang, at: [-16.0, 8.9], face: 0.5, act: sort }, { who: douzi, at: [-15.0, 5.6], face: -1.3, go: [-1.5, 0.5] }], text: 王大娘不咳了。她把霧裡穿過的衣裳都洗了一遍，晾滿了整個院子。 }
     - { scene: gate, clear: true, cast: [{ who: lu, at: [28.4, 0.1], face: 1.571, go: [0.85, 0] }, { who: peddler, at: [30.0, -1.0], face: 1.571, go: [0.85, 0] }], text: 唐七往北走鏢，請了個新鏢頭。僱她只花了三罈酒。她說要先回來還一筆舊帳。 }
 guard:
   name: 守
   pages:
     - { scene: altar_sit, props: [{ k: stone_stool_s, x: -0.2, z: -11.2, rot: 0.3, s: 0.8 }], cast: [{ who: hero, at: [-0.2, -11.2], face: 2.9, act: sit }, { who: lu, at: [-2.1, -11.9], face: 2.4, act: calm }], text: 陸聽雪把守劍的口訣說了兩遍。第三遍，她說的是人名。 }
-    - { scene: gate, cast: [{ who: lu, at: [28.2, -0.2], face: 1.571, go: [0.6, 0] }], text: 到了村口，陸聽雪忽然轉身，彈劍一聲。山上即刻回了兩聲。 }
+    - { scene: gate, cast: [{ who: lu, at: [28.2, -0.2], face: 1.571, go: [0.6, 0] }], cue: reply, text: 到了村口，陸聽雪忽然轉身，彈劍一聲。山上即刻回了兩聲。 }
     - { scene: bridge_high, cast: [], text: 此後每天二更，橋上問，山上答。問的人從不遲。答的人，漸漸要想一想。 }
     - { scene: post, props: [{ k: gift, x: 2.05, z: 57.95, rot: 0.3 }, { k: kite, x: 2.75, z: 57.85, y: 0.42, rot: -0.35, s: 0.85 }], cast: [{ who: girl, at: [1.0, 55.0], face: 2.9, go: [-0.12, -0.55] }, { who: douzi, at: [1.75, 55.6], face: 2.9, go: [-0.12, -0.55] }], text: 每月初一，有人把一包茶、兩個饅頭放在山道口的路牌下。有時候，還有一隻紙鳶。 }
     - { scene: steps, cast: [{ who: hero, at: [-2.7, -12.3], face: 1.0, act: sit }], text: 第三年春天，你發現自己想了很久，才想起掌櫃姓什麼。 }
@@ -30,7 +30,7 @@ oath:
     - { scene: table, cast: [{ who: innkeeper, at: [-4.25, 0.98], face: 0.12, act: wipe }], text: 三個人回客棧要酒。許掌櫃擺了四隻杯子，往空位上一揖。「姓沈的，你還欠我三罈。」 }
     - { scene: tea_send, cast: [{ who: farmer, at: [-4.6, 28.9], face: -1.0, act: pick }, { who: girl, at: [-7.4, 28.2], face: 0.9, act: pick }], text: 老農頭一斤新茶，山上留了半斤。剩下半斤，唐七挑過山梁，捎給石匠村。 }
     - { scene: chase, when: { quest: herb, stage: cured }, cast: [{ who: wang, at: [0.4, 2.2], face: -1.9, act: talk }, { who: douzi, at: [-0.9, 1.7], face: -2.0, go: [-1.7, -0.8] }], text: 王大娘不咳了。她開始攔著小豆子，不許她天天往山上跑。攔不住。 }
-    - { scene: brook, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], text: 後來顧長亭彈劍，山上回了四聲。兩人同時搶著答，誰也不肯讓誰。 }
+    - { scene: brook, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], cue: both, text: 後來顧長亭彈劍，山上回了四聲。兩人同時搶著答，誰也不肯讓誰。 }
     - { scene: tablets, cast: [{ who: lu, at: [-1.15, -2.3], face: 2.75, act: calm }], text: 有人問陸聽雪，第三塊牌位該填誰的名字。她把筆遞回去。「都還活著，忙什麼？」 }
 common:
   name: 眾人
@@ -65,7 +65,7 @@ common:
 opening:
   name: 望雲
   pages:
-    - { scene: black, text: 師父臨終那夜，屈指彈了彈劍脊。 }
+    - { scene: black, cue: call, text: 師父臨終那夜，屈指彈了彈劍脊。 }
     - { scene: black, text: 他一生出劍，從不等人還招。那一聲，卻從二更等到五更。 }
     - { scene: trail, cast: [], text: 天快亮時，他把半截劍穗塞給我。「雲歸，望雲村若再起劍聲，替我去看一眼。」 }
     - { scene: overview, text: 「師父，那邊欠你什麼？」他笑了。「算起來，還是我欠得多。」 }
