@@ -177,9 +177,13 @@ export const Quest = z.strictObject({
 export type Quest = z.infer<typeof Quest>;
 
 // ---------- 對話 ----------
+export const DialogueCue = z.enum(['call', 'gust', 'return', 'strike', 'echo', 'reply']);
+export type DialogueCue = z.infer<typeof DialogueCue>;
 export const DialogueNode = z.strictObject({
   speaker: z.string().optional(),          // 省略 = 對話者；'—' = 旁白
   lines: z.array(z.string()).min(1),
+  // 第一句索引為 0。聲音和字幕一起翻頁，不靠推算玩家閱讀速度。
+  cues: z.array(DialogueCue.nullable()).optional(),
   back: z.boolean().optional(),            // 開頭的旁白說完、真的開口之前，人不轉過來
   onEnter: z.array(Effect).optional(),
   options: z.array(z.strictObject({
@@ -191,7 +195,7 @@ export const DialogueNode = z.strictObject({
     ink: z.enum(['red', 'plain']).optional(), // 朱筆＝有後果的選擇
   })).optional(),
   next: id.optional(),
-});
+}).refine(n => !n.cues || n.cues.length <= n.lines.length, '音效標到台詞之外');
 export type DialogueNode = z.infer<typeof DialogueNode>;
 export const DialogueFile = z.strictObject({
   entries: z.array(z.strictObject({ when: Condition.optional(), node: id })).min(1), // 由上往下第一個成立者

@@ -2,5 +2,5 @@ entries:
   - { when: { quest: main, stage: complete }, node: after }
   - { node: slide }
 nodes:
-  slide: { speaker: —, lines: [ 官道塌了一段，土石把路堵死了。土還是濕的。, 走過來的時候，這裡還好好的。……也好，本來就不打算現在回頭。 ] }
+  slide: { speaker: —, lines: [ 官道塌了一段，土石把路堵死了。土還是濕的。, 路上只有你一行腳印。從塌口到牌坊，那提燈的人走在哪裡？ ] }
   after: { speaker: —, lines: [ 有人清過土石，堆了一排籮筐。再過幾天，就能走車了。 ] }

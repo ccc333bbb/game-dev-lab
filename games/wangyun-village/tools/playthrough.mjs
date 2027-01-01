@@ -1,5 +1,6 @@
 // 自動通關：只用鍵盤、觸控或手把輸入，從標題走到結局。鍵盤與觸控走瀏覽器的真實事件；手把沒有自動化介面，改以替身填 navigator.getGamepads()。
 //   npm run build && npm run play -- [--touch | --pad] [--portrait] [--ending broken|guard|oath] [--sides] [--shots 目錄]
+//   --lamp 走村口告示、枕下酒帳、夜橋護燈的文比路線，仍需通關並核對重播
 //   --portrait 直拿手機（390×844，一律觸控）
 //   --sides 連支線一起跑（試劍、雲霧茶、石匠村兩條）；--from mason 只跑石匠村、--from arena 只跑劍塚，除錯用，不算通關
 // 時間以固定步長快轉（容器沒有顯示卡），輸入事件與玩家相同；最後驗證存檔、讀檔與命令重播，並查動作當下有沒有現編著色器（shaders.js）。
@@ -95,7 +96,19 @@ try {
   if (sides) { await npc('achui', ['看看我', '試試'], 'village'); await travel('village'); const d = await ev(() => { const f = window.__wy.game.battle.foes.find(q => q.def?.brain === 'dummy'); return [f.x, f.z]; }); await go(d[0], d[1], 1.35); const face = async () => { const r = await ev(([x, z]) => window.__bot.nav(x, z, 0.2), d); await walk(r.dir); await step(2); await walk(null); }; await face(); for (let i = 0; i < 40 && (await state()).quests.trial === 'active'; i++) { if (i % 9 === 0) await face(); await act(i % 9 === 7 ? 'heavy' : i % 9 === 8 ? 'skill' : 'light'); await step(i % 9 >= 6 ? 26 : 9); } await quest('trial', 'report'); await npc('achui', ['以舊換新']); await quest('trial', 'forged'); }
   if (sides) { await npc('innkeeper', ['店裡缺', '我去弄']); await npc('peddler', ['擔子'], 'village'); await snap('shop'); await press('.shop .row:has-text("雲霧茶")'); await press('.shop .btn.red'); await closeMenu(); await npc('innkeeper', ['貨郎的'], 'inn1'); await quest('tea', 'bought'); }
   await npc('water', ['霧'], 'village'); await npc('chess', ['霧'], 'village'); await npc('farmer', ['霧'], 'village'); await quest('main', 'night');
-  await look('bed', ['歇到入夜'], 'inn2'); await settle(20000); await npc('gu', ['解下', '請'], 'village'); await step(10); await snap('duel'); await combat(); for (let i = 0; i < 60 && (await state()).mode !== 'talk'; i++) await step(6); await talk(['請前輩'], 'gu').catch(async e => { if (!/沒用到/.test(e.message)) throw e; }); await quest('main', 'climb'); say('橋上比試結束');
+  if (has('lamp')) await look('notice', [], 'village');
+  await look('bed', ['歇到入夜'], 'inn2'); await settle(20000);
+  if (has('lamp')) {
+    await npc('gu', ['解下', '收劍護燈', '順水送他'], 'village');
+    await quest('main', 'climb');
+    if (!await ev(() => {
+      const { vars, skills } = window.__wy.game.core.state;
+      return vars.npc.gu_result === 'lamp' && !vars.global.gu_duel && !!skills.tingxi;
+    })) throw new Error('護燈未成功，或仍然觸發比試');
+    say('橋上收劍護燈，習得聽溪');
+  } else {
+    await npc('gu', ['解下', '請'], 'village'); await step(10); await snap('duel'); await combat(); for (let i = 0; i < 60 && (await state()).mode !== 'talk'; i++) await step(6); await talk(['請前輩'], 'gu').catch(async e => { if (!/沒用到/.test(e.message)) throw e; }); await quest('main', 'climb'); say('橋上比試結束');
+  }
   // 學了新的一式：一路換過去，學過的每一式都輪到，再回到原來那一式。觸控的「換」要在學到那一刻就出現
   await step(5); { const cur = () => ev(() => window.__wy.game.core.state.activeSkill), swap = async k => { if (touch) { const b = await page.locator('.tb[aria-label=right]').boundingBox(); if (!b || b.width < 8) throw new Error('學了第二式，「換」沒有出現'); await poke(b.x + b.width / 2, b.y + b.height / 2); } else if (joy) await btn('right'); else await page.keyboard.press(k); await step(2); return cur(); }; const own = await ev(() => Object.keys(window.__wy.game.data.skills).map((k, i) => [k, i + 1]).filter(([k]) => window.__wy.game.core.state.skills[k])), a = await cur(), seen = [a], at = own.findIndex(o => o[0] === a); for (let i = 1; i <= own.length; i++) seen.push(await swap('Digit' + own[(at + i) % own.length][1])); if (own.length < 2 || new Set(seen).size !== own.length || seen.at(-1) !== a) throw new Error(`換劍意不對：學過 ${own.length} 式，輪到 ${seen}`); say(`劍意輪換一圈：${own.length} 式`); }
   // 存檔 → 往前走 → 讀回來

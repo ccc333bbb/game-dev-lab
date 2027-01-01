@@ -3,10 +3,12 @@ entries:
   - { node: read }
 nodes:
   first:
+    cues: [null, null, strike, echo]
     speaker: —
     lines:
       - 斷劍碑。斷劍下陷著兩個淺窩，寬窄恰好容得劍鞘的銅包頭。
       - 三個名字：沈孤鴻，顧長亭。第三個被人磨掉了，磨得很用力。
       - 你以鞘叩石兩下。第二下未歇，雲中雷響，照出斷口的劍訣：「驚蟄叩關」。
+      - 你在劍譜上寫下「叩碑引雷」。收筆時，碑裡也敲了兩下。
     onEnter: [ { learn_skill: jingzhe }, { quest_stage: [main, tomb] }, { xp: 40 }, { chronicle: 斷劍碑上三個名字，有一個被磨掉了。 } ]
   read: { speaker: —, lines: [ 沈孤鴻。顧長亭。還有一塊磨平的石頭，摸上去是涼的。 ] }

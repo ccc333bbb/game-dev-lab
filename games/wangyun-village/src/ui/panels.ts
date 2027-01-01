@@ -112,7 +112,7 @@ export class Panels {
     return [h('div.panel.wide', null, h('div.scroll', null, h('div.setting-head', null, h('h2', null, '設定'),
       h('button.btn.nav.red', { onclick: () => this.read(g, 0) }, '遊戲手冊'),
       h('button.btn.nav', { onclick: () => {
-        if (!o.master || !o.sfx) { this.ui.toast('請先調高總音量與音效', 'warn'); return; }
+        if (!o.master || (!o.music && !o.sfx)) { this.ui.toast('請調高總音量，再開配樂或音效', 'warn'); return; }
         g.audio.testSound();
       } }, '試聽')), line(), h('div.opt', null, h('span', null, '畫質'), seg('tier', [['auto', '自動'], ['low', '低'], ['mid', '中'], ['high', '高']]), h('span', null, '難度'), seg('easy', [[true, '遊山'], [false, '江湖']]), h('span', null, '總音量'), seg('master', lv), h('span', null, '配樂'), seg('music', lv), h('span', null, '音效'), seg('sfx', lv), h('span', null, '人物配音'), seg('speech', [[true, '開'], [false, '關']]), h('span', null, '鏡頭震動'), seg('shake', [[0, '關'], [0.4, '輕'], [1, '原本']]), h('span', null, '閃光'), seg('flash', [[0, '關'], [0.4, '輕'], [1, '原本']]), h('span', null, '視角速度'), seg('sens', [[0.6, '慢'], [1, '中'], [1.5, '快']]), h('span', null, '上下反轉'), seg('invert', [[false, '否'], [true, '是']]), h('span', null, '鏡頭跟隨'), seg('autoCam', [[true, '開'], [false, '關']]), h('span', null, '大字'), seg('bigText', [[false, '關'], [true, '開']])), h('p.mut', null, '「遊山」受傷較輕、對手起手較慢，不影響劇情。')), this.bindings(g))];
   }

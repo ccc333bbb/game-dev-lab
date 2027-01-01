@@ -10,6 +10,7 @@ nodes:
   hub: { lines: [ ……你也感覺到了？山裡的霧，比往年重。, 夜裡我在橋頭。有話，夜裡說。 ] }
   silent: { back: true, lines: [ （他沒有回頭。劍尖垂著，霧就停在劍尖前三寸。） ] }
   bridge:
+    cues: [call]
     back: true
     lines:
       - （他背對著你，屈指一彈劍脊。清響過後，他側著耳，等了好一會兒。）
@@ -22,11 +23,32 @@ nodes:
     lines:
       - （他取出另半截。絲線一紅一褐，拼起來，燈油漬恰好合成一個圓。）
       - ……師兄。
+      - （橋欄上刻著兩行字。橋上不見血，持劍讓燈。他的手正按在「讓」字上。）
       - 望雲門下，彈劍一聲，問同門可安好。拿鞘敲兩聲，是說，還在。
       - 山上那位，半年沒應過我了。你想上去見她？先接我幾劍。
     options:
-      - { label: 請, ink: red, effects: [{ set_var: global.gu_duel, value: true }, { signal: duel, arg: gu }, { signal: tutorial, arg: parry }] }
+      - { label: 請。橋上不見血，點到為止, ink: red, effects: &duel [{ set_var: global.gu_duel, value: true }, { signal: duel, arg: gu }, { signal: tutorial, arg: parry }] }
       - { label: 容我準備 }
+      - label: （照村約，收劍護燈）
+        when: { and: [{ var: global.read_bridge_rule, value: true }, { var: global.read_lamp_note, value: true }] }
+        next: lamp
+  lamp:
+    cues: [null, gust]
+    speaker: —
+    lines:
+      - 你把燈芯往橋欄上一擱。顧長亭果然讓了半步。
+      - 劍還在鞘裡。風先到了。溪裡那盞燈忽然分作兩盞。
+    options:
+      - { label: 拔劍截風，與他比試, effects: *duel }
+      - { label: 不拔劍。順水送他一程, next: current }
+  current:
+    cues: [return]
+    speaker: —
+    lines:
+      - 你把劍鞘往下一沉，順水一送。顧長亭的袖子鼓了起來。那陣風回去了。
+      - 這回輪到他護燈。你們兩隻手，一左一右，攏在同一點火上。
+    onEnter: [{ set_var: npc.gu_result, value: lamp }, { learn_skill: tingxi }, { quest_stage: [main, climb] }, { chronicle: 送歸橋上，兩個人都沒拔劍。我在水裡看懂了聽溪回瀾。 }]
+    next: go
   won:
     lines: [ （他收劍，第一次正眼看你。）, 流光過隙，師兄的起手。收劍那一下麼……他沒你這麼客氣。, 換我傳你一式「聽溪卸甲」。讓人一劍刺在水裡，看他怎麼收。 ]
     onEnter: &pass [ { learn_skill: tingxi }, { quest_stage: [main, climb] }, { chronicle: 橋上一戰。顧長亭把另外半截劍穗也給了我。 } ]
@@ -41,6 +63,7 @@ nodes:
       - 村子西北有柴門，過了就是山道。半山有夥人占著路，領頭的叫石敢，不算壞人，只是沒有地方去了。
       - 走到斷劍碑，你就會看見三個名字。看見了，再決定要不要往上走。
       - （他將兩截劍穗一繫，塞進你掌心。結打得極醜，卻拉不開。）
+      - （你拿出燈芯，指指山上。他把那個死結又緊了一緊。）
       - 這一式聽溪，先守後發。記住了。我走不開，橋上得有人。
   climb: { lines: [ 還沒上去？, 山道上的東西，看準了再出手。牠們先動，你後到，才打得中。 ] }
   stele:

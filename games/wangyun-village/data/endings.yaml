@@ -13,28 +13,29 @@ broken:
     - { scene: tea, clear: true, cast: [{ who: farmer, at: [-3.2, 29.0], face: 0.4, act: pick }], text: 茶樹還綠著，只是再也沒有那股味道。老農在壟邊看了半天，說明年改種桑。 }
     - { scene: brook, clear: true, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], cue: wood, text: 顧長亭照例彈了一聲劍。溪邊有人洗衣，木杵落在青石上。篤。篤。 }
     - { scene: yard, clear: true, when: { quest: herb, stage: cured }, cast: [{ who: wang, at: [-16.0, 8.9], face: 0.5, act: sort }, { who: douzi, at: [-15.0, 5.6], face: -1.3, go: [-1.5, 0.5] }], text: 王大娘不咳了。她把霧裡穿過的衣裳都洗了一遍，晾滿了整個院子。 }
-    - { scene: gate, clear: true, cast: [{ who: lu, at: [28.4, 0.1], face: 1.571, go: [0.85, 0] }, { who: peddler, at: [30.0, -1.0], face: 1.571, go: [0.85, 0] }], text: 唐七往北走鏢，請了個新鏢頭。僱她只花了三罈酒。她說要先回來還一筆舊帳。 }
+    - { scene: gate, clear: true, cast: [{ who: lu, at: [28.4, 0.1], face: 1.571, go: [0.85, 0] }, { who: peddler, at: [30.0, -1.0], face: 1.571, go: [0.85, 0] }], text: 你提燈送陸聽雪回了村。再出牌坊時，她已是唐七的鏢頭。酬金三罈酒。 }
 guard:
   name: 守
   pages:
     - { scene: altar_sit, props: [{ k: stone_stool_s, x: -0.2, z: -11.2, rot: 0.3, s: 0.8 }], cast: [{ who: hero, at: [-0.2, -11.2], face: 2.9, act: sit }, { who: lu, at: [-2.1, -11.9], face: 2.4, act: calm }], text: 陸聽雪把守劍的口訣說了兩遍。第三遍，她說的是人名。 }
-    - { scene: gate, cast: [{ who: lu, at: [28.2, -0.2], face: 1.571, go: [0.6, 0] }], cue: reply, text: 到了村口，陸聽雪忽然轉身，彈劍一聲。山上即刻回了兩聲。 }
+    - { scene: gate, cast: [{ who: lu, at: [28.2, -0.2], face: 1.571, go: [0.6, 0] }], cue: reply, text: 陸聽雪借你的燈走回村口，轉身彈劍一聲。山上即刻回了兩聲。 }
     - { scene: bridge_high, cast: [], text: 此後每天二更，橋上問，山上答。問的人從不遲。答的人，漸漸要想一想。 }
     - { scene: post, props: [{ k: gift, x: 2.05, z: 57.95, rot: 0.3 }, { k: kite, x: 2.75, z: 57.85, y: 0.42, rot: -0.35, s: 0.85 }], cast: [{ who: girl, at: [1.0, 55.0], face: 2.9, go: [-0.12, -0.55] }, { who: douzi, at: [1.75, 55.6], face: 2.9, go: [-0.12, -0.55] }], text: 每月初一，有人把一包茶、兩個饅頭放在山道口的路牌下。有時候，還有一隻紙鳶。 }
     - { scene: steps, cast: [{ who: hero, at: [-2.7, -12.3], face: 1.0, act: sit }], text: 第三年春天，你發現自己想了很久，才想起掌櫃姓什麼。 }
-    - { scene: carve, props: [{ k: name_stone, x: -2.05, z: -11.05, rot: 0.8 }, { k: stone_stool_s, x: -1.22, z: -10.86, rot: 0.3, s: 0.8 }], cast: [{ who: hero, at: [-1.22, -10.86], face: -1.75, act: carve }], text: 你提鑿刻下一個「許」字。一旁有兩道淺痕，像是有人在這裡敲過劍鞘。 }
+    - { scene: carve, props: [{ k: name_stone, x: -2.05, z: -11.05, rot: 0.8 }, { k: stone_stool_s, x: -1.22, z: -10.86, rot: 0.3, s: 0.8 }], cast: [{ who: hero, at: [-1.22, -10.86], face: -1.75, act: carve }], text: 你提鑿刻下一個「許」字。鑿子一偏。底下早有一個。 }
 oath:
   name: 同守
   pages:
     - { scene: altar_three, cast: [{ who: hero, at: [-1.7, -10.0], face: 2.8, act: idle }, { who: lu, at: [0.2, -11.0], face: 3.14, act: calm }, { who: gu, at: [2.1, -10.2], face: 3.5, act: idle }], text: 一人守，二人醒。頭一夜，顧長亭替陸聽雪守了兩個時辰。她睡著了，手還揪著他的袖口。 }
-    - { scene: table, cast: [{ who: innkeeper, at: [-4.25, 0.98], face: 0.12, act: wipe }], text: 三個人回客棧要酒。許掌櫃擺了四隻杯子，往空位上一揖。「姓沈的，你還欠我三罈。」 }
+    - { scene: table, cast: [{ who: innkeeper, at: [-4.25, 0.98], face: 0.12, act: wipe }], text: 你提燈領兩人回了客棧。許掌櫃擺下四隻杯子。「燈帳清了。姓沈的，你還欠我三罈。」 }
     - { scene: tea_send, cast: [{ who: farmer, at: [-4.6, 28.9], face: -1.0, act: pick }, { who: girl, at: [-7.4, 28.2], face: 0.9, act: pick }], text: 老農頭一斤新茶，山上留了半斤。剩下半斤，唐七挑過山梁，捎給石匠村。 }
     - { scene: chase, when: { quest: herb, stage: cured }, cast: [{ who: wang, at: [0.4, 2.2], face: -1.9, act: talk }, { who: douzi, at: [-0.9, 1.7], face: -2.0, go: [-1.7, -0.8] }], text: 王大娘不咳了。她開始攔著小豆子，不許她天天往山上跑。攔不住。 }
-    - { scene: brook, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], cue: both, text: 後來顧長亭彈劍，山上回了四聲。兩人同時搶著答，誰也不肯讓誰。 }
+    - { scene: brook, cast: [{ who: gu, at: [5.4, 15.1], face: 0.35, act: sit }], cue: both, text: 顧長亭彈劍一聲。山上回了四聲。 }
     - { scene: tablets, cast: [{ who: lu, at: [-1.15, -2.3], face: 2.75, act: calm }], text: 有人問陸聽雪，第三塊牌位該填誰的名字。她把筆遞回去。「都還活著，忙什麼？」 }
 common:
   name: 眾人
   pages:
+    - { scene: bridge_high, when: { var: npc.gu_result, value: lamp }, cast: [], text: 後來有人把橋上的「持劍讓燈」改了個字。持劍護燈。 }
     - { scene: lion, when: { var: npc.shigan, value: friend }, props: [{ k: stone_stool_s, x: -0.6, z: 4.35, rot: 0.2 }, { k: stone_lion, x: -0.6, z: 4.35, y: 0.46, rot: 0.5, s: 1.25 }], cast: [{ who: shigan, at: [-1.75, 4.1], face: 1.35, act: idle }, { who: shiliu, at: [0.45, 3.95], face: -1.3, act: talk }], text: 石敢下山那天，懷裡揣著一隻石獅子。石榴說像貓。他說，本來就是貓。 }
     - { scene: hut, when: { and: [{ var: npc.shigan, value: spared }, { not: { quest: thief, stage: reported } }] }, cast: [{ who: shigan, at: [-21.6, 4.5], face: 0.4, act: calm }], text: 石敢在村西空屋前站了一夜。他那柄攔山刀，拿來挑門閂，試了三回都沒挑中。 }
     - { scene: trail, when: { and: [{ var: npc.shigan, value: spared }, { quest: thief, stage: reported }] }, cast: [{ who: shigan, at: [0.4, 55.0], face: 3.14, go: [0, -0.8] }, { who: shiliu, at: [1.3, 55.2], face: 3.14, go: [0, -0.8] }], text: 石敢沿著山道找了很久。後來有人看見，他領著一個孩子，往南去了。 }
@@ -67,6 +68,6 @@ opening:
   pages:
     - { scene: black, cue: call, text: 師父臨終那夜，屈指彈了彈劍脊。 }
     - { scene: black, text: 他一生出劍，從不等人還招。那一聲，卻從二更等到五更。 }
-    - { scene: trail, cast: [], text: 天快亮時，他把半截劍穗塞給我。「雲歸，望雲村若再起劍聲，替我去看一眼。」 }
-    - { scene: overview, text: 「師父，那邊欠你什麼？」他笑了。「算起來，還是我欠得多。」 }
-    - { scene: gate_in, text: 我走了十九天。第二十天卯時，隔著一溪白霧，聽見有人收劍。 }
+    - { scene: trail, cast: [], text: 天快亮時，他把半截劍穗塞給我。「雲歸，替我去趟望雲村。問一聲，她還在麼？」 }
+    - { scene: overview, text: 第十九夜，霧裡一盞紅燈往左一閃。我跟著一閃。身後半截官道塌了。 }
+    - { scene: gate_in, text: 牌坊下，有人把燈塞給我。「望雲客棧的。借一盞，送一人。」我忙問送誰。手裡只剩一截燈芯。 }
