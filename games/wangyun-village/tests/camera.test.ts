@@ -6,6 +6,7 @@ import { bankBox, crosses, goneAt, seeGlow, seeUpdate, wallBox, type SeeBox } fr
 import { U } from '../src/render/shared.ts';
 import { poseOf, SHOTS } from '../src/render/shots.ts';
 import { layoutOf, spaceOf } from '../src/sim/layout.ts';
+import { WALLS } from '../src/sim/mason.ts';
 import { Space } from '../src/sim/space.ts';
 import { DATA } from './helpers.ts';
 
@@ -56,9 +57,16 @@ describe('讓開', () => {
     settle(eye, hero); expect(goneAt(...lamp)).toBe(1); expect(seeGlow(...lamp, eye, hero)).toBe(0); expect(goneAt(...away)).toBe(0); expect(seeGlow(...away, eye, hero)).toBe(1);
     settle(V(0, 2, 5), hero); expect(goneAt(...lamp), '走出來就亮回來').toBe(0); expect(seeGlow(...lamp, V(0, 2, 5), hero)).toBeGreaterThan(0.9);
   });
-  it('擋土牆貼著走是完整的；真的擋到人，才准在視線周圍開洞（kind 2 的 w 是開洞的程度）', () => {
+  it('石匠村上層西南轉角，正面和側面兩段石帽都不能擋腰', () => {
+    const eye = V(-12.6, 5.3, -13.5), hero = V(-16.75, 3.15, -12.25);
+    const banks = WALLS.map(bankBox);
+    U.uSeeK.value = 1;
+    seeUpdate(banks, eye, hero, 1);
+    expect(banks.filter(q => q.w === 1)).toHaveLength(2);
+  });
+  it('擋土牆貼著走是完整的；真的擋到人，才准在視線周圍開洞（kind 3 的 w 是開洞的程度）', () => {
     const bank = () => bankBox({ x: 0, z: 0, w: 11, d: 0.6, y0: 0, y1: 3 });
-    expect(settle(V(-4, 2, 0.9), V(0, 0, 0.9), bank()).map(q => [q.kind, q.w])).toEqual([[2, 0]]); expect(settle(V(0, 2, -4), V(0, 0, 0.9), bank()).map(q => [q.kind, q.w])).toEqual([[2, 1]]);
+    expect(settle(V(-4, 2, 0.9), V(0, 0, 0.9), bank()).map(q => [q.kind, q.w])).toEqual([[3, 0]]); expect(settle(V(0, 2, -4), V(0, 0, 0.9), bank()).map(q => [q.kind, q.w])).toEqual([[3, 1]]);
     const low = bankBox({ x: 0, z: 0, w: 11, d: 0.6, y0: 0, y1: 1.5 }); expect(settle(V(0, 2.4, -3.2), V(0, 0, 1.2), low)[0]!.w, '牆頂低於胸口的視線，但腰以下都被擋住').toBe(1);
     const rail = bankBox({ x: 0, z: 0, w: 11, d: 0.5, y0: 0, y1: 0.78 }); expect(settle(V(0, 2.4, -3.4), V(0, 0, 0.8), rail)[0]!.w, '只遮到小腿的矮牆留著').toBe(0);
   });

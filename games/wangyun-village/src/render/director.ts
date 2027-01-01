@@ -90,7 +90,7 @@ export class Director {
     U.uSeeK.value = follow ? 1 : 0; if (follow) seeUpdate(v.see, c.position, this.heroPos, cut ? 1 : dt);
     // 淡去砌石下方的土埂時，仍要看得到腳下的土面。
     if (v.pit) v.pit.visible = follow && (c.position.y < G(c.position.x, c.position.z) - 0.02 ||
-      (zone.kind === 'mason' && U.uSeeB.value.some((b, i) => i < U.uSeeN.value && b.z > 1.5 && b.w > 0.01)));
+      (zone.kind === 'mason' && U.uSeeB.value.some((b, i) => i < U.uSeeN.value && b.z > 2.5 && b.w > 0.01)));
     v.flora.veil(c.position, this.heroPos, cut ? 1 : dt, follow);
     if (v.indoor) {
       const [x0, z0, x1, z1] = zone.bounds, e = c.position, q = U.uCut.value;

@@ -6,7 +6,22 @@ import { U } from './shared.ts';
 
 export interface SeeBox { x: number; z: number; c: number; s: number; hx: number; hz: number; y0: number; y1: number; w: number; near?: number; /** 交手時離鏡頭多近就算沒擋到人也淡出，預設 1.5；平時只取六成 */ by?: number; /** 實牆：真正擋視線的牆身（中心、朝向、半寬、半深、頂高）。鏡頭退到它後面時，外框裡的一切才整個淡掉。 */ core?: [number, number, number, number, number, number, number]; /** 牆面連同門窗框的範圍（半寬、半深、頂高）：在這裡面的平時不逐點化開；外頭的屋簷照舊。 */ solid?: [number, number, number]; /** 擋土牆：背後就是土坡，整片淡掉也看不穿，擋到人時改在視線周圍開洞。 */ hole?: boolean }
 export const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02';
-const BOXES = 'float bx=-1.,hs=0.,sd=1.; for(int i=0;i<uSeeN;i++){ vec4 a_=uSeeA[i],b_=uSeeB[i]; vec2 h_=uSeeY[i]; vec2 d_=vW.xz-a_.xy; d_=vec2(d_.x*a_.z-d_.y*a_.w,d_.x*a_.w+d_.y*a_.z); if(abs(d_.x)<b_.x&&abs(d_.y)<b_.y&&vW.y>h_.x&&vW.y<h_.y){ if(b_.z>1.5) sd=min(sd,max(uSee.w,b_.w)); else if(b_.z>.5) hs=max(hs,b_.w); else bx=max(bx,b_.w); } } fd*=sd; if(bx>=0.) fd=bx; fd=max(fd,hs);';
+// b.z 為 0 道具、1 整棟淡出、2 保留實牆、3 局部讓開的擋土牆。
+// 石坎轉角常同時落在兩、三段相交的牆框，任一段擋住人就讓開交疊處，房屋仍整面保護。
+const BOXES = /* glsl */`
+  float bx=-1.,hs=0.,sd=1.,bankFade=-1.;
+  for(int i=0;i<uSeeN;i++){
+    vec4 a_=uSeeA[i],b_=uSeeB[i]; vec2 h_=uSeeY[i];
+    vec2 d_=vW.xz-a_.xy; d_=vec2(d_.x*a_.z-d_.y*a_.w,d_.x*a_.w+d_.y*a_.z);
+    if(abs(d_.x)<b_.x&&abs(d_.y)<b_.y&&vW.y>h_.x&&vW.y<h_.y){
+      if(b_.z>2.5) bankFade=max(bankFade,b_.w);
+      else if(b_.z>1.5) sd=uSee.w;
+      else if(b_.z>.5) hs=max(hs,b_.w);
+      else bx=max(bx,b_.w);
+    }
+  }
+  if(bankFade>=0.) sd=min(sd,max(uSee.w,bankFade));
+  fd*=sd; if(bx>=0.) fd=bx; fd=max(fd,hs);`;
 export const SEE_BOX_PARS = 'uniform vec4 uSee; uniform float uSeeK; uniform int uSeeN; uniform vec4 uSeeA[10],uSeeB[10]; uniform vec2 uSeeY[10];';
 /** 頂點用：這一點所在的東西淡掉了幾成。火、煙、門後的假室內不是同一塊網格，要跟著一起消失。kind 1 只看房子與石壁，0 連小道具也算。 */
 export const GONE = `${SEE_BOX_PARS} float gone(vec3 p,float kind){ float g=0.; for(int i=0;i<uSeeN;i++){ vec4 a=uSeeA[i],b=uSeeB[i]; if(b.z>1.5||b.z<kind-.5) continue; vec2 d=p.xz-a.xy; d=vec2(d.x*a.z-d.y*a.w,d.x*a.w+d.y*a.z); if(abs(d.x)<b.x&&abs(d.y)<b.y&&p.y<uSeeY[i].y+.15) g=max(g,b.w); } return g*uSeeK; }`;
@@ -38,7 +53,7 @@ export const SEE_BANK = /* glsl */`
       float amount=(1.-smoothstep(.48,.88,length(off)))*(1.-smoothstep(.92,.995,t));
       for(int i=0;i<uSeeN;i++){
         vec4 bank=uSeeB[i];
-        if(bank.z<1.5 || bank.w*amount<.01) continue;
+        if(bank.z<2.5 || bank.w*amount<.01) continue;
         vec2 xz=abs(vW.xz-uSeeA[i].xy);
         if(all(lessThan(xz,bank.xy)) && vW.y<uSeeY[i].y && vW.y>uSeeY[i].x && amount*bank.w>${DITHER}) discard;
       }
@@ -63,8 +78,9 @@ export function rockBox(o: { x: number; z: number; c: number; s: number; hw: num
   if (Math.max(o.hw, o.hd) > 2 * Math.min(o.hw, o.hd)) { const thin = o.hw < o.hd, k = Math.sign(thin ? ends[1] - ends[0] : ends[3] - ends[2]) * 1.1; if (thin) { q.hx += 1.1; q.x += k * o.c; q.z -= k * o.s; } else { q.hz += 1.1; q.x += k * o.s; q.z += k * o.c; } } return q;
 }
 const NONE = new Float32Array(0);
-/** 石匠村的擋土牆、垂帶、矮牆。 */
-export function bankBox(w: { x: number; z: number; w: number; d: number; y0: number; y1: number }): SeeBox { const hx = w.w / 2 + 0.5, hz = w.d / 2 + 0.5, y1 = w.y1 + 0.6; return { x: w.x, z: w.z, c: 1, s: 0, hx, hz, y0: w.y0 - 0.3, y1, w: 0, core: [w.x, w.z, 1, 0, w.w / 2, w.d / 2, w.y1], solid: [hx, hz, y1], hole: true }; }
+/** 石匠村的擋土牆、垂帶、矮牆。牆帽凸出約 6 cm，另留 12 cm 到主角腰側。
+ * 兩面牆的外框在轉角重疊，若只查細得像線的腰部中心，隔壁那一段就會把已讓開的地方蓋回去。 */
+export function bankBox(w: { x: number; z: number; w: number; d: number; y0: number; y1: number }): SeeBox { const hx = w.w / 2 + 0.5, hz = w.d / 2 + 0.5, y1 = w.y1 + 0.6; return { x: w.x, z: w.z, c: 1, s: 0, hx, hz, y0: w.y0 - 0.3, y1, w: 0, core: [w.x, w.z, 1, 0, w.w / 2 + 0.18, w.d / 2 + 0.18, w.y1], solid: [hx, hz, y1], hole: true }; }
 /** 從 (ax,ay,az) 到 (bx,by,bz) 的視線有沒有穿過牆身。 */
 export function crosses(q: NonNullable<SeeBox['core']>, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   const [x, z, c, s, hw, hd, top] = q, ox = (ax - x) * c - (az - z) * s, oz = (ax - x) * s + (az - z) * c, dx = bx - ax, dz = bz - az, vx = dx * c - dz * s, vz = dx * s + dz * c; let t0 = 0, t1 = 1;
@@ -91,7 +107,7 @@ export function seeUpdate(boxes: SeeBox[], eye: THREE.Vector3, hero: THREE.Vecto
     /* 貼在鏡頭旁邊的高物（告示牌、棚柱）就算沒擋到人，也會佔掉半個畫面 */ const ex = eye.x - q.x, ez = eye.z - q.z; if (q.y1 > eye.y - 0.5 && Math.hypot(Math.max(0, Math.abs(ex * q.c - ez * q.s) - q.hx), Math.max(0, Math.abs(ex * q.s + ez * q.c) - q.hz), Math.max(0, q.y0 - eye.y)) < (q.by ?? 1.5) * (0.6 + 0.4 * see.w)) d = 0;
     if (lines === 1 && hung(q, eye, hero)) d = 1e9; const to = d < (q.near ?? 0.42) ? 1 : 0; q.w += (to - q.w) * Math.min(1, dt * 7); if (Math.abs(to - q.w) < 0.01) q.w = to; if (d < 1.4 || q.w > 0) best.push({ q, d });
   }
-  best.sort((p, r) => p.d - r.d); const n = (U.uSeeN.value = Math.min(10, best.length)); for (let i = 0; i < n; i++) { const { q, d } = best[i]!; if (d === -0.5) { const [x, z, c, s] = q.core!, [hx, hz, top] = q.solid!; A[i]!.set(x, z, c, s); B[i]!.set(hx, hz, 2, q.hole ? q.w : 0); Y[i]!.set(q.y0, top); continue; } A[i]!.set(q.x, q.z, q.c, q.s); B[i]!.set(q.hx, q.hz, q.core ? 1 : 0, q.w); Y[i]!.set(q.y0, q.y1); }
+  best.sort((p, r) => p.d - r.d); const n = (U.uSeeN.value = Math.min(10, best.length)); for (let i = 0; i < n; i++) { const { q, d } = best[i]!; if (d === -0.5) { const [x, z, c, s] = q.core!, [hx, hz, top] = q.solid!; A[i]!.set(x, z, c, s); B[i]!.set(hx, hz, q.hole ? 3 : 2, q.hole ? q.w : 0); Y[i]!.set(q.y0, top); continue; } A[i]!.set(q.x, q.z, q.c, q.s); B[i]!.set(q.hx, q.hz, q.core ? 1 : 0, q.w); Y[i]!.set(q.y0, q.y1); }
 }
 /** GONE 的 CPU 版：這一點所在的房子或道具淡掉了幾成。 */
 export function goneAt(x: number, y: number, z: number): number {
