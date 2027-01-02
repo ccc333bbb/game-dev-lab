@@ -1,0 +1,5 @@
+entries: [{ node: mark }]
+nodes:
+  mark:
+    lines: [ 那晚屋梁上垂下來一隻手，第一件事就是割開我的袖口。 ]
+    onEnter: [{ set_var: npc.mei_said, value: true }, { fire_event: compare_seams }]

@@ -1,0 +1,6 @@
+needle:
+  name: 衛記衣鋪
+  keeper: weaver
+  stock:
+    - { item: suoyi, count: 1 }
+    - { item: buxue, count: 1 }

@@ -1,0 +1,9 @@
+- id: ev_seam
+  on: compare_seams
+  once: true
+  when:
+    and:
+      - { quest: seam, stage: ask }
+      - { var: npc.junior_said, value: true }
+      - { var: npc.mei_said, value: true }
+  effects: [{ quest_stage: [seam, tell] }]

@@ -1,0 +1,8 @@
+seam:
+  name: 反針
+  giver: 衛飛絮
+  summary: 兩件小襖，左袖各有七針反縫。屋簷下，有人等著認領。
+  stages:
+    ask: { text: 問兩個孩子, at: [[junior, npc.junior_said], [mei, npc.mei_said]] }
+    tell: { text: 找衛飛絮辨認針腳, at: [weaver] }
+    safe: { text: 包袱裡只有兩件空襖, end: complete }
