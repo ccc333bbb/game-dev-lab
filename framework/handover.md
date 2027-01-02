@@ -1,4 +1,4 @@
-# 交接文件 — 望雲村 / game-dev-lab（2026-12-29）
+# 交接文件 — 望雲村 / game-dev-lab
 
 ## 望雲村 V3
 
@@ -20,7 +20,10 @@
 系統/協作）全過才算結束，細項在 goal-charter.md。
 
 ## 架構地圖
-### 村莊版本演進（experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）
+### 村莊版本演進（歷史參考，凍結；experiments/shushan-village/，單 HTML+Three.js；v2–v10 已移 archive/，見 archive/README.md）
+
+以下為正式版之前的單檔原型演進，只供追溯設計來源，
+不是現行開發對象；現行主力見上文「望雲村正式版」。
 - v2 地面 splat+水體 shader+植被合併（清晨色板定調）
 - v3 紙娃娃村民作息生活層（避讓、滑步校準）
 - v4 MegaKit 24 款分層植被、shader 去飽和調色、LOD 三級
@@ -36,8 +39,9 @@
 - v14 後處理 Bloom/GTAO/SMAA
 - v15 手機直式面板裁切修復（人物置頂、六槽兩欄、HUD 分區）
 - v16 Furedo 台灣腔 NPC 配音（39 句/14 人，對話顯示即播）
-- v17 封雲霧茶套利（福伯收購 12→9 文，配音同步；目前最新版）
-同批（9c1c453）：單機放置原型 experiments/idle/（離線
+- v17 封雲霧茶套利（福伯收購 12→9 文，配音同步）
+- v18 敵人受擊硬直/紅圈預警合併進原型（凍結參考）
+同批（9c1c453）：單機放置原型 games/wangyun-idle/（離線
 80%、一角色一工、無轉生，數值 designs/wangyun-idle.json
 模擬驗證）；參數化像素建築工坊 cases/pixel-building-
 workshop.md（試產江南民居，圖集商用授權黃燈）；
@@ -106,10 +110,12 @@ onChainEnd；模組 register() 自演表現（slashfx flipbook
 - 視覺：部署後開頁截圖（雲端瀏覽器），狀態列文字確認
   載入完成（村民數/植被款數）；載入要平行預載+進度+
   逾時顯示，禁止無聲卡住（v3 教訓：串行 86 請求假死）。
-- 部署：獨立打包目錄（含 assets）+ `npx -y wrangler@4
-  deploy --temporary --name <站名>`；臨時站子網域每次變，
-  單檔上限 5MB；curl 驗證首頁與本地逐字節相同（初查
-  404 多為傳播延遲，複查再判）。
+- 部署：GitHub Pages 永久入口頁
+  https://ccc333bbb.github.io/game-dev-lab/ ，每款遊戲一個
+  子路徑（如 `wangyun-village/`）；合併進 main 後由
+  `.github/workflows/pages.yml` 自動建置部署。不要用
+  Cloudflare 臨時站交付（60 分鐘硬上限、子網域每次變）；
+  workflow 檔連接器推不動（403），需用戶手動修改。
 
 ### 授權紅線
 - 綠：CC0（Quaternius/KayKit/Kenney/Poly Haven）可商用。
@@ -121,10 +127,10 @@ onChainEnd；模組 register() 自演表現（slashfx flipbook
 
 ## 未完成清單（對照驗收標準）
 - [ ] UI 四面板視覺達標（人物紋理/裝備圖示/技能圖示）
-- [ ] 實機手感驗收（用戶親自：移動/相機/戰鬥/對話）
-- [ ] 敵人受擊硬直/預警合併進村莊（試稿台 combat/enemy.html 已完成，未合併、未驗手感）
-- [ ] 性能手機驗證（約 620k 三角，LOD 已有，未實測）
-- [ ] v17 全驗收+截圖對照基準圖逐項勾驗收表；v15 直式/v16 配音/放置節奏等用戶開頁回饋
-- [ ] 本批文件對齊 v17 推 GitHub（等用戶批准）
-- [ ] BH 試玩回饋處理（v8 已發 BH 的 Muse）
+- [ ] 實機手感驗收（用戶親自：移動/相機/戰鬥/對話；
+  含中階手機載入與幀率實量）
+- [ ] 人物辨識層臉部/身形再拉開（身份層可辨，不靠標籤）
 - [ ] 生成工廠拍板（擱置：先不花錢）
+
+其餘進度與已結案事項見 `games/wangyun-village/PROGRESS.md`、
+`TASKS.md` 已完成區與最新試玩報告，不在本檔累積。
