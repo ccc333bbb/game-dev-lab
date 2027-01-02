@@ -1,0 +1,16 @@
+{
+  "revision": 2,
+  "start": { "id": "harbor", "name": "晏回", "zone": "quay", "spawn": "jetty", "hand": "hook", "skill": "undertow" },
+  "actors": {
+    "warden": { "model": "zaopo", "voice": ["zf_xiaoyi", 1, 1] },
+    "grocer": { "model": "wang", "voice": ["zf_xiaobei", 1, 1] },
+    "wright": { "model": "farmer", "voice": ["zm_yunxi", 1, 1] }
+  },
+  "training": {
+    "quest": "raft", "stage": "hew", "tutorial": "raft", "done": "post_cut",
+    "hint": "在渡口重斬繫纜樁", "guide": "重斬斷樁，放走竹筏。", "clue": "樁上有杜柁的刀記。",
+    "steps": [{ "move": "heavy", "event": "cut_post", "flag": "post_cut" }]
+  },
+  "duels": {},
+  "aftermath": {}
+}

@@ -1,0 +1,27 @@
+tide:
+  name: 借潮
+  main: true
+  giver: 鐘婆
+  summary: 救船還是保堤，只有一次落閘的機會。
+  stages:
+    offer: { text: 找鐘婆接閘令。, at: [warden] }
+    scout: { text: 擊退斷纜礁的獒犬，再問船匠或查渡口木牌。, at: [to_reef, driftwood, wright] }
+    choose: { text: 找鐘婆定奪。落閘前還能辦別的事。, at: [warden] }
+    open: { text: 借潮行船。, end: complete }
+    shut: { text: 落閘守堤。, end: complete }
+netting:
+  name: 留一粒
+  giver: 厲七娘
+  summary: 尋回亡夫的紅漆浮子。
+  stages:
+    find: { text: 從斷纜礁找回浮子，交給厲七娘。, at: [net, grocer] }
+    complete: { text: 七娘把浮子繫在腰間。, end: complete }
+    lost: { text: 潮滿了，浮子沒再回到七娘手中。, end: obsolete }
+raft:
+  name: 逆水筏
+  giver: 杜柁
+  summary: 放筏接應船上的人。
+  stages:
+    hew: { text: 回渡口，以重斬斷開繫纜樁。, at: [to_quay, quay__gate] }
+    complete: { text: 竹筏已入水。, end: complete }
+    late: { text: 來不及放筏了。, end: obsolete }

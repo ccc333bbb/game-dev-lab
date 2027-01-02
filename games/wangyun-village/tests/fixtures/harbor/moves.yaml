@@ -1,0 +1,15 @@
+light1:
+  { name: 剝浪, startup: 7, active: 5, recovery: 13, power: 1.1, poise: 12,
+    shape: { type: arc, reach: 3, arc: 115 }, anim: slash_a }
+heavy:
+  { name: 斷樁, startup: 16, active: 6, recovery: 18, power: 1.65, poise: 35,
+    shape: { type: arc, reach: 4.6, arc: 160 }, anim: heavy }
+surge_cut:
+  { name: 逆捲潮, startup: 12, active: 5, recovery: 14, power: 2.5, scale: ling, poise: 45,
+    shape: { type: circle, radius: 6, offset: 0 }, anim: cast_sky }
+pounce:
+  { name: 撲咬, startup: 24, active: 8, recovery: 24, power: 1.2, poise: 8, lunge: 4,
+    shape: { type: line, reach: 1.7, width: 1.1 }, anim: bite }
+snap:
+  { name: 撕咬, startup: 12, active: 4, recovery: 18, power: 1, poise: 8,
+    shape: { type: arc, reach: 1.8, arc: 90 }, anim: snap }

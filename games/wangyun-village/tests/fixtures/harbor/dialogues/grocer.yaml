@@ -1,0 +1,20 @@
+entries: [{ node: counter }]
+nodes:
+  counter:
+    lines: [要帶點甚麼上船？我可先說好，咱們只收現錢。]
+    options:
+      - { id: shop, label: 買補給, effects: [{ signal: shop, arg: stores }] }
+      - { id: ask, label: 打聽浮子, when: { quest: netting, stage: inactive }, next: favor }
+      - id: return
+        label: 歸還浮子
+        when: { and: [{ quest: netting, stage: find }, { has_item: float }] }
+        effects: [{ fire_event: give_float }]
+        next: returned
+      - { id: leave, label: 告辭 }
+  favor:
+    lines: [我那口子刻的紅浮子，只剩斷纜礁上那一粒了。帶回來，我把他藏的七文都給你。]
+    options:
+      - { id: agree, label: 我去找, when: { quest: netting, stage: inactive }, effects: [{ quest_stage: [netting, find] }] }
+      - { id: decline, label: 改日吧 }
+  returned:
+    lines: [浮子輕，這些年卻把我拖在這裡。]
