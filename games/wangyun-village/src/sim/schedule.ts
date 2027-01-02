@@ -11,8 +11,10 @@ export interface NpcPose { zone: string; x: number; z: number; face: number; act
 const split = (p: string): [string, string] => { const i = p.indexOf('__'); return i < 0 ? ['village', p] : [p.slice(0, i), p.slice(i + 2)]; };
 export const placeRef = split;
 
-const pathCache = new Map<string, { pts: [number, number][]; len: number }>();
+const paths = new WeakMap<Zone, Map<string, { pts: [number, number][]; len: number }>>();
 export function findPath(zoneId: string, zone: Zone, from: string, to: string): { pts: [number, number][]; len: number } {
+  const pathCache = paths.get(zone) ?? new Map<string, { pts: [number, number][]; len: number }>();
+  paths.set(zone, pathCache);
   const key = `${zoneId}|${from}|${to}`; const hit = pathCache.get(key); if (hit) return hit;
   const adj = new Map<string, [string, number][]>();
   const P = (n: string) => { const p = zone.places[n]; if (!p) throw new Error(`${zoneId} 沒有地點 ${n}`); return p.pos; };

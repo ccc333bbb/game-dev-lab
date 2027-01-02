@@ -403,16 +403,17 @@ export class Battle {
     const stop = m.hitstop + (r.crit ? 2 : 0); v.freeze = Math.max(v.freeze, stop + 1); if (a) a.freeze = Math.max(a.freeze, stop);
     this.push(v, a?.x ?? from!.x, a?.z ?? from!.z, m.knockback * (v.def?.boss ? 0.3 : v.def?.brain === 'boar' ? 0.5 : 1));
     if (v.team === 'player') {
-      if (a?.kind === 'gu' && r.amount >= this.core.state.hp) { // 比試不致死：點到為止
+      const victory = a && this.core.data.bindings.duels[a.kind]?.victory;
+      if (a && victory && r.amount >= this.core.state.hp) { // 比試不致死：點到為止
         this.core.dispatch({ type: 'hurt', amount: Math.max(0, this.core.state.hp - 1), by }); v.hp = 1; v.stun = 90; this.set(v, 'hurt');
-        this.set(a, 'yield'); a.alert = false; this.events.push({ type: 'duel_lost', id: a.id }); this.core.dispatch({ type: 'event', name: 'gu_win' }); return;
+        this.set(a, 'yield'); a.alert = false; this.events.push({ type: 'duel_lost', id: a.id }); this.core.dispatch({ type: 'event', name: victory }); return;
       }
       this.core.dispatch({ type: 'hurt', amount: r.amount, by }); v.hp = this.core.state.hp; v.poise = Math.max(0, v.poise - m.poise * 0.6); v.poiseDelay = 60;
       if (v.hp <= 0) { this.set(v, 'dead'); this.events.push({ type: 'player_down' }); return; }
       if (!(v.state === 'attack' && v.move?.armor && !heavy)) { v.stun = m.stun; this.set(v, 'hurt'); }
       return;
     }
-    if (v.def!.brain === 'dummy') { v.stun = 10; this.trial(a?.moveId ?? '', m); return; }
+    if (v.def!.brain === 'dummy') { v.stun = 10; this.trainingHit(a?.moveId ?? '', m); return; }
     v.hp -= r.amount; v.alert = true;
     if (m.scale === 'atk') this.core.dispatch({ type: 'mp', by: heavy ? 3 : 2 });       // 出劍養氣
     if (this.checkYield(v)) return;
@@ -429,11 +430,11 @@ export class Battle {
     if (this.frame - v.brain.lastHit > 45) v.brain.juggle = 0; v.brain.lastHit = this.frame; const guts = v.def!.guts; if (v.brain.juggle >= guts) { v.brain.juggle = 0; v.brain.immuneStun = this.frame + 80; v.brain.rest = this.frame; }
     if (!armored && this.frame >= v.brain.immuneStun && (!v.def!.boss || heavy)) { v.brain.juggle++; v.stun = Math.round(m.stun * (v.def!.boss ? 0.6 : 1)); v.brain.chain = 0; this.set(v, 'hurt'); }
   }
-  /** 試劍任務：四連斬、重劈、劍意各算一次；任務進行中才發命令。 */
-  private trial(moveId: string, m: Move): void {
-    if (this.core.state.quests.trial !== 'active') return;
-    const name = moveId === 'light4' ? 'trial_light4' : moveId === 'heavy' ? 'trial_heavy' : m.scale === 'ling' ? 'trial_skill' : null;
-    if (name && !this.core.state.vars.global[name.replace('light4', 'light')]) this.core.dispatch({ type: 'event', name });
+  private trainingHit(moveId: string, m: Move): void {
+    const { quest, stage, steps } = this.core.data.bindings.training;
+    if (this.core.state.quests[quest] !== stage) return;
+    const step = steps.find(s => 'move' in s ? moveId === s.move : m.scale === s.scale);
+    if (step && !this.core.state.vars.global[step.flag]) this.core.dispatch({ type: 'event', name: step.event });
   }
   private hurtPoise(v: Actor, amount: number): void {
     if (v.team === 'player' || v.state === 'stagger' || this.frame < v.brain.immune) return;
@@ -442,9 +443,10 @@ export class Battle {
   }
   /** 比試：打到三成血就收手，不取性命。石敢可由劇情設定為可勸降。 */
   private checkYield(v: Actor): boolean {
-    if (v.def!.brain !== 'duelist' || v.hp / v.maxHp > 0.3) return false;
+    const rule = this.core.data.bindings.duels[v.kind];
+    if (v.def!.brain !== 'duelist' || !rule || v.hp / v.maxHp > rule.threshold) return false;
     v.hp = Math.max(1, v.hp); this.set(v, 'yield'); v.alert = false; this.events.push({ type: 'yield', id: v.id, kind: v.kind });
-    this.core.dispatch({ type: 'event', name: v.kind + '_yield' }); return true;
+    this.core.dispatch({ type: 'event', name: rule.yieldEvent }); return true;
   }
   kill(v: Actor): void {
     v.hp = 0; this.set(v, 'dead'); v.alert = false; const near = 1.75 - Math.hypot(v.x - this.player.x, v.z - this.player.z); if (near > 0 && !v.def!.boss) this.push(v, this.player.x, this.player.z, near); /* 倒下時退開，不疊在腳上 */ this.events.push({ type: 'death', id: v.id, kind: v.kind });

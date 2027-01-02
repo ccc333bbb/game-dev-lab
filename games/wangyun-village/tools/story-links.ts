@@ -47,6 +47,24 @@ export function storyLinks(d: GameData) {
       }
     }
   }
+  const { training, actors, duels, aftermath } = d.bindings;
+  quest(training.quest, training.stage, 'bindings.training', true);
+  for (const step of training.steps) {
+    link('trigger:' + step.event, 'bindings.training', d.events.some(e => e.on === step.event));
+    if ('move' in step) link('move:' + step.move, 'bindings.training', d.moves[step.move]);
+  }
+  for (const [id, rule] of Object.entries(duels)) {
+    for (const trigger of [rule.victory, rule.yieldEvent]) {
+      if (trigger) link('trigger:' + trigger, 'bindings.duels.' + id, d.events.some(e => e.on === trigger));
+    }
+  }
+  for (const [id, rule] of Object.entries(aftermath)) npc(rule.npc, 'bindings.aftermath.' + id);
+  for (const [id, profile] of Object.entries(actors)) {
+    const at = 'bindings.actors.' + id;
+    link('model:' + profile.model, at, true);
+    link('voice:' + profile.voice[0], at, true);
+    if (profile.guardian) npc(profile.guardian, at);
+  }
   for (const [id, n] of Object.entries(d.npcs)) {
     const at = 'npcs.' + id;
     if (n.dialogue) dialogue(n.dialogue, at);
@@ -84,6 +102,10 @@ export function storyLinks(d: GameData) {
   const spots = new Set<string>();
   for (const [id, z] of Object.entries(d.zones)) {
     const at = 'zones.' + id;
+    if (z.kind === 'interior') link('room:' + (z.layout.style ?? 'home'), at, true);
+    for (const b of z.layout.buildings ?? []) link('building:' + (b.style ?? 'home'), at + '.' + b.id, true);
+    link('ambience:' + z.ambience, at, true);
+    link('music:' + z.music, at, true);
     when(z.seal?.when, at + '.seal');
     for (const o of [...z.inspects, ...z.portals, ...z.pickups]) {
       spots.add(o.id); when(o.when, at + '.' + o.id);

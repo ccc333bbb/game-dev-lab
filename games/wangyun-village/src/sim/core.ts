@@ -1,5 +1,6 @@
 // RPG 核心：所有會進存檔的變更都經過 dispatch()，寫入命令日誌並附雜湊。
 // 存檔可用兩種方式讀回：快照（快）或從 logStart 重播日誌（驗證），兩者雜湊必須一致。
+import { migrateSnapshot } from './migrate.ts';
 import { Story } from './story.ts';
 import type { Effect, GameData, Slot } from '../data/schema.ts';
 import { type EnemyRecord, type GameState, initialState, stateHash } from './state.ts';
@@ -237,13 +238,21 @@ export class GameCore {
   // ---------- 存讀檔 ----------
   save(label?: string): SaveData {
     return {
-      meta: { version: SAVE_VERSION, rules: 2, seed: this.seed, hash: stateHash(this.state), savedAt: 0, ...(label ? { label } : {}) },
+      meta: { version: SAVE_VERSION, rules: this.data.bindings.revision, seed: this.seed, hash: stateHash(this.state), savedAt: 0, ...(label ? { label } : {}) },
       snapshot: clone(this.state), logStart: clone(this.logStart), log: clone(this.log),
     };
   }
   load(save: SaveData): void {
     if (save.meta.version !== SAVE_VERSION) throw new Error(`存檔版本不符（${save.meta.version}）`);
     if (stateHash(save.snapshot) !== save.meta.hash) throw new Error('存檔已損毀：雜湊不符');
+    const revision = save.meta.rules ?? 2;
+    if (revision !== this.data.bindings.revision) {
+      const migrated = migrateSnapshot(this.data, save.snapshot, revision);
+      this.state = migrated;
+      this.logStart = clone(migrated);
+      this.log = [];
+      return;
+    }
     this.state = clone(save.snapshot);
     // 舊版日誌裏的復甦沒有區分救急藥，手札也可能是舊版文字。保留驗過的快照，
     // 僅在舊紀錄無法照新版規則重播時，從此處接著記錄。

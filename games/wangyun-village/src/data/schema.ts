@@ -287,6 +287,7 @@ export const FILES = {
 } as const;
 
 export interface GameData {
+  bindings: import('./bindings.ts').Bindings;
   items: Record<string, Item>; moves: Record<string, Move>; skills: Record<string, Skill>;
   enemies: Record<string, Enemy>; quests: Record<string, Quest>; npcs: Record<string, Npc>;
   events: GameEvent[]; shops: Record<string, Shop>; endings: Record<string, Ending>;

@@ -10,18 +10,8 @@ from opencc import OpenCC
 from pypinyin import load_phrases_dict
 
 # Voice, tempo and pitch. Use the same voice for each character's barks.
-cast = {
-    'innkeeper': ('zm_yunyang', 1.01, .96), 'peddler': ('zm_yunxia', 1.12, 1.02),
-    'fubo': ('zm_yunjian', .94, .95), 'doctor': ('zm_yunyang', .97, 1.01),
-    'girl': ('zf_xiaobei', 1.04, 1.02), 'achui': ('zm_yunxi', 1.08, 1.05),
-    'smith': ('zm_yunjian', 1.04, .97), 'wang': ('zf_xiaoyi', .97, .94),
-    'scholar': ('zm_yunxi', .98, 1), 'water': ('zf_xiaoxiao', 1.05, .96),
-    'chess': ('zm_yunyang', .91, .91), 'douzi': ('zf_xiaoni', 1.03, 1.1),
-    'farmer': ('zm_yunxia', .96, .94), 'gu': ('zm_yunjian', .96, 1.02),
-    'shiliu': ('zf_xiaobei', 1, 1.08), 'shigan': ('zm_yunjian', 1.09, .91),
-    'lu': ('zf_xiaoyi', .94, 1), 'zaopo': ('zf_xiaoxiao', .93, .89),
-    'shitou': ('zm_yunxi', .91, .91)
-}
+profiles = json.loads(Path('data/bindings.json').read_text(encoding='utf8'))['actors']
+cast = {key: row['voice'] for key, row in profiles.items()}
 root = Path(sys.argv[1])
 out = Path('public/assets/voice')
 out.mkdir(parents=True, exist_ok=True)
@@ -31,6 +21,9 @@ if len(sys.argv) == 4:
     lines = lines[::-1][int(sys.argv[2])::int(sys.argv[3])]
 vocab = json.loads((root/'config.json').read_text())['vocab']
 voices = {p.stem: np.fromfile(p, dtype=np.float32).reshape(-1, 256) for p in (root/'voices').glob('z*.bin')}
+unknown = {voice for voice, _, _ in cast.values()} - voices.keys()
+if unknown:
+    raise ValueError(f'Missing voice profiles: {sorted(unknown)}')
 opt = ort.SessionOptions()
 opt.intra_op_num_threads = 1
 engine = ort.InferenceSession(str(root/'onnx/model_quantized.onnx'), opt, providers=['CPUExecutionProvider'])

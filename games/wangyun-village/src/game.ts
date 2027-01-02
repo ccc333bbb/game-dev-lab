@@ -118,7 +118,24 @@ export class Game {
   private afterDuel() { const b = this.battle!; const f = b.foes.find(x => x.state === 'yield'); if (!f || b.foes.some(x => x.alert && x.state !== 'dead' && x.state !== 'yield')) { if (f) this.yieldT = 0.5; return; } b.foes = b.foes.filter(x => x !== f); this.lock = null; const n = this.dir.npcs.get(f.kind); if (n) { n.seen = false; } this.talkFoe(f.kind, f.x, f.z); }
   /** 交手之後的對話在原地進行。 */
   private talkFoe(kind: string, _x: number, _z: number) { this.dir.frame(this.core, { dt: 0.016, alpha: 0, clock: this.now, battle: this.battle, lock: null, talking: null, heroTalk: false, auto: false, paused: true }); this.talk(this.data.npcs[kind]?.dialogue ?? kind, kind); }
-  private battleEvents(ev: ReturnType<Battle['drain']>) { for (const e of ev) { if (e.type === 'yield' || e.type === 'duel_lost') this.yieldT = 1.7; else if (e.type === 'player_down') this.down(); else if (e.type === 'death' && e.kind === 'lu') { this.save(0); this.yieldT = 0; const talk = () => { if (this.core.state.zone !== 'arena') return; if (this.mode === 'play') this.talk('lu', 'lu'); else if (this.mode === 'menu') setTimeout(talk, 400); /* 剛好開著行囊：收起來再說 */ }; setTimeout(talk, 4200); } } }
+  private battleEvents(ev: ReturnType<Battle['drain']>) {
+    for (const e of ev) {
+      if (e.type === 'yield' || e.type === 'duel_lost') this.yieldT = 1.7;
+      else if (e.type === 'player_down') this.down();
+      else if (e.type === 'death') {
+        const scene = this.data.bindings.aftermath[e.kind];
+        if (!scene) continue;
+        this.save(0);
+        this.yieldT = 0;
+        const talk = () => {
+          if (this.core.state.zone !== scene.zone) return;
+          if (this.mode === 'play') this.talk(this.data.npcs[scene.npc]!.dialogue!, scene.npc);
+          else if (this.mode === 'menu') setTimeout(talk, 400); // 收起行囊再說
+        };
+        setTimeout(talk, scene.delay);
+      }
+    }
+  }
   private down() { this.mode = 'dead'; this.input.active = false; this.input.release(); this.lock = null; this.ui.hud(false); setTimeout(() => this.ui.death(this), 1500); }
   async revive() { const k = this.zone.kind, z = this.core.state.zone; const [to, sp] = k === 'arena' ? ['arena', 'gate'] : k === 'trail' ? (this.battle!.player.z < -30 ? ['trail', 'camp'] : ['trail', 'village']) : k === 'mason' ? ['mason', 'hearth'] : ['village', 'inn1']; void z; this.mode = 'fade'; await this.ui.fade(1); this.core.dispatch({ type: 'revive', zone: to!, spawn: sp! }); await this.build(); this.resume(); this.save(0); void this.ui.fade(0); }
   // ---------- 信號 ----------
