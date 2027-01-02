@@ -7,6 +7,11 @@
 
 ## 進行中
 
+### [ ] 望雲村 RPG 架構審計與壓力測試
+- 2027-01-02 Codex 領取，分支 `task/wangyun-architecture-review`，基準 upstream 792364e。
+- 範圍為 games/wangyun-village 的編譯、模擬、存讀、隔離案例及文件。正式劇情留在原版。
+- 驗收包含基準及改後完整檢查、六種壓測、兩種瀏覽器通關、編劇操作和獨立審稿。依賴本機 Chrome 和 Playwright。
+
 ### [ ] MR Video Lab · E0 即時人像與換景
 - Codex 於 2026-12-31 領取，分支 `task/mr-video-e0`。
 - 目標為完成[獨立的換景試稿台](experiments/mr-video/README.md)並提供本機影片重播。

@@ -1,0 +1,26 @@
+{
+  "npcSpeed": "accepted",
+  "badTime": "accepted",
+  "disconnected": "accepted",
+  "door": "accepted",
+  "blocked": "accepted",
+  "collision": "accepted",
+  "enemy": "accepted",
+  "missingSkill": "accepted",
+  "missingTarget": "accepted",
+  "loop": "accepted",
+  "implicitLoop": "accepted",
+  "variable": "accepted",
+  "missingModel": "smith → model:gone",
+  "wait": {
+    "clock": 400,
+    "gold": 20
+  },
+  "reorderedLegacyLog": {
+    "tea": "active",
+    "log": 1,
+    "replay": false
+  },
+  "removedMap": "accepted",
+  "retiredIntermediateMap": "遷移出生點不存在 old_port,door"
+}
