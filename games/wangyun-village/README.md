@@ -42,6 +42,8 @@
 
 ## 給開發者
 
+[底層模組驗收與獨立裁縫鋪測試](docs/MODULAR-QA.md) · `npm run test:tailor`、`npm run story:routes`。
+
 修改角色或任務前請讀[內容模組設計與引用查詢](docs/MODULAR-RPG.md)。[下一版命名與劇情提案](docs/STORY-REBUILD.md)含謎底，尚未實裝。
 
 ```

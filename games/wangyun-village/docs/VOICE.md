@@ -8,6 +8,8 @@
 
 ## 重做配音
 
+角色的聲線、語速與音高現在由 [bindings.json](../data/bindings.json) 的 actors 提供。先檢查對應聲線在模型目錄中。檔名由角色 ID 和台詞決定，換聲線但保留原台詞時，先在獨立工作副本移出該角色的舊音檔再生成，避免續跑機制跳過。測試劇本不進正式語音清單。
+
 原稿在 `data/dialogues/`、`data/npcs.yaml` 與 `data/modules/*/npcs.yaml`。用 [Kokoro-82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231) 的通用普通話聲線，在開發機離線合成。權重依 Apache-2.0 發布。遊戲只散布自製台詞的合成音檔，不含模型或第三方錄音。
 
 1. 在專案外準備模型目錄，保留該版本的 `onnx/model_quantized.onnx`、`voices/z*.bin` 和原模型的 [config.json](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/config.json)。在 Python 虛擬環境安裝下方工具，另需系統的 FFmpeg、Node.js 與遊戲的 npm 套件。

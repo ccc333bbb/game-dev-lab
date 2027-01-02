@@ -2,6 +2,8 @@
 
 2027-01-02 · 設計決議 001 · [基準 7bbbaf3](https://github.com/ccc333bbb/game-dev-lab/tree/7bbbaf3b9134b11e7145ed85da7074042be03fe9/games/wangyun-village) · [下一階段劇本提案](STORY-REBUILD.md)
 
+[第二輪驗收、截圖與重現方式](MODULAR-QA.md) · [第二輪決議](#phase-two)
+
 ## 決定與界線
 
 保留 TypeScript、Three.js、YAML、Zod、既有命令日誌及靜態站部署。將經常一起改動的任務、NPC、商店、事件放進同一個可審查的目錄。建置時組成原有 GameData，遊戲只載入一份資料。這次不改地名、台詞、數值、鏡頭、語音或存檔格式。尚未合併的試玩修補 PR #11 另行審查。
@@ -80,20 +82,62 @@ rg -n 'smith|achui|trial|鐵匠|阿錘|淬鍊' src tools data tests docs
 2. 職業變動但仍是同一人時保留人物 ID。完全不同的人建立新 ID，另列舊存檔對應。裁縫與兩個孩子各自有作息、雨天位置、對話與可見條件。飛賊身分揭穿由旗標驅動，避免重複生成同一人。
 3. 先決定兵器成長、木人教學、鐵礦及試劍獎勵的新去處。核對 battle.ts 的 trial 判定、ui/ui.ts、guide.ts、結局與經濟測試。別把武器升級悄悄改成只顯示文字的服務。
 4. 分開送審人物與店面。檢查 face.ts、角色生成工具、工作動畫、voice.py、語音清單、rooms.ts、house.ts、招牌、碰撞、環境聲與配樂觸發。保留既有音樂的段落也應記錄理由。
-5. 測試白天、雨夜、認親前後、拒絕調查、提前拾物、讀檔、結局。附同機位截圖和音訊抽聽。此次未替換美術或角色。
+5. 測試白天、雨夜、認親前後、拒絕調查、提前拾物、讀檔、結局。附同機位截圖和音訊抽聽。正式版未換角。獨立版採下方第二輪設計。
 
-## 存檔與後續工作
+<a id="phase-two"></a>
 
-本次不變更 SAVE_VERSION、命令或既有 ID。故事重建若刪除階段、移動對話選項序號或改變效果，快照能讀並不保證舊命令日誌能重播。改版前保存各階段舊檔，分別制定 snapshot、logStart、log、fired、任務、背包及地圖位置策略。不能安全轉換就保留舊版讀取路徑或明示不相容，禁止靜默重置。
+## 第二輪決議 003（2027-01-02）
 
-| 次序 | 尚待實作 | 完成證據 |
-|---|---|---|
-| 1 | 將 battle.ts 的試劍專名、教學與服務條件抽成可驗證設定 | 換訓練任務無需改戰鬥判定，原三招與獎勵相同 |
-| 2 | 人物外觀、聲線、工作動作和場景資產清單 | 故意漏一個動作或聲線時能指出角色、資產與缺口 |
-| 3 | 舊檔遷移與路線覆蓋 | 舊檔分段回放，二選一、亂序訪談、永久錯過都有案例 |
-| 4 | 裁縫鋪小樣 | 只做一間店、三人、兩條證詞，人工驗收後才擴地圖 |
+上輪基準為 [4984a8e](https://github.com/fallrising/game-dev-lab/tree/4984a8ea7c9d3d89fcea06f672411ffa8a81491b/games/wangyun-village)。[驗收與三張截圖](MODULAR-QA.md)記錄這一輪的重現方式。正式劇情與測試劇本分開審查。
 
-## 回歸基準
+### 角色與職業如何替換
+
+沿用 NPC 的穩定 ID。角色的掛接資料集中在 [bindings.json](../data/bindings.json)，由 [Bindings](../src/data/bindings.ts) 驗證型別，再由 [verifyBindings](../tools/verify-bindings.ts) 驗證引用。編譯後放在 GameData.bindings，原 YAML 欄位與排序保持相同。
+
+| 改動 | 編輯位置與行為 |
+|---|---|
+| 換人或換衣著 | actors 的 model 選擇已打包的整套 GLB、臉型、色盤、髮型與服裝。預載、臨近載入、戰鬥與結局共用映射。NPC ID 繼續決定對話、關係與記憶。單改 look 不會重製模型 |
+| 變更關係 | guardian 指向監護人角色 ID。編譯時檢查失聯與循環，查 npc:tailor 可找到關係使用者（在測試資料上執行 storyLinks）。身分揭露另由故事旗標控制 |
+| 換聲音 | voice 三欄依序是聲線、語速、音高。[voice.py](../tools/voice.py) 讀同一份表。實際生成時檢查聲線檔，換聲線須重製該人的舊語音，請見 [VOICE](VOICE.md) |
+| 換工作 | 作息的 act 與 place 配合 [動作表](../src/data/actions.ts)。手持道具、動作片段、工作聲響分別由既有動畫及 workSounds 消費。新動作仍須實作骨架和聲音 |
+| 換建築 | [外觀與結構](../src/data/buildings.ts) 共用台基及柱腳尺寸。[室內預設](../src/render/room-presets.ts) 處理材質、燈具及窗型。外屋 style、招牌、入口、室內 style、props、surface、ambience、工作點與連線分開配置。layoutOf 和 spaceOf 共用道具擺放。路徑快取按區域物件隔離 |
+| 換訓練 | training 指定任務、階段、教學名稱、提示、手冊、招式線索與有序 steps。先比對 move 或 scale，僅首個匹配且尚未記錄的步驟送事件。事件處理器負責寫旗標；教學由 done 指定結束旗標 |
+| 換決鬥與戰後演出 | duels 按敵種定義停手血量比例、玩家落敗及敵人認輸的事件。aftermath 按敵種指定戰後 NPC、區域與延遲毫秒。正式值保留三成停手與原本 4200 毫秒等待 |
+
+換裝以「可重用完整造型」為單位。現有特殊道具、挑水動作、武器、建築專用幾何、各招教學按鍵與故事文字仍由對應模組提供。製作全新衣版、臉、音樂、NPC 動畫或房型時仍要提供素材與演出，沒有自動合成這些內容。
+
+### 測試包的邊界
+
+[variant](../tools/variant.ts) 先深複製正式 GameData，再對副本明確增刪，校驗各資料表、事件唯一性、資產與故事引用。正式版只使用 yamlData。測試版用獨立建置入口 [tailor-preview](../tools/tailor-preview.mjs)，不讀 Vite 正式設定、不寫 dist、使用臨時目錄和獨立瀏覽器環境。不存在正式版切換開關。
+
+[測試包](../tests/fixtures/tailor.ts) 移除 smith 的 NPC、對話和模型映射。阿錘留在室外修刀攤，承接店主、淬鍊與舊劍傳聞。保留原試劍任務、兩種獎勵及室外鐵具。smithy 保留為空間 ID，門牌、室內和進出提示改用針線鋪。裘三娘在織機工作，兩個孩子各有 ID、作息、雨天位置及獨立證詞。先拿到的證詞不清空，接任務與收證都發 family_review，收齊後只進一次 report。測試中「守密」給三文，僅用於檢查重領。
+
+### 快照遷移
+
+正式資料 rules 仍為 2，測試為 3。load 先驗證格式及雜湊，同版保持原有快照與重播，沒有 rules 的舊檔沿用原相容路徑。跨版才執行 [migrateSnapshot](../src/sim/migrate.ts)。migrations 的鍵是來源版本，每步加一，形如以下節錄。
+
+```json
+{
+  "2": {
+    "stages": { "old:probe": ["family", "ask"] },
+    "actors": { "smith": "tailor" },
+    "events": { "ev_old": "ev_trial_ok" },
+    "zones": { "smithy": ["smithy", "door"] }
+  }
+}
+```
+
+表內的 old:probe 與 ev_old 只用於測試，不是正式存檔。actor 對應只搬移 met_ 計數，不替編劇判定其他秘密旗標。舊屋內玩家回到指定安全出生點。跨版成功後以新快照建立 logStart，清空新局的舊指令鏈，保留原輸入檔。不同版本的選項序號或指令效果不強行重播。缺少步驟、未映射的失效任務、事件、道具或區域、版本倒退或任務碰撞會拒絕載入。道具、技能、商店、自由旗標等跨版本改名不在這次映射範圍，改版時須先擴充規則並測試。多步遷移的出生點必須存在於目標資料。
+
+### 任務可達性
+
+`npm run story:routes` 用 [明列的路線](../tests/routes.test.ts) 從新局透過 DialogueRunner 與 GameCore 命令取得信號。每條紀錄先驗證重播。[routeCoverage](../tools/reachability.ts) 只計算同一條紀錄中最後已到終態的任務，逐一核對所有階段及三個結局。新增任務而未提供成功或失敗路線會列出缺少的階段。每次增加支線應同時增加正反路徑。
+
+這種驗證證明每個現有階段至少有一條邏輯路線。它不枚舉所有旗標、時間、亂數和操作組合。指令層可直接模擬拾取與戰鬥結果，另用瀏覽器通關檢查導航、戰鬥和真實鍵盤／觸控輸入。要新增地圖時仍需驗證可走區域、碰撞、出入口、復活與教學。
+
+新增查詢範例包括 `model:smith`、`voice:zm_yunjian`、`building:smithy`、`room:smithy`、`ambience:forge`、`move:light4` 和 `trigger:trial_light4`，使用 `npm run story:check -- 目標`。
+
+## 第一輪回歸基準（歷史紀錄）
 
 在基準與本次版本各執行下列命令，將 stdout 分別存檔後以 cmp 比較。兩者相同，含末尾換行共 214406 bytes。這個基準僅用於純重構，劇情正式改版後應另存新基準。
 
@@ -101,7 +145,7 @@ rg -n 'smith|achui|trial|鐵匠|阿錘|淬鍊' src tools data tests docs
 node --experimental-strip-types --input-type=module -e "import {loadGameData} from './tools/yaml-data.ts';console.log(JSON.stringify(loadGameData('data')))"
 ```
 
-另跑 npm run check、npm run play -- --sides、npm run play -- --portrait、npm run layout。實測結果見 [PROGRESS](../PROGRESS.md) 與 PR。若需退回，整體撤回程式與資料搬移的提交，避免舊載入器只讀到根檔。
+第二輪多了 bindings 欄位，比對方式見 [驗收報告](MODULAR-QA.md)。另跑 npm run check、npm run play -- --sides、npm run play -- --portrait、npm run layout。實測結果見 [PROGRESS](../PROGRESS.md) 與 PR。若需退回，整體撤回程式與資料搬移的提交，避免舊載入器只讀到根檔。
 
 ### 跨版本存檔實驗
 
