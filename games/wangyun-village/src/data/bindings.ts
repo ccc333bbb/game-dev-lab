@@ -18,6 +18,7 @@ export const Bindings = z.strictObject({
     shops: z.record(id, id).optional(),
     pickups: z.record(id, id).optional(),
     foes: z.record(id, id).optional(),
+    enemyKinds: z.record(id, id).optional(),
   })).default({}),
   actors: z.record(id, z.strictObject({
     model: id,

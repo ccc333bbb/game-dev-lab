@@ -58,6 +58,7 @@ export function migrateSnapshot(data: GameData, source: GameState, from: number)
     s.skills = remap(s.skills, skill, '劍意');
     s.activeSkill = skill(s.activeSkill);
     s.looted = remap(s.looted, id => plan.pickups?.[id] ?? id, '拾取');
+    s.slain = remap(s.slain, id => plan.enemyKinds?.[id] ?? id, '敵種');
     s.enemies = remap(s.enemies, id => plan.foes?.[id] ?? id, '敵人出生點');
     s.shopSold = remap(s.shopSold, key => {
       const [shop, sku] = key.split(':');
@@ -91,6 +92,9 @@ export function migrateSnapshot(data: GameData, source: GameState, from: number)
   for (const key of Object.keys(s.shopSold)) {
     const [shop, sku] = key.split(':');
     if (!data.shops[shop!]?.stock.some(row => row.item === sku)) throw Error('無法遷移商店 ' + key);
+  }
+  for (const id of Object.keys(s.slain)) {
+    if (!Object.hasOwn(data.enemies, id)) throw Error('無法遷移敵種 ' + id);
   }
   const zones = Object.values(data.zones);
   for (const id of Object.keys(s.looted)) {

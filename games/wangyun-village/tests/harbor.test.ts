@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../tools/yaml-data.ts';
+import { variant } from '../tools/variant.ts';
 import { verifyBindings } from '../tools/verify-bindings.ts';
 import { GameCore } from '../src/sim/core.ts';
 import { DialogueRunner } from '../src/sim/dialogue.ts';
@@ -24,8 +25,8 @@ function resume(c: GameCore) {
   return next;
 }
 function visit(c: GameCore, npc: string, ...ids: string[]) {
-  expect(npcPose(data, npc, c.state)?.zone).toBe(c.state.zone);
-  const d = new DialogueRunner(c, data.npcs[npc].dialogue!, npc);
+  expect(npcPose(c.data, npc, c.state)?.zone).toBe(c.state.zone);
+  const d = new DialogueRunner(c, c.data.npcs[npc].dialogue!, npc);
   d.start();
   for (let i = 0; !d.done && i < 15; i++) {
     const view = d.view()!;
@@ -39,10 +40,10 @@ function visit(c: GameCore, npc: string, ...ids: string[]) {
   expect(ids).toEqual([]);
 }
 function cross(c: GameCore) {
-  const p = data.zones[c.state.zone].portals[0];
+  const p = c.data.zones[c.state.zone].portals[0];
   expect(evalCondition(p.when, c.state)).toBe(true);
   c.dispatch({ type: 'enter', zone: p.to[0], spawn: p.to[1] });
-  expect(c.state.pos).toEqual(data.zones[p.to[0]].spawns[p.to[1]].pos);
+  expect(c.state.pos).toEqual(c.data.zones[p.to[0]].spawns[p.to[1]].pos);
 }
 function fight(c: GameCore, ...moves: ('skill' | 'heavy' | 'light')[]) {
   const zone = c.state.zone;
@@ -112,6 +113,32 @@ describe('借潮 · 獨立內容根', () => {
     for (const name of ['cut_post', 'give_float']) c.dispatch({ type: 'event', name });
     expect(c.state.gold).toBe(20 - 9 + 7 + 3);
     expect(resume(c).stockOf('stores').find(s => s.item === 'brine')?.left).toBe(0);
+  });
+
+  it('先退獒再接令，改敵種 ID 不丟失擊倒數或令證人永久消失', () => {
+    const old = fresh();
+    old.dispatch({ type: 'pickup', zone: 'quay', id: 'driftwood' });
+    cross(old);
+    fight(old, 'skill', 'heavy', 'skill');
+    const save = old.save();
+    expect(save.snapshot.slain.hound).toBe(1);
+    const renamed = (map: boolean) => variant(data, 'data', d => {
+      Object.assign(d, JSON.parse(JSON.stringify(d).replaceAll('hound', 'beast')));
+      d.bindings.revision = 3;
+      d.bindings.migrations['2'] = { actors: {}, events: { hound_falls: 'beast_falls' }, zones: {}, stages: {},
+        ...(map ? { enemyKinds: { hound: 'beast' } } : {}) };
+    });
+    expect(() => new GameCore(renamed(false)).load(save)).toThrow('敵種 hound');
+    const next = new GameCore(renamed(true));
+    expect(next.load(save)).toBe('migrated');
+    expect(next.state.slain).toEqual({ beast: 1 });
+    expect(next.enemyAlive(next.data.zones.reef.enemies[0])).toBe(false);
+    visit(next, 'wright', 'ask');
+    cross(next);
+    visit(next, 'warden', 'accept');
+    visit(next, 'warden', 'open');
+    expect(next.state.quests.tide).toBe('open');
+    expect(GameCore.replay(next.data, next.save()).ok).toBe(true);
   });
 
   for (const proof of ['early', 'late', 'witness', 'both']) for (const ending of ['open', 'shut']) {
