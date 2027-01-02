@@ -1,0 +1,33 @@
+zaopo:
+  name: 灶婆婆
+  title: 老鏢頭
+  dialogue: zaopo
+  speed: 0.68
+  look: { base: f, hair: buns, outfit: ruqun, color: '#4c5661', trim: '#30343a', skirt: '#5a5145', skin: '#cf9d79', hairColor: '#c4bfb5', scarf: '#6a5a48', apron: '#a39a87', scale: 0.93 }
+  barks:
+    - { when: { quest: main, stage: complete }, text: 煙是直的。今天沒有霧。 }
+    - { when: { quest: stove, stage: shared }, text: 狗今天歇著。 }
+    - { when: { time: ['19:30', '05:00'] }, text: （她哼著一段曲子，哼到一半，停了。） }
+    - { text: （她學了一聲雞叫，清了清嗓子。） }
+  schedule:
+    - { at: '05:00', place: mason__hearth_side, act: work }
+    - { at: '08:30', place: mason__rope_side, act: work }
+    - { at: '09:30', place: mason__hearth_side, act: work }
+    - { at: '13:00', place: mason__n2_yard, act: sweep }
+    - { at: '14:00', place: mason__hearth_side, act: work }
+    - { at: '17:00', place: mason__rope_side, act: work }
+    - { at: '18:00', place: mason__hearth_side, act: work }
+    - { at: '21:30', place: mason__hearth_rest, act: sit }
+shitou:
+  name: 老石頭
+  title: 點睛手
+  dialogue: shitou
+  speed: 0.6
+  look: { base: m, hair: beard, outfit: duanda, color: '#7f7a6e', trim: '#4d483f', pants: '#545047', skin: '#b8876a', hairColor: '#b3aea4', apron: '#6a4c34', scale: 1.0 }
+  barks:
+    - { when: { var: npc.shigan, value: home }, text: 手穩一點。你爺爺看著呢。 }
+    - { when: { quest: lion, stage: opened }, text: 風拐彎了。 }
+    - { text: 叮。叮。……叮。 }
+  schedule:
+    - { at: '05:30', place: mason__shed, act: carve }
+    - { at: '20:30', place: mason__shed, act: sit }

@@ -22,9 +22,3 @@ clinic:
   stock:
     - { item: herb, count: 6 }
     - { item: ginger_soup, count: 4 }
-smithy:
-  name: 鐵匠鋪
-  keeper: achui
-  stock:
-    - { item: tiexian, count: 1, when: { quest: trial, stage: [edged] } }
-    - { item: iron_ore, count: 3 }

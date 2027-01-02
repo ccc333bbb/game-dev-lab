@@ -1,5 +1,6 @@
 // RPG 核心：所有會進存檔的變更都經過 dispatch()，寫入命令日誌並附雜湊。
 // 存檔可用兩種方式讀回：快照（快）或從 logStart 重播日誌（驗證），兩者雜湊必須一致。
+import { Story } from './story.ts';
 import type { Effect, GameData, Slot } from '../data/schema.ts';
 import { type EnemyRecord, type GameState, initialState, stateHash } from './state.ts';
 import { type Signal, addItem, applyEffect, clampVitals, evalCondition } from './dsl.ts';
@@ -44,6 +45,7 @@ export const refineCost = (level: number) => ({ gold: 40 + level * 45, ore: 1 + 
 export const MAX_REFINE = 3;
 
 export class GameCore {
+  private readonly story: Story;
   readonly data: GameData;
   readonly seed: number;
   state: GameState;
@@ -53,6 +55,7 @@ export class GameCore {
   onSignals: ((signals: Signal[], cmd: Command) => void)[] = [];
 
   constructor(data: GameData, seed = 20261229) {
+    this.story = new Story(data);
     this.data = data; this.seed = seed;
     this.state = initialState(seed);
     const st = deriveStats(data, this.state); this.state.hp = st.hp; this.state.mp = st.mp;
@@ -83,19 +86,10 @@ export class GameCore {
   }
 
   private effects(list: Effect[] | undefined, out: Signal[]): void {
-    for (const e of list ?? []) applyEffect(this.data, e, this.state, out, n => this.fire(n, out));
+    this.story.effects(this.state, list, out);
   }
-  private depth = 0;
   private fire(name: string, out: Signal[]): void {
-    if (this.depth > 8) throw new Error('事件遞迴過深：' + name);
-    this.depth++;
-    try {
-      for (const ev of this.data.events) {
-        if (ev.on !== name || (ev.once && this.state.fired.includes(ev.id)) || !evalCondition(ev.when, this.state)) continue;
-        if (ev.once) this.state.fired.push(ev.id);
-        this.effects(ev.effects, out);
-      }
-    } finally { this.depth--; }
+    this.story.fire(this.state, name, out);
   }
 
   private execute(cmd: Command, out: Signal[]): void {

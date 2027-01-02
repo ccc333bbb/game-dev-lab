@@ -5,6 +5,8 @@ import { basename, join, relative } from 'node:path';
 import { parse } from 'yaml';
 import type { Plugin } from 'vite';
 import type { z } from 'zod';
+import { storyLinks } from './story-links.ts';
+import { assemble } from './modules.ts';
 import { FILES, type GameData } from '../src/data/schema.ts';
 
 export function loadGameData(root: string): GameData {
@@ -15,13 +17,17 @@ export function loadGameData(root: string): GameData {
     return r.data;
   };
   const dir = (d: string) => readdirSync(join(root, d)).filter(f => f.endsWith('.yaml')).sort();
-  const one = <K extends 'items' | 'moves' | 'skills' | 'enemies' | 'quests' | 'npcs' | 'events' | 'shops' | 'endings'>(k: K) => read(join(root, k + '.yaml'), FILES[k]);
-  return {
+  const one = <K extends 'items' | 'moves' | 'skills' | 'enemies' | 'endings'>(k: K) => read(join(root, k + '.yaml'), FILES[k]);
+  const { npcs, quests, events, shops } = assemble(root, (dir, part) => read(join(root, dir, part + '.yaml'), FILES[part]));
+  const data = {
     items: one('items'), moves: one('moves'), skills: one('skills'), enemies: one('enemies'),
-    quests: one('quests'), npcs: one('npcs'), events: one('events'), shops: one('shops'), endings: one('endings'),
+    quests, npcs, events, shops, endings: one('endings'),
     dialogues: Object.fromEntries(dir('dialogues').map(f => [basename(f, '.yaml'), read(join(root, 'dialogues', f), FILES.dialogue)])),
     zones: Object.fromEntries(dir('zones').map(f => [basename(f, '.yaml'), read(join(root, 'zones', f), FILES.zone)])),
   } as GameData;
+  const { errors } = storyLinks(data);
+  if (errors.length) throw Error('劇情引用失效\n' + errors.join('\n'));
+  return data;
 }
 
 const VIRTUAL = 'virtual:game-data';

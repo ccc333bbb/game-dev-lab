@@ -1,0 +1,27 @@
+kite:
+  name: 飛燕傳書
+  giver: 小豆子
+  summary: 小豆子托燕子給山上的白衣姐姐捎句話。線斷了，紙鳶掛在山道的枯松上。
+  stages:
+    active: { text: 替小豆子找回紙鳶，或做一隻新的, at: [pine], hint: 枯松在山道岔口往東；竹篾得去竹林削，柳遲會糊紙 }
+    strips: { text: 帶竹篾去找書生柳遲, at: [scholar] }
+    returned: { text: 燕子背回一個不化的霜手印, end: complete }
+    remade: { text: 新燕子肚皮上有半句詩, end: complete }
+chess:
+  name: 一子三劍
+  giver: 棋翁
+  summary: 師父替祖父續一盤殘局，押下一塊玉。玉上怎麼有三個人的劍穗？
+  stages:
+    active: { text: 想一想棋翁的殘局, at: [chess], hint: 去祠堂察看匾額，匾沿上有兩行劍刻的小字 }
+    solved: { text: 棋贏了半目。三結佩歸你了, end: complete }
+    yielded: { text: 你沒落子，陪他把茶喝完了, end: complete }
+    lost: { text: 落子無悔, end: failed }
+thief:
+  name: 榴字一刀
+  giver: 福伯
+  summary: 福伯櫃上六隻胭脂盒全給翻了個底朝天。只少了隻空盒，還有兩個饅頭。
+  stages:
+    active: { text: 找出是誰拿了福伯的東西, at: [d_w2], hint: 空屋的窗紙是新破的。白天沒人，夜裡再去 }
+    found: { text: 告訴福伯，或者替她瞞下來, at: [fubo] }
+    reported: { text: 東西還了，人也走了, end: complete }
+    covered: { text: 你付了錢，福伯多找了你兩文, end: complete }

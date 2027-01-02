@@ -1,0 +1,28 @@
+achui:
+  name: 阿錘
+  dialogue: achui
+  speed: 1.2
+  look: { base: m, hair: buzz, outfit: duanda, color: '#7a5236', trim: '#2f2620', pants: '#41362b', skin: '#c08a64', apron: '#4b3a2c', scale: 1.0 }
+  barks:
+    - { when: { quest: trial, stage: active }, text: 木人樁就在外頭，別怕打壞。 }
+    - { text: 聽，這一聲是脆的。 }
+  schedule:
+    - { at: '06:00', place: anvil_side, act: hammer }
+    - { at: '12:00', place: smithy__bench, act: idle }
+    - { at: '13:30', place: anvil_side, act: hammer }
+    - { at: '18:30', place: smithy__bench, act: idle }
+  rain: { place: smithy__bench, act: idle }
+smith:
+  name: 老鐵
+  title: 聽火匠
+  dialogue: smith
+  speed: 0.95
+  look: { base: m, hair: beard, outfit: duanda, color: '#584233', trim: '#2a221c', pants: '#3b3128', skin: '#b57f5b', apron: '#3d2f25', scarf: '#6b5a48', scale: 1.06 }
+  barks:
+    - { text: 爐火正旺。 }
+  schedule:
+    - { at: '05:30', place: forge_side, act: work }
+    - { at: '12:00', place: smithy__forge, act: work }
+    - { at: '14:00', place: forge_side, act: work }
+    - { at: '18:00', place: smithy__forge, act: idle }
+  rain: { place: smithy__forge, act: work }

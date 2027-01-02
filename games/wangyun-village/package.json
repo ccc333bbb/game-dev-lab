@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run test && npm run build",
+    "story:check": "node --experimental-strip-types tools/story-check.ts",
     "shoot": "node tools/shoot.mjs",
     "play": "node tools/playthrough.mjs",
     "economy": "node --experimental-strip-types tools/economy.ts",
