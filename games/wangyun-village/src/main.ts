@@ -6,6 +6,7 @@ import { Assets } from './render/assets.ts';
 import { Director } from './render/director.ts';
 import { Doll } from './render/doll.ts';
 import { Gfx } from './render/gfx.ts';
+import { titleCast } from './render/shots.ts';
 import { Sky } from './render/sky.ts';
 import { npcPose } from './sim/schedule.ts';
 import { Ui } from './ui/ui.ts';
@@ -23,7 +24,7 @@ async function start() {
   addEventListener('contextmenu', e => e.preventDefault());
   // 先等牌匾與地圖用字。離線缺字型時仍能以系統字型遊玩。
   const font = document.fonts.load('16px "Wangyun Song"', '望雲村').catch(() => []);
-  await dir.load(['hero', 'fubo', 'innkeeper'], k => ui.progress(0.08 + k * 0.82)); await Promise.race([font, new Promise(resolve => setTimeout(resolve, 1500))]); await dir.dress(game.core); dir.doll = new Doll(gfx); const up = game.title(); game.tick(0.001); await dir.warm(game.core, up); ui.progress(1); gfx.render(); let last = performance.now(); const step = (now: number) => { const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now; game.frame(now); draw(dt); }; const draw = (dt: number) => { if (dir.dollOn) { dir.doll!.sync(game.core, dir.chars); dir.doll!.render(dt); } else gfx.render(); }; redraw = () => { if (!manual) draw(0); };
+  await dir.load(titleCast(DATA, game.core.state), k => ui.progress(0.08 + k * 0.82)); await Promise.race([font, new Promise(resolve => setTimeout(resolve, 1500))]); await dir.dress(game.core); dir.doll = new Doll(gfx); const up = game.title(); game.tick(0.001); await dir.warm(game.core, up); ui.progress(1); gfx.render(); let last = performance.now(); const step = (now: number) => { const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now; game.frame(now); draw(dt); }; const draw = (dt: number) => { if (dir.dollOn) { dir.doll!.sync(game.core, dir.chars); dir.doll!.render(dt); } else gfx.render(); }; redraw = () => { if (!manual) draw(0); };
   let manual = q.has('test') && q.has('manual'); const loop = (now: number) => { if (!manual) step(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.suspend(true); if (game.mode === 'play') game.open('gear'); } else audio.suspend(false); });
   if (q.has('test')) { game.freezeTier(); (window as never as Record<string, unknown>).__wy = { game, dir, gfx, ui, audio, pose: (id: string) => npcPose(DATA, id, game.core.state), manual(on: boolean) { manual = on; last = performance.now(); }, step(dt: number, n = 1, render = true) { for (let i = 0; i < n; i++) game.tick(dt); if (render) draw(dt); } }; }
 }

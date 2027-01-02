@@ -29,7 +29,7 @@ export class Panels {
   tick(_dt: number, g: Game) { if (this.tab === 'gear') g.dir.dollOn = true; }
   redraw(g: Game) { const s = [...this.el.querySelectorAll('.scroll')].map(q => q.scrollTop); this.draw(g); this.el.querySelectorAll('.scroll').forEach((q, i) => { q.scrollTop = s[i] ?? 0; }); }
   private draw(g: Game) {
-    const main = TABS.some(t => t[0] === this.tab), title = g.mode === 'title'; g.dir.dollOn = this.tab === 'gear'; this.el.className = 'menu' + (this.tab === 'gear' ? ' doll' : '') + (!main || title ? ' over' : ''); const body = ({ gear: () => this.gear(g), bag: () => this.bag(g), skill: () => this.skill(g), journal: () => this.journal(g), map: () => this.mapp(g), save: () => this.saves(g), opt: () => this.options(g), guide: () => [guide(g.input.device, this.chapter, i => this.read(g, i), g.data.bindings.training.guide)], shop: () => this.shop(g), refine: () => this.refine(g) } as Record<string, () => HTMLElement[]>)[this.tab]!();
+    const main = TABS.some(t => t[0] === this.tab), title = g.mode === 'title'; g.dir.dollOn = this.tab === 'gear'; this.el.className = 'menu' + (this.tab === 'gear' ? ' doll' : '') + (!main || title ? ' over' : ''); const body = ({ gear: () => this.gear(g), bag: () => this.bag(g), skill: () => this.skill(g), journal: () => this.journal(g), map: () => this.mapp(g), save: () => this.saves(g), opt: () => this.options(g), guide: () => [guide(g.input.device, this.chapter, i => this.read(g, i), g.data)], shop: () => this.shop(g), refine: () => this.refine(g) } as Record<string, () => HTMLElement[]>)[this.tab]!();
     this.el.replaceChildren(h('div.shade'), ...(main && !title ? [h('div.tabs', null, ...TABS.map(([k, n]) => h('button' + (k === this.tab ? '.on' : ''), { onclick: () => this.go(k, g) }, n)))] : []), ...body, h('button.close', { onclick: () => this.ui.exit(), 'aria-label': '關閉' }, '收'));
     for (const q of this.el.querySelectorAll<HTMLElement>('.scroll')) { const box = q.closest<HTMLElement>('.panel'); if (!box || q.scrollHeight < q.clientHeight + 12) continue; const a = q.getBoundingClientRect(), b = box.getBoundingClientRect(), e = h('i.hint', { style: `left:${a.left - b.left - box.clientLeft + a.width / 2}px` }); box.append(e); const f = () => { e.style.opacity = q.scrollTop + q.clientHeight > q.scrollHeight - 12 ? '0' : '.8'; }; q.addEventListener('scroll', f, { passive: true }); f(); } // 還有內容就在底下畫個箭頭
     if (this.tab === 'gear') { const sh = this.el.querySelector<HTMLElement>('.shade')!; sh.style.display = 'block'; sh.style.background = 'none'; let px = 0, on = false; sh.addEventListener('pointerdown', e => { on = true; px = e.clientX; sh.setPointerCapture(e.pointerId); }); sh.addEventListener('pointermove', e => { if (on) { g.dir.doll?.spin((e.clientX - px) * 0.008); px = e.clientX; } }); sh.addEventListener('pointerup', () => { on = false; }); }
@@ -82,7 +82,7 @@ export class Panels {
     if (this.tab !== 'guide') return;
     // 裝置可能在 pointerdown 換掉。只換正文，保留手指剛按住的章節按鈕。
     const sheet = this.el.querySelector('.scroll')!;
-    const next = guide(g.input.device, this.chapter, i => this.read(g, i), g.data.bindings.training.guide);
+    const next = guide(g.input.device, this.chapter, i => this.read(g, i), g.data);
     sheet.replaceChildren(...next.querySelector('.scroll')!.childNodes);
   }
   private tip: HTMLElement | null = null;

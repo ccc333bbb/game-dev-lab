@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import icons from '../src/ui/icons.json';
 import { ACTS, actAt, BEAST_MOVES, HUMAN_MOVES } from '../src/render/actors.ts';
 import { AnimLib } from '../src/render/anim.ts';
+import { titleCast } from '../src/render/shots.ts';
 import { FOE_MODEL } from '../src/render/director.ts';
 import { HELD } from '../src/render/held.ts';
 import { LAYERS } from '../src/render/layers.ts';
@@ -31,12 +32,14 @@ describe('素材', () => {
   it('首次可玩下載不超過 25 MB', () => { // 進村所需：全部材質、植被、介面、動作，加上村內角色；敵人與換裝模型延後載入。程式以 gzip 後 0.4 MB 計
     // 對話按句請求，其他區域的居民、裝備與敵人亦按需載入。開局村內即使看不到也全計。
     const s = newGame().state;
-    const visible = new Set(['hero', 'fubo', 'innkeeper', ...DATA.zones.village!.enemies.map(e => e.kind)]);
+    // Keep the historical two models in the budget too, even if the title camera moves.
+    const visible = new Set(['innkeeper', 'fubo', ...titleCast(DATA, s), ...DATA.zones.village!.enemies.map(e => e.kind)]);
     for (const id of Object.keys(DATA.npcs)) if (npcPose(DATA, id, s)?.zone === 'village') visible.add(id);
+    const models = new Set([...visible].map(id => DATA.bindings.actors[id]?.model ?? id));
     const first = files(join(root, 'public')).filter(f => {
       if (/[/\\]voice[/\\][^/\\]+\.mp3$/.test(f)) return false;
       const id = /[/\\]chars[/\\](\w+)\.glb$/.exec(f)?.[1];
-      if (!id || visible.has(id)) return true;
+      if (!id || models.has(id)) return true;
       return !DATA.npcs[id] && !DATA.enemies[id] && !/^(hero_|gear_)/.test(id);
     }).reduce((a, f) => a + statSync(f).size, 0);
     expect(first / 1e6 + 0.4).toBeLessThan(25);
@@ -48,9 +51,9 @@ describe('資料 → 畫面', () => {
     const h = clips('human.anim', 'pelvis', ['foot_l', 'foot_r']), b = clips('beast.anim', 'hips', ['front_leg_foot_l', 'back_leg_foot_l']); for (const [k, m] of Object.entries(DATA.moves)) if (k !== 'dummy_none') expect(HUMAN_MOVES[m.anim] ?? BEAST_MOVES[m.anim], `${k} → ${m.anim}`).toBeTruthy();
     for (const [k, c] of Object.entries(HUMAN_MOVES)) expect(() => h.clip(c.c), k).not.toThrow(); for (const [k, c] of Object.entries(BEAST_MOVES)) expect(() => b.clip(c.c), k).not.toThrow(); for (const [k, a] of Object.entries(ACTS)) { if (a.c) expect(() => h.clip(a.c), k).not.toThrow(); if (a.held) expect(HELD[a.held], a.held).toBeTruthy(); }
   });
-  it('結局每頁的人物都有模型與動作', () => { for (const [id, e] of Object.entries(DATA.endings)) for (const p of e.pages) for (const f of p.cast ?? []) { expect(ACTS[f.act], `${id}：${f.who} ${f.act}`).toBeTruthy(); expect(existsSync(pub(`chars/${f.who}.glb`)), f.who).toBe(true); } });
+  it('結局每頁的人物都有模型與動作', () => { for (const [id, e] of Object.entries(DATA.endings)) for (const p of e.pages) for (const f of p.cast ?? []) { expect(ACTS[f.act], `${id}：${f.who} ${f.act}`).toBeTruthy(); expect(existsSync(pub(`chars/${DATA.bindings.actors[f.who]?.model ?? f.who}.glb`)), f.who).toBe(true); } });
   it('村民作息的動作都有演出', () => { for (const [id, n] of Object.entries(DATA.npcs)) for (const s of n.schedule) expect(ACTS[actAt(s.act, s.place)], `${id}：${s.act}`).toBeTruthy(); });
-  it('敵人與村民都有模型檔', () => { for (const k of Object.keys(DATA.enemies)) { expect(FOE_MODEL[k], k).toBeTruthy(); if (FOE_MODEL[k] !== 'none') expect(existsSync(pub(`chars/${k}.glb`)), k).toBe(true); } for (const k of Object.keys(DATA.npcs)) expect(existsSync(pub(`chars/${k}.glb`)), k).toBe(true); });
+  it('敵人與村民都有模型檔', () => { for (const k of Object.keys(DATA.enemies)) { expect(FOE_MODEL[k], k).toBeTruthy(); if (FOE_MODEL[k] !== 'none') expect(existsSync(pub(`chars/${k}.glb`)), k).toBe(true); } for (const k of Object.keys(DATA.npcs)) expect(existsSync(pub(`chars/${DATA.bindings.actors[k].model}.glb`)), k).toBe(true); });
   it('物品與劍意都有圖示', () => { for (const [k, i] of Object.entries(DATA.items)) expect(icons.names, `${k}：${i.icon}`).toContain(i.icon); for (const s of Object.values(DATA.skills)) expect(icons.names).toContain(s.element); });
   it('每個區域都有氣氛設定', () => { for (const z of Object.values(DATA.zones)) expect(LOOKS[z.kind], z.kind).toBeTruthy(); });
 });
