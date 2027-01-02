@@ -124,8 +124,29 @@ export class Ui {
   async credits(ending: string) { this.credOn = true; const el = credits(ending); this.root.append(el); await this.fade(0, 10); const inn = el.firstElementChild as HTMLElement; let y = innerHeight, done = false; const stop = () => { done = true; }; this.credStop = stop; el.addEventListener('click', stop); const key2 = (e: KeyboardEvent) => { if (['Escape', 'Enter', 'KeyE', 'Space'].includes(e.code)) stop(); }; addEventListener('keydown', key2); let last = performance.now(); while (!done && y > -inn.offsetHeight) { await new Promise(r => requestAnimationFrame(r)); const n = performance.now(); y -= Math.min(80, n - last) * 0.055; last = n; inn.style.top = y + 'px'; } removeEventListener('keydown', key2); await this.fade(1, 500); el.remove(); this.credOn = false; }
   // ---------- 標題與敗北 ----------
   title(on: boolean) { this.titleEl?.remove(); this.titleEl = null; if (!on) return; const g = this.g, has = [0, 1, 2, 3].some(i => !!g.peek(i)); const B = (t: string, f: () => void, c = '') => h('button.btn.nav' + c, { onclick: f }, t); const start = () => { void this.leaveTitle(() => g.newGame()); }; this.titleEl = h('div.title' + (has ? '.saved' : ''), null, h('div.veil'), h('div.logo', { role: 'img', 'aria-label': '望雲村' }, h('i')), h('div.seal2', null, ...[...'水墨武俠'].map(c => h('i', null, c))), h('div.sub.shadow', null, '霧裡有燈，燈下有人'), h('nav', null, has ? B('續　行', () => { const i = g.latest(); void this.leaveTitle(() => g.load(i)); }, '.red') : null, B('新的旅程', start, has ? '' : '.red'), has ? B('讀取存檔', () => this.panels.show('save', g)) : null, B('設　定', () => this.panels.show('opt', g)), B('名　錄', () => { void this.fade(1).then(() => this.credits('')).then(() => this.fade(0)); })), h('div.foot.shadow', null, '點按或按鍵開聲　設定裡有遊戲手冊')); this.root.insertBefore(this.titleEl, this.panels.el); this.navCur = null; this.navMove('down'); }
-  async leaveTitle(f: () => Promise<unknown> | void) { if (this.leaving) return; this.leaving = true; this.g.audio.unlock(); await this.fade(1, 600); this.title(false); this.closeAll(); await f(); this.leaving = false; } private leaving = false;
-  death(g: Game) { const go = async (f: () => Promise<unknown> | void) => { this.deadEl?.remove(); this.deadEl = null; await f(); }; const last = !!g.peek(0); this.deadEl = h('div.dead.shadow', null, h('b', null, '霧　沉'), h('div', null, '你聽見有人在很遠的地方，叫你的名字。'), h('div.btns', null, h('button.btn.red.nav', { onclick: () => void go(() => g.revive()) }, '從就近處醒來'), g.core.state.deaths >= 1 && !g.opt.easy ? h('button.btn.nav', { onclick: () => void go(() => { g.setOption('easy', true); return g.revive(); }) }, '改走遊山（受傷減三成）') : null, last ? h('button.btn.nav', { onclick: () => void go(() => g.load(0)) }, '回到上次歇腳') : null, h('button.btn.nav', { onclick: () => void go(async () => { await this.fade(1); await g.title(); }) }, '回標題'))); this.root.append(this.deadEl); this.navCur = null; this.navMove('down'); }
+  private leaving = false;
+  async leaveTitle(f: () => Promise<boolean | void>) {
+    if (this.leaving) return;
+    this.leaving = true;
+    try {
+      this.g.audio.unlock();
+      await this.fade(1, 600);
+      this.title(false);
+      this.closeAll();
+      // A visible slot can still fail revision or snapshot checks. Keep other choices reachable.
+      if (await f() === false) {
+        this.title(true);
+        await this.fade(0);
+      }
+    } finally { this.leaving = false; }
+  }
+  death(g: Game) {
+    const go = async (f: () => Promise<boolean | void>) => {
+      this.deadEl?.remove();
+      this.deadEl = null;
+      if (await f() === false) this.death(g);
+    };
+    const last = !!g.peek(0); this.deadEl = h('div.dead.shadow', null, h('b', null, '霧　沉'), h('div', null, '你聽見有人在很遠的地方，叫你的名字。'), h('div.btns', null, h('button.btn.red.nav', { onclick: () => void go(() => g.revive()) }, '從就近處醒來'), g.core.state.deaths >= 1 && !g.opt.easy ? h('button.btn.nav', { onclick: () => void go(() => { g.setOption('easy', true); return g.revive(); }) }, '改走遊山（受傷減三成）') : null, last ? h('button.btn.nav', { onclick: () => void go(() => g.load(0)) }, '回到上次歇腳') : null, h('button.btn.nav', { onclick: () => void go(async () => { await this.fade(1); await g.title(); }) }, '回標題'))); this.root.append(this.deadEl); this.navCur = null; this.navMove('down'); }
   // ---------- 導覽 ----------
   private get scope(): HTMLElement | null { return this.panels.open ? this.panels.el : (this.deadEl ?? this.titleEl); }
   private navMove(d: 'up' | 'down' | 'left' | 'right') { const s = this.scope; if (!s) return; const n = spatial(s, this.navCur && s.contains(this.navCur) ? this.navCur : null, d); if (n) { this.navCur?.classList.remove('sel'); this.navCur = n; n.classList.add('sel'); n.scrollIntoView({ block: 'nearest' }); n.dispatchEvent(new Event('navfocus')); } }
