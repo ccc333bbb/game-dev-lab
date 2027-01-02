@@ -1,0 +1,50 @@
+python3 - "$prev" <<'PY'
+import re,os,sys
+from pathlib import Path
+root=Path(sys.argv[1])
+src=root/'src'
+nodes={str(f.relative_to(src)) for f in src.rglob('*.ts')}
+edges={k: set() for k in nodes}
+types={k: set() for k in nodes}
+for n in nodes:
+ s=(src/n).read_text()
+ for statement,t in re.findall(r'^((?:import|export)[^\n;]*?from\s*)[\'"](\..*?)[\'"]',s,re.M):
+  dep=os.path.normpath(os.path.join(os.path.dirname(n),t))
+  if dep not in nodes: continue
+  if 'import type ' in statement or 'export type ' in statement: types[n].add(dep)
+  else: edges[n].add(dep)
+def loops(a):
+ seen=set()
+ def dfs(n,path):
+  if n in path:
+   print('cycle',path[path.index(n):]+[n]);return
+  if n in seen:return
+  seen.add(n)
+  for nxt in sorted(a[n]): dfs(nxt,path+[n])
+ for n in sorted(nodes):dfs(n,[])
+print(len(nodes),sum(map(len,edges.values())),sum(map(len,types.values())))
+loops(edges);print('with types');loops({n:edges[n]|types[n] for n in nodes})
+print('game', sorted(edges['game.ts'])); print('game refs',[k for k in sorted(nodes) if 'game.ts' in types[k]|edges[k]])
+for folder in ['sim','data','render','ui']:
+ print(folder,[(n,k)for n in sorted(nodes) if n.startswith(folder+'/') for k in sorted(edges[n]) if not k.startswith(folder+'/') and k.split('/')[0] in ['render','ui','sim','data']][:19])
+PY
+
+85 215 102
+with types
+cycle ['sim/battle.ts', 'sim/brains.ts', 'sim/battle.ts']
+cycle ['sim/layout.ts', 'sim/house.ts', 'sim/layout.ts']
+cycle ['sim/layout.ts', 'sim/mason.ts', 'sim/layout.ts']
+cycle ['audio.ts', 'workSounds.ts', 'render/actors.ts', 'render/chores.ts', 'render/water.ts', 'audio.ts']
+cycle ['render/zoneview.ts', 'render/pickups.ts', 'render/zoneview.ts']
+cycle ['render/director.ts', 'render/doll.ts', 'render/director.ts']
+cycle ['game.ts', 'ui/ui.ts', 'game.ts']
+cycle ['game.ts', 'ui/ui.ts', 'ui/hud.ts', 'game.ts']
+cycle ['game.ts', 'ui/ui.ts', 'ui/panels.ts', 'game.ts']
+cycle ['game.ts', 'ui/ui.ts', 'ui/panels.ts', 'ui/map.ts', 'game.ts']
+cycle ['ui/ui.ts', 'ui/panels.ts', 'ui/ui.ts']
+game ['input.ts', 'render/camera.ts', 'render/director.ts', 'render/shots.ts', 'save.ts', 'sim/battle.ts', 'sim/clock.ts', 'sim/core.ts', 'sim/dialogue.ts', 'sim/door.ts', 'sim/dsl.ts', 'sim/goals.ts']
+game refs ['main.ts', 'ui/hud.ts', 'ui/map.ts', 'ui/panels.ts', 'ui/ui.ts']
+sim [('sim/house.ts', 'data/buildings.ts')]
+data []
+render [('render/actors.ts', 'data/actions.ts'), ('render/arch.ts', 'data/buildings.ts'), ('render/arch.ts', 'sim/house.ts'), ('render/camera.ts', 'sim/steer.ts'), ('render/decor.ts', 'sim/house.ts'), ('render/director.ts', 'sim/clock.ts'), ('render/director.ts', 'sim/dsl.ts'), ('render/director.ts', 'sim/schedule.ts'), ('render/flora.ts', 'sim/terrain.ts'), ('render/ground.ts', 'sim/terrain.ts'), ('render/kit.ts', 'data/surface.ts'), ('render/mason.ts', 'sim/house.ts'), ('render/mason.ts', 'sim/mason.ts'), ('render/mason.ts', 'sim/terrain.ts'), ('render/props.ts', 'sim/layout.ts'), ('render/room-presets.ts', 'data/surface.ts'), ('render/see.ts', 'sim/terrain.ts'), ('render/structures.ts', 'sim/terrain.ts'), ('render/zoneview.ts', 'sim/house.ts')]
+ui [('ui/hud.ts', 'sim/clock.ts'), ('ui/hud.ts', 'sim/door.ts'), ('ui/hud.ts', 'sim/goals.ts'), ('ui/hud.ts', 'sim/guide.ts'), ('ui/hud.ts', 'sim/stats.ts'), ('ui/map.ts', 'sim/goals.ts'), ('ui/map.ts', 'sim/layout.ts'), ('ui/map.ts', 'sim/mason.ts'), ('ui/map.ts', 'sim/terrain.ts'), ('ui/panels.ts', 'sim/clock.ts'), ('ui/panels.ts', 'sim/core.ts'), ('ui/panels.ts', 'sim/dsl.ts'), ('ui/panels.ts', 'sim/stats.ts')]
