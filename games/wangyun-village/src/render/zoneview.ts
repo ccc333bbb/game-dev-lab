@@ -48,12 +48,14 @@ export class ZoneView {
     const onDeck = (x: number, z: number) => (this.layout.buildings.length ? this.space.height(x, z) : -99);
     this.flora = new Flora(lib.species, { ...lib.leaf, trunk: lib.trunk }, () => gfx.spec, zone, this.layout); this.group.add(this.flora.group);
     for (const b of this.layout.buildings) { const y = baseOf(b, G), k = ks.at(b.x, b.z), n0 = k.n; k.base = y; k.in(b.x, y, b.z, b.rot, () => { if (b.style === 'stone') stoneHouse(k, b, ctx); else { building(k, b, out); dress(k, b, ctx); } }); k.base = 0; const w = this.space.boxes.find(q => q.wall && Math.hypot(q.x - b.x, q.z - b.z) < 0.01); if (w) this.see.push(wallBox(k.pos, n0, k.n, [w.x, w.z, w.c, w.s, w.hw, w.hd, w.top], y + frameOf(b).P + 0.015)); }
-    // 保留批次內索引邊界供像素回歸檢查。正常渲染仍用單一 draw call。
+    // 井另批繪製，讓井圈與轆轤可局部透明，其他道具仍共用不透明材質。
+    const wells = new Kits();
+    // 保留批次內索引邊界供像素回歸檢查。
     const ranges = new Map<Kit, { kind:string; x:number; z:number; start:number; count:number }[]>();
     this.layout.props.forEach((p, i) => {
       const pp = PLANT_PROP[p.k]; if (pp) { this.flora.add({ sp: pp[0], x: p.x, y: G(p.x, p.z) - 0.04, z: p.z, s: (p.s ?? 1) * pp[1], rot: p.rot ?? 0, tx: 0, tz: 0 }); return; }
       if (p.k === 'dummy') { const k = new Kit(); PROPS.dummy!(k, ctx, p, i); const g = k.build(), m = new THREE.Mesh(g, lib.tile); m.castShadow = m.receiveShadow = true; m.position.set(p.x, G(p.x, p.z), p.z); m.rotation.y = p.rot ?? 0; this.group.add(m); this.own.push(g); this.dummies.push(m); return; }
-      if (p.k === 'sword_giant') this.giant = [p.x, p.z]; const f = PROPS[p.k] ?? DECOR[p.k] ?? CRAFT[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = p.when ? alt(out, ks.at(p.x, p.z), p.when as Condition) : ks.at(p.x, p.z), y = (p.y ?? 0) + (this.indoor || p.k === 'boat' ? 0 : Math.max(G(p.x, p.z), p.k === 'pavilion' ? -99 : onDeck(p.x, p.z))); k.seed = i * 577 + 13; k.base = y; const n0 = k.n, np = k.parts.length, start = k.idx.length; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0; if (p.when) return;
+      if (p.k === 'sword_giant') this.giant = [p.x, p.z]; const f = PROPS[p.k] ?? DECOR[p.k] ?? CRAFT[p.k]; if (!f) { console.warn('未實作的道具', p.k); return; } const k = p.when ? alt(out, ks.at(p.x, p.z), p.when as Condition) : (p.k === 'well' ? wells : ks).at(p.x, p.z), y = (p.y ?? 0) + (this.indoor || p.k === 'boat' ? 0 : Math.max(G(p.x, p.z), p.k === 'pavilion' ? -99 : onDeck(p.x, p.z))); k.seed = i * 577 + 13; k.base = y; const n0 = k.n, np = k.parts.length, start = k.idx.length; k.in(p.x, y, p.z, p.rot ?? 0, () => f(k, ctx, p, i), 0, 0, p.s ?? 1); k.base = 0; if (p.when) return;
       if (['well','cart','stall','counter','screen','lantern'].includes(p.k)) {
         if (!ranges.has(k)) ranges.set(k, []);
         ranges.get(k)!.push({ kind:p.k, x:p.x, z:p.z, start, count:k.idx.length-start });
@@ -82,6 +84,18 @@ export class ZoneView {
     for (const k of ks.map.values()) for (const p of k.parts) { const q = seeBox(k.pos, p.from, p.to, p.x, p.z, p.rot, 0.2); if (q) { q.y1 = Math.min(q.y1, p.top); q.near = 0.85; /* 底座是逐點化開的，燈要跟它同時淡 */ this.see.push(q); } }
     for (const p of zone.portals) if (p.veil) { const m = fogWall(p.veil[0], p.veil[1], p.veil[2], p.veil[3], G); this.fogs.push({ p, k: (m.material as THREE.ShaderMaterial).uniforms.uK!, m }); this.group.add(m); this.own.push(m.geometry, m.material as THREE.Material); }
     this.breakSword(false); for (const k of ks.map.values()) if (k.n) { const g = k.build(), m = new THREE.Mesh(g, this.indoor ? lib.tileIn : lib.tile); g.userData.props = ranges.get(k); m.castShadow = m.receiveShadow = true; this.group.add(m); this.own.push(g); }
+    for (const k of wells.map.values()) {
+      const g = k.build(), mat = tileMaterial(lib.tiles, { well: true });
+      g.userData.props = ranges.get(k);
+      // 不透明物件畫完再寫井的最近面深度，繞井時木叉、繩圈與井壁不會層層疊暗。
+      const depth = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false });
+      const front = new THREE.Mesh(g, depth), well = new THREE.Mesh(g, mat);
+      front.renderOrder = -2;
+      well.renderOrder = -1;
+      well.castShadow = well.receiveShadow = true;
+      this.group.add(well, front);
+      this.own.push(g, mat, depth);
+    }
     for (const c of out.cloths) if (c.w > 0.3) this.see.push({ x: c.x, z: c.z, c: Math.cos(c.rot), s: Math.sin(c.rot), hx: c.w / 2 + 0.12, hz: 0.30, y0: c.y - c.h - 0.1, y1: c.y + 0.1, w: 0, near: 0.7, by: 3.4 }); /* 旗布自己也要讓開視線；布面大，貼近鏡頭就先淡 */
     const pk = peekMesh(out.peeks); if (pk) { this.group.add(pk); this.own.push(pk.geometry, pk.material as THREE.Material); } const s = signMesh(out.signs); if (s) { this.group.add(s.mesh); this.own.push(s.mesh.geometry, s.tex); } this.cloths = out.cloths.filter(c => c.w > 0.35); const c = clothMesh(out.cloths); if (c) { this.group.add(c); this.own.push(c.geometry); } this.kindle(out, zone); const sf = shaftMesh(out.shafts, zone.bounds); if (sf) { this.group.add(sf); this.own.push(sf.geometry, sf.material as THREE.Material); } if (!this.indoor) { this.rain = new Rain([...ks.map.values()].flatMap(k => k.covers), RAIN[gfx.tier], (x, z) => this.space.height(x, z), gfx); this.group.add(this.rain.group); this.own.push(this.rain); } this.lamps = out.lamps; if (river) waterLamps(river, this.lamps);
   }

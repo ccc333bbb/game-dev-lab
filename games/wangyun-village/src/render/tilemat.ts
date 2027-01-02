@@ -11,16 +11,17 @@ precision highp sampler2DArray; uniform sampler2DArray tA,tN;
 vec3 bumpN(vec3 N,vec3 q,vec2 uv,vec2 n,float k){ // 由 UV 導數求切線，免存 tangent
   vec3 dx=dFdx(q),dy=dFdy(q); vec2 du=dFdx(uv),dv=dFdy(uv); vec3 px=cross(dy,N),py=cross(N,dx); vec3 T=px*du.x+py*dv.x,B=px*du.y+py*dv.y; float m=1./sqrt(max(max(dot(T,T),dot(B,B)),1e-12));
   float z=sqrt(max(0.,1.-dot(n,n))); return normalize(T*m*n.x*k+B*m*n.y*k+N*max(z,.2)); }`;
-export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt: { side?: THREE.Side; interior?: boolean } = {}): THREE.MeshStandardMaterial {
+export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt: { side?: THREE.Side; interior?: boolean; well?: boolean } = {}): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: opt.side ?? THREE.FrontSide, emissive: 0xffffff });
+  if (opt.well) { mat.transparent = true; mat.depthWrite = false; }
   return patch(mat, {
-    key: 'tile' + (opt.interior ? 'i' : ''),
+    key: 'tile' + (opt.interior ? 'i' : opt.well ? 'Well' : ''),
     uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uLamp: U.uLamp, uWin: U.uWin, uWet: opt.interior ? { value: 0 } : U.uWet, uMoss: opt.interior ? { value: 0 } : U.uMoss, uHero: U.uHero },
     vPars: `attribute vec4 aT; attribute vec4 aC; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw;\n#ifdef USE_INSTANCING_COLOR\n#endif`,
     vMain: `vT=aT; vC=aC; vM=uv; { vec3 n_=objectNormal;\n#ifdef USE_INSTANCING\n n_=mat3(instanceMatrix)*n_;\n#endif\n vNw=mat3(modelMatrix)*n_; }`,
     fPars: `${TILE_PARS}\n${SEE_BOX_PARS} uniform vec3 uHero; ${opt.interior ? 'uniform vec4 uRoom,uCut;' : ''} uniform float uLamp,uWet,uMoss; uniform vec3 uWin; varying vec4 vT; varying vec4 vC; varying vec2 vM; varying vec3 vNw; vec3 tTn; float tMoss,tWet; vec2 tNxy; vec4 tCol; bool tTri; float tLay; float tBand;`,
     fMap: /* glsl */`{ float code=floor(vT.x+.5);
-  ${opt.interior ? `if(code>=${FLAG_LINING}.) code-=${FLAG_LINING}.; else { ${SEE_ROOM} ${see(true)} }` : see(false)}
+  ${opt.interior ? `if(code>=${FLAG_LINING}.) code-=${FLAG_LINING}.; else { ${SEE_ROOM} ${see(true)} }` : see(false, opt.well)}
   tTri=code>=64.; code=mod(code,64.); bool band=code>=32.; tLay=mod(code,32.); vec3 nw=normalize(vNw); float hgt=vT.z/40.;
   if(tTri){ vec3 b=pow(abs(nw),vec3(6.)); b/=b.x+b.y+b.z; vec3 q=vW*.42; tCol=texture(tA,vec3(q.zy,tLay))*b.x+texture(tA,vec3(q.xz,tLay))*b.y+texture(tA,vec3(q.xy,tLay))*b.z; vec2 n1=texture(tN,vec3(q.zy,tLay)).ra*2.-1.,n2=texture(tN,vec3(q.xz,tLay)).ra*2.-1.,n3=texture(tN,vec3(q.xy,tLay)).ra*2.-1.; tTn=vec3(0.,n1.y,n1.x)*b.x+vec3(n2.x,0.,n2.y)*b.y+vec3(n3.x,n3.y,0.)*b.z; tNxy=vec2(0.); }
   else { tCol=texture(tA,vec3(vM,tLay)); tNxy=texture(tN,vec3(vM,tLay)).ra*2.-1.;

@@ -25,6 +25,25 @@ describe('特效的網格與材質', () => {
   it('換場景時全部收掉，只留常駐的四樣', () => { const v = new Vfx(new THREE.MeshBasicMaterial()), b = dummy(), stay = v.group.children.length; v.warm(b); expect(v.group.children.length).toBeGreaterThan(stay + 6); v.clear(); expect(v.group.children.length).toBe(stay); expect(v.ghosts.group.children.length).toBe(0); });
 });
 
+it('踏霧命中保留交叉星芒，其他劍意與一般火星沿用原尺寸和亮度', () => {
+  const v = new Vfx(new THREE.MeshBasicMaterial());
+  const emit = vi.spyOn(v.parts, 'emit');
+  for (const mist of [true, false]) {
+    emit.mockClear();
+    v.slash(0, 1, 0, 0, 1, WIND_C, 1, mist);
+    const rays = emit.mock.calls.filter(p => p[0] === 8);
+    expect(rays).toHaveLength(2);
+    expect(rays[0]![14]! - rays[1]![14]!).toBeCloseTo(1.75);
+    const alpha = mist ? 0.23 : 1;
+    expect(rays[0]![8]).toBe(mist ? 1 : 2.5);
+    expect(rays[1]![8]).toBeCloseTo(mist ? 0.72 : 1.8);
+    for (const p of rays) expect(p[10]).toBe(alpha);
+    expect(emit.mock.calls.find(p => p[0] === 5)![10]).toBeCloseTo(0.8 * alpha);
+  }
+  v.sparks(0, 1, 0, 1);
+  expect(emit.mock.calls.at(-1)![10]).toBe(0.8);
+});
+
 describe('主角劍光的方向與殘留', () => {
   const uniforms = (m: THREE.Mesh) => (m.material as THREE.ShaderMaterial).uniforms;
   it.each([0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5, Math.PI * 0.25])('沿攻擊軸量前後，轉向 %f 弧度也一樣', face => {

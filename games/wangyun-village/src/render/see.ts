@@ -11,7 +11,7 @@ export const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056
 // 石坎轉角常同時落在兩、三段相交的牆框，任一段擋住人就讓開交疊處，房屋仍整面保護。
 // 將片元沿鏡頭射線投到主角深度，在該平面量到身體中軸的距離。
 // 遠離人形的棚頂、車輪、井沿與同批網格的其他物件都保留。鏡頭貼面仍留少量餘裕。
-export const SIGHT = /* glsl */`
+const sight = (radii: string) => /* glsl */`
   vec3 viewDelta = vW - cameraPosition;
   float localFade = 0.;
   for(int k=0;k<3;k++){
@@ -22,11 +22,12 @@ export const SIGHT = /* glsl */`
     if(depth<=0. || depth>=1.) continue;
     vec3 offset = (viewDelta-depth*ray)/max(.18,depth);
     offset.y -= clamp(offset.y,-.58,.48);
-    float mask = (1.-smoothstep(.31,.56,length(offset)))*(1.-smoothstep(.93,1.,depth));
+    float mask = (1.-smoothstep(${radii},length(offset)))*(1.-smoothstep(.93,1.,depth));
     localFade=max(localFade,mask*(k==0?1.:uSee.w));
   }
 `;
-const BOXES = /* glsl */`
+export const SIGHT = sight('.31,.56');
+const boxes = (soft = false) => /* glsl */`
   float bx=-1.,hs=0.,sd=1.,bankFade=-1.;
   for(int i=0;i<uSeeN;i++){
     vec4 a_=uSeeA[i],b_=uSeeB[i]; vec2 h_=uSeeY[i];
@@ -39,12 +40,12 @@ const BOXES = /* glsl */`
     }
   }
   if(bankFade>=0.) sd=min(sd,max(uSee.w,bankFade));
-  fd*=sd; if(bx>=0.) fd=localFade*bx*mix(.84,1.,uSee.w); fd=max(fd,hs);`;
+  fd*=sd; if(bx>=0.) fd=localFade*bx${soft ? '' : '*mix(.84,1.,uSee.w)'}; fd=max(fd,hs);`;
 export const SEE_BOX_PARS = 'uniform vec4 uSee; uniform float uSeeK; uniform int uSeeN; uniform vec4 uSeeA[10],uSeeB[10]; uniform vec2 uSeeY[10];';
 /** 頂點用：這一點所在的東西淡掉了幾成。火、煙、門後的假室內只跟隨整棟遮擋，避免鄰近的道具誤刪光源。 */
 export const GONE = `${SEE_BOX_PARS} float gone(vec3 p,float kind){ float g=0.; for(int i=0;i<uSeeN;i++){ vec4 a=uSeeA[i],b=uSeeB[i]; if(b.z>1.5||b.z<.5) continue; vec2 d=p.xz-a.xy; d=vec2(d.x*a.z-d.y*a.w,d.x*a.w+d.y*a.z); if(abs(d.x)<b.x&&abs(d.y)<b.y&&p.y<uSeeY[i].y+.15) g=max(g,b.w); } return g*uSeeK; }`;
 /** 掛布和招牌也以相同的輪廓讓開。 */
-export const SEE_BOX = /* glsl */`if(uSeeK>.01&&uSeeN>0){ ${SIGHT} float fd=localFade; ${BOXES} if(fd*uSeeK>${DITHER}) discard; }`;
+export const SEE_BOX = /* glsl */`if(uSeeK>.01&&uSeeN>0){ ${SIGHT} float fd=localFade; ${boxes()} if(fd*uSeeK>${DITHER}) discard; }`;
 /** 側牆距行走邊界 35 cm，柱腳半徑 21 cm。保留牆前的器物，切線不能擦過酒甕。 */
 export const SIDE_CUT = 0.135;
 /** 鏡頭穿牆過程短暫漸淡，停住時一定收斂到完整或全透明，避免整根柱子留下網點。 */
@@ -56,9 +57,9 @@ export function wallCut(over: number, last: number, dt: number) {
 /** 室內：鏡頭退到牆外時，那面牆連同牆上的柱、窗、匾整面化開；地板留著。 */
 export const SEE_ROOM = /* glsl */`if(vW.y>.06||vNw.y<.7){ float ct=0.; if(vW.x<uRoom.x) ct=uCut.x; if(vW.z<uRoom.y) ct=max(ct,uCut.y); if(vW.x>uRoom.z) ct=max(ct,uCut.z); if(vW.z>uRoom.w) ct=max(ct,uCut.w); if(ct>${DITHER}) discard; }`;
 /** 大件：以鏡頭到主角的視線為軸化開，交手時再加上到對手、到兩人之間低處的兩條；踩得到的面不化開。小道具只在投影人形周圍開口。室內的外牆只聽 SEE_ROOM 的。 */
-export const see = (interior: boolean) => /* glsl */`if(uSeeK>.01){ ${SIGHT} vec3 e_=cameraPosition; float fd=0.; for(int k=0;k<3;k++){ if(k>0&&uSee.w<.01) break; vec3 a_=uHero+vec3(0.,1.05,0.), s_=(k==0? a_ : k==1? uSee.xyz : mix(a_,uSee.xyz,.5)-vec3(0.,.45,0.))-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); vec3 o_=vW-e_-s_*t_; o_.y*=o_.y<0.? mix(.80,.52,uSee.w) : 1.; /* 交手時往下多化開一截，腳與地上的提示才看得到 */ fd=max(fd,(1.-smoothstep(.55,1.05,length(o_)))*(1.-smoothstep(.925,.995,t_))*(k==0? 1. : uSee.w)); }
+export const see = (interior: boolean, soft = false) => /* glsl */`if(uSeeK>.01){ ${soft ? sight('.31,.86') : SIGHT} vec3 e_=cameraPosition; float fd=0.; for(int k=0;k<3;k++){ if(k>0&&uSee.w<.01) break; vec3 a_=uHero+vec3(0.,1.05,0.), s_=(k==0? a_ : k==1? uSee.xyz : mix(a_,uSee.xyz,.5)-vec3(0.,.45,0.))-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); vec3 o_=vW-e_-s_*t_; o_.y*=o_.y<0.? mix(.80,.52,uSee.w) : 1.; /* 交手時往下多化開一截，腳與地上的提示才看得到 */ fd=max(fd,(1.-smoothstep(.55,1.05,length(o_)))*(1.-smoothstep(.925,.995,t_))*(k==0? 1. : uSee.w)); }
  { float l_=length(vW-e_); fd=max(fd,max(1.-smoothstep(.45,1.2,l_),(1.-smoothstep(2.2,4.2,l_))*smoothstep(-.4,.2,vW.y-e_.y)*uSee.w)); } /* 緊貼鏡頭的一律化開；交手時鏡頭鑽到簷下，貼在上方的屋簷會蓋住半個畫面，也要讓 */
- fd=min(fd,max(localFade,uSee.w)); if(vNw.y>.6&&vW.y<max(uHero.y,uSee.w>.01? uSee.y-1.05 : -99.)+.4) fd=0.; ${interior ? 'if(vW.x<uRoom.x||vW.z<uRoom.y||vW.x>uRoom.z||vW.z>uRoom.w) fd=0.;' : ''} ${BOXES} if(fd*uSeeK>${DITHER}) discard; }`;
+ fd=min(fd,max(localFade,uSee.w)); if(vNw.y>.6&&vW.y<max(uHero.y,uSee.w>.01? uSee.y-1.05 : -99.)+.4) fd=0.; ${interior ? 'if(vW.x<uRoom.x||vW.z<uRoom.y||vW.x>uRoom.z||vW.z>uRoom.w) fd=0.;' : ''} ${boxes(soft)} ${soft ? 'diffuseColor.a*=1.-fd*uSeeK;' : `if(fd*uSeeK>${DITHER}) discard;`} }`;
 
 /** 石匠村的坎有兩層。外面的砌石淡掉時，裡面的土埂也得讓開，否則腰以下仍會被擋。
  * 僅讓有交點的擋土牆內、在主角前方的地形淡出，踏腳處與後方坡面保持完整。 */

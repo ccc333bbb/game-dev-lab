@@ -109,7 +109,19 @@ export class Human {
   hand(n: string | null, s: 'l' | 'r' = 'r', slot = 'hand', tweak?: THREE.Matrix4) { const g = gripOf(this.g)[s]!.clone(); if (tweak) g.multiply(tweak); return this.attach(slot, n ? heldGeo(n) : null, 'hand_' + s, g); }
   /** 佩劍：鞘掛左腰，未出鞘時劍在鞘裡。 */
   equipSword(n: string | null) { if (this.sword === n) return; this.sword = n; this.attach('sheath', null, 'pelvis', null); this.attach('hip', null, 'pelvis', null); this.attach('hand', null, 'hand_r', null); if (!n) return; const hip = this.hipFrame(); this.attach('sheath', sheathGeo(n), 'pelvis', hip); this.attach('hip', heldGeo(n), 'pelvis', hip.clone().multiply(new THREE.Matrix4().makeRotationZ(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(0, -0.085, 0))); this.hand(n); this.showSword(); }
-  private hipFrame() { const pv = this.g.scene.getObjectByName('pelvis')!; this.g.scene.updateMatrixWorld(true); const c = new THREE.Vector3().setFromMatrixPosition(pv.matrixWorld), th = new THREE.Vector3().setFromMatrixPosition(this.g.scene.getObjectByName('thigh_l')!.matrixWorld), k = this.body.height / 1.7; const p = new THREE.Vector3(Math.sign(th.x - c.x) * 0.205 * k, c.y + 0.03, c.z + 0.075), m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(1.02, 0, 0.16, 'XYZ')).setPosition(p); return pv.matrixWorld.clone().invert().multiply(m); }
+  private hipFrame() {
+    const pv = this.g.scene.getObjectByName('pelvis')!;
+    this.g.scene.updateMatrixWorld(true);
+    const c = new THREE.Vector3().setFromMatrixPosition(pv.matrixWorld);
+    const th = new THREE.Vector3().setFromMatrixPosition(this.g.scene.getObjectByName('thigh_l')!.matrixWorld);
+    // 沈雲歸和顧長亭的鞘口貼左腰帶，鞘尾往腿外斜，避免低身持劍時從斜後方看正好壓在腳上。
+    const side = Math.sign(th.x - c.x), k = this.body.height / 1.7;
+    const fitted = this.id.startsWith('hero') || this.id === 'gu';
+    const p = new THREE.Vector3(side * 0.205 * k, c.y + (fitted ? 0.078 : 0.03), c.z + 0.075);
+    const tilt = fitted ? new THREE.Euler(0.86, 0, side * 0.34) : new THREE.Euler(1.02, 0, 0.16);
+    const m = new THREE.Matrix4().makeRotationFromEuler(tilt).setPosition(p);
+    return pv.matrixWorld.clone().invert().multiply(m);
+  }
   private showSword() { const a = this.armed > 0.5; const h = this.held.get('hand'), s = this.held.get('hip'); if (h && s) { h.visible = a; s.visible = !a; } }
   bind(bone: string, name: string, slot: string, at: (bw: THREE.Matrix4, h: number) => THREE.Matrix4) { this.g.scene.updateMatrixWorld(true); const b = this.g.scene.getObjectByName(bone)!; this.attach(slot, heldGeo(name), bone, b.matrixWorld.clone().invert().multiply(at(b.matrixWorld, this.body.height))); }
   private go(key: string, cut = 0.16) { if (this.key !== key) { const first = !this.key; this.key = key; this.kt = 0; this.body.cut(first ? 0 : cut); } }
