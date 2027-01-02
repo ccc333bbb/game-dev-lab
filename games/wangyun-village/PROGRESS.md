@@ -1,5 +1,12 @@
 # 望雲村：進度
 
+## 2027-01-02｜劇情重建前的模組化
+
+[底層設計與驗收方法](docs/MODULAR-RPG.md) · [命名與劇本草案，含劇透](docs/STORY-REBUILD.md)。現有遊戲沿用原角色、任務、演出與存檔。新故事尚待 review。
+
+- 基準 7bbbaf3 與本版 loadGameData 序列化逐位元組一致。npm run check 由 336 項到 341 項全過。npm run story:check 通過，19 名 NPC、9 項任務、21 個事件。
+- 仍待後續處理的耦合包含戰鬥試劍、UI 教學、語音、人物臉型與店面。現有引用檢查不判定敘事合理性或所有路線可達。
+
 ## V3 開發紀錄
 
 五趟通關覆蓋三個結局，重播一致。最後一次整合檢查 336 項通過。首次可玩傳輸估算 23.22 MB，村口 209 次繪製。[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md)與[測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt)保留失敗、返修與實機缺口。

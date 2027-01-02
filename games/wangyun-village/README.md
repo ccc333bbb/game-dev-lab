@@ -42,6 +42,8 @@
 
 ## 給開發者
 
+修改角色或任務前請讀[內容模組設計與引用查詢](docs/MODULAR-RPG.md)。[下一版命名與劇情提案](docs/STORY-REBUILD.md)含謎底，尚未實裝。
+
 ```
 npm run check    # 型別、測試、建置
 npm run build    # 輸出靜態網站到 dist/，任何靜態主機都能放
