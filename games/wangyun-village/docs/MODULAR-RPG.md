@@ -1,5 +1,7 @@
 # 望雲村｜RPG 內容模組與行為保留設計
 
+> 以下保留決議 001、003 的歷史設計。現行規則見[決議 005](ARCHITECTURE-DECISIONS.md)。標題預載、世界驗證、時間、選項與遷移已修訂。改內容先讀[製作手冊](CONTENT-AUTHORING.md)。
+
 2027-01-02 · 設計決議 001 · [基準 7bbbaf3](https://github.com/ccc333bbb/game-dev-lab/tree/7bbbaf3b9134b11e7145ed85da7074042be03fe9/games/wangyun-village) · [下一階段劇本提案](STORY-REBUILD.md)
 
 [第二輪驗收、截圖與重現方式](MODULAR-QA.md) · [第二輪決議](#phase-two)

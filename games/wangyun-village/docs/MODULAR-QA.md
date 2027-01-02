@@ -1,5 +1,7 @@
 # 望雲村｜第二輪底層重構驗收
 
+> 以下為第二輪驗收。第三輪改用完整來源重編[換角、刪角與改圖](WORLD-REVIEW.md)，並加入[獨立短篇](HARBOR.md)和[舊版對照](STRESS-TEST-REPORT.md)。
+
 2027-01-02 · 基準 [4984a8e](https://github.com/fallrising/game-dev-lab/commit/4984a8ea7c9d3d89fcea06f672411ffa8a81491b) · [程式與測試 bbada0e](https://github.com/fallrising/game-dev-lab/commit/bbada0ee46ed51d854f7131fd7bf8aba05df117e) · [設計決議](MODULAR-RPG.md)
 
 **隔離結果**　正式版仍是老鐵與阿錘。針線鋪只出現在測試用 GameData 副本及臨時建置。正式 data 目錄只新增 bindings.json，原有 YAML 與 public 資產沒有修改。未改正式故事、命名與任務數值。
