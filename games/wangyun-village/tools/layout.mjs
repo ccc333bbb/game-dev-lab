@@ -4,6 +4,14 @@
 import { mkdirSync } from 'node:fs';
 import { open, serve, stage } from './browser.mjs';
 
+// 作業訊息只走 stderr，保留 stdout 的檢查報告。
+const start = performance.now(), elapsed = () => ((performance.now() - start) / 1000).toFixed(1) + 's';
+const progress = message => console.error(`[layout] ${message}`);
+let phase = '建立截圖目錄';
+// serve / open 在缺少建置或 Playwright 時會直接 exit(2)。
+process.once('exit', code => { if (code && phase) progress(`失敗於${phase}（${elapsed()}，exit ${code}）`); });
+progress('開始版面檢查');
+
 const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : ''; }, only = arg('only'), pics = arg('pics'), size = arg('size'); if (pics) mkdirSync(pics, { recursive: true });
 const DESK = [[1280, 720], [1920, 1080], [2560, 1080], [1440, 900], [1024, 768], [900, 540], [700, 700]], TOUCH = [[390, 844], [390, 664], [360, 640], [360, 560], [320, 568], [430, 932], [768, 1024], [844, 390], [844, 340], [800, 304], [667, 375], [568, 320], [1180, 820]];
 
@@ -56,13 +64,57 @@ function prepare() {
   window.__lay = { names: Object.keys(S), small: () => [...document.querySelectorAll('#ui button')].filter(e => seen(e)).map(e => [e.textContent.trim(), e.getBoundingClientRect()]).filter(([, r]) => r.width && Math.min(r.width, r.height) < 34).map(([t, r]) => `${t} ${Math.round(r.width)}×${Math.round(r.height)}`), run: async (k, big) => { document.documentElement.classList.toggle('big', big); idle(); const sel = S[k](); for (const a of document.getAnimations()) try { a.finish(); } catch { /* 一直轉的動畫沒有終點 */ } await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))); return audit(sel); }, idle };
 }
 
+phase = '啟動測試站台';
 const srv = await serve(), found = new Map(); let count = 0, bad = 0, errs = 0;
+const selected = ([w, h]) => !size || size === `${w}x${h}`;
+const sizes = [...DESK, ...TOUCH].filter(selected).length;
+phase = '啟動瀏覽器';
 const pass = async (list, touch) => {
-  if (size && !list.some(([w, h]) => size === `${w}x${h}`)) return;
-  const b = await open({ width: 480, height: 320, touch }), st = await stage(b.page, srv.url, 'low'); await st.fresh(); await b.page.evaluate(prepare); if (touch) await b.page.evaluate(() => { const i = window.__wy.game.input; i.device = 'touch'; i.onDevice?.(); });
-  const names = (await b.page.evaluate(() => window.__lay.names)).filter(n => !only || n.includes(only)); for (const [W, H] of list) { if (size && size !== `${W}x${H}`) continue; await b.page.setViewportSize({ width: W, height: H }); for (const big of [false, true]) for (const n of names) { count++; const r = await b.page.evaluate(([n, big]) => window.__lay.run(n, big), [n, big]); if (r.length) bad++; for (const p of r) { const k = `${n}：${p}`; found.set(k, [...(found.get(k) ?? []), `${W}×${H}${big ? '大' : ''}${touch ? '觸' : ''}`]); } if (pics) await b.page.evaluate(() => window.__wy.step(0, 0, true)), await b.page.screenshot({ path: `${pics}/${W}x${H}${big ? '-big' : ''}-${n.replace(/[，\s]/g, '_')}.png` }); } }
-  errs += b.errors.length; await b.browser.close();
+  const views = list.filter(selected);
+  if (!views.length) return;
+  const device = touch ? '觸控' : '桌面';
+  let task = '啟動瀏覽器';
+  try {
+    progress(`${device}準備遊戲與檢查畫面`);
+    const b = await open({ width: 480, height: 320, touch });
+    task = '載入遊戲';
+    const st = await stage(b.page, srv.url, 'low'); await st.fresh();
+    task = '準備檢查畫面';
+    await b.page.evaluate(prepare);
+    if (touch) await b.page.evaluate(() => { const i = window.__wy.game.input; i.device = 'touch'; i.onDevice?.(); });
+    const names = (await b.page.evaluate(() => window.__lay.names)).filter(n => !only || n.includes(only));
+    const total = sizes * names.length * 2;
+    for (const [W, H] of views) {
+      task = `設定視窗 ${W}×${H}`;
+      progress(`[${count}/${total}] 檢查${device} ${W}×${H}`);
+      await b.page.setViewportSize({ width: W, height: H });
+      for (const big of [false, true]) for (const n of names) {
+        const item = `${W}×${H} ${big ? '大字' : '一般字'}「${n}」`;
+        task = `檢查 ${item}`;
+        const r = await b.page.evaluate(([n, big]) => window.__lay.run(n, big), [n, big]);
+        if (r.length) bad++;
+        for (const p of r) { const k = `${n}：${p}`; found.set(k, [...(found.get(k) ?? []), `${W}×${H}${big ? '大' : ''}${touch ? '觸' : ''}`]); }
+        if (pics) {
+          task = `截圖 ${item}`;
+          await b.page.evaluate(() => window.__wy.step(0, 0, true));
+          await b.page.screenshot({ path: `${pics}/${W}x${H}${big ? '-big' : ''}-${n.replace(/[，\s]/g, '_')}.png` });
+        }
+        count++;
+      }
+    }
+    progress(`[${count}/${total}] ${device}檢查完成${b.errors.length ? `，主控台錯誤 ${b.errors.length}` : ''}`);
+    task = '關閉瀏覽器';
+    errs += b.errors.length; await b.browser.close();
+  } catch (error) {
+    phase = device + task;
+    throw error;
+  }
 };
 await Promise.all([pass(DESK, false), pass(TOUCH, true)]);
+phase = '產生報告';
 for (const [k, v] of found) console.log(`✗ ${k}　（${v.length} 種：${v.slice(0, 6).join('、')}${v.length > 6 ? '…' : ''}）`);
-console.log(`${count} 種畫面，${bad} 種有問題${found.size ? `（歸成 ${found.size} 類）` : ''}${errs ? `，主控台錯誤 ${errs}` : ''}`); srv.stop(); process.exit(found.size || errs ? 1 : 0);
+const summary = `${count} 種畫面，${bad} 種有問題${found.size ? `（歸成 ${found.size} 類）` : ''}${errs ? `，主控台錯誤 ${errs}` : ''}`;
+console.log(summary); srv.stop();
+phase = '';
+progress(`完成，用時 ${elapsed()}，${summary}`);
+process.exit(found.size || errs ? 1 : 0);

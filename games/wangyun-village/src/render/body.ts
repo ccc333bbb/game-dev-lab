@@ -98,6 +98,23 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   });
   return { mat, expression, log, pal, dis, hit, mist, dq, leg, legR, fwd, sit, robe };
 }
+// 顧長亭披肩的前襟略往上收，露出衣領。兩級模型及村民、比試共用頂點，只調整一次。
+const fittedMantles = new WeakSet<object>();
+function fitMantle(m: THREE.SkinnedMesh, q: THREE.Vector4) {
+  const { position, color } = m.geometry.attributes;
+  if (fittedMantles.has(position)) return;
+  fittedMantles.add(position);
+  for (let i = 0; i < position.count; i++) {
+    const pal = Math.floor(color.getX(i) * 255 / 16), kind = Math.floor(color.getZ(i) * 255 / 16);
+    if (kind !== 1 || (pal !== 11 && pal !== 2)) continue; // 棗色布面和同一圈織邊
+    const x = Math.abs(position.getX(i) * q.w + q.x), z = position.getZ(i) * q.w + q.z;
+    if (position.getY(i) * q.w + q.y < 1.15 || z <= 0 || x >= 0.21) continue;
+    // mantle() 從領口到下緣的擺幅標記為 0 到 0.4，領口不動。
+    const k = (color.getW(i) / 0.4) ** 2 * (1 - x / 0.21) / q.w;
+    position.setY(i, position.getY(i) + 0.12 * k);
+    position.setZ(i, position.getZ(i) - 0.04 * k);
+  }
+}
 /** 影子也要套布料遮罩：髮片與溶解。 */
 interface Chain { b: THREE.Bone[]; lq: THREE.Quaternion[]; lp: THREE.Vector3[]; len: number[]; x: THREE.Vector3[]; o: THREE.Vector3[]; parent: THREE.Object3D; p0: THREE.Vector3 }
 const G = -9.8, tv = V(), tv2 = V(), tv3 = V(), tq = Qn(), tq2 = Qn(), tq3 = Qn(), tm = new THREE.Matrix4(), one = V().set(1, 1, 1);
@@ -116,6 +133,7 @@ export class Body {
       if (!m.isSkinnedMesh) return;
       const q = dequant(m), shape = portrait(id);
       if (shape) sculptFace(m, shape, q);
+      if (id === 'gu') fitMantle(m, q);
       if (!/lo$/.test(m.name)) this.cm.dq.value.copy(q);
     });
     for (const m of [a, b] as (THREE.SkinnedMesh | null)[]) if (m) { const r = tagLegs(m); if (m === a && r.length) { this.cm.legR.value.set(r); this.cm.legR.value[5] = r[5]! * this.cm.dq.value.w + this.cm.dq.value.y; } } if (b) (b as THREE.SkinnedMesh).visible = false;

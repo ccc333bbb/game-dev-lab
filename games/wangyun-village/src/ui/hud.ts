@@ -39,6 +39,9 @@ export class Hud {
 
   update(dt: number, g: Game, busy: boolean) {
     const s = g.core.state, st = g.core.stats, fight = !!g.battle?.inCombat;
+    // 村口出生點到牌坊約 4.5 公尺。走過牌坊就沿用原來的氣血欄。
+    const start = s.zone === 'village' && g.zone.spawns.start;
+    this.el.classList.toggle('at-gate', !!start && Math.hypot(g.dir.heroAt.x - start.pos[0], g.dir.heroAt.z - start.pos[1]) < 5);
     setBar(this.hp, s.hp / st.hp, dt); setBar(this.mp, s.mp / st.mp, dt); txt(this.hp.num, `${s.hp}／${st.hp}`); txt(this.mp.num, `${s.mp}／${st.mp}`); txt(this.lv, `第${han(s.level)}重　${Number.isFinite(xpToNext(s.level)) ? `${s.xp}／${xpToNext(s.level)}` : '圓滿'}`); txt(this.hour, shichen(s.clock)); this.drawExit(g);
     this.calmT = fight || s.hp < st.hp * 0.995 || s.mp < st.mp * 0.6 ? 0 : this.calmT + dt; this.el.classList.toggle('peace', this.calmT > 3.5); this.el.classList.toggle('fight', fight);
     this.drawKit(g); this.drawQuest(dt, g, fight || busy); this.setPrompt(g.target);

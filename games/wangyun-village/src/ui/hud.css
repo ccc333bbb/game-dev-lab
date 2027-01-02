@@ -108,6 +108,25 @@
 @media (max-height: 500px) and (min-aspect-ratio: 1001/1000) {
   .vit { width: min(31rem, 32vw); } .vit .row { height: 2rem; } .vit .row.mp { width: 80%; height: 1.5rem; } .vit .num { left: auto; right: .9rem; font-size: 1.35rem; } .vit .lv { top: 4.2rem; }
 }
+/* 站在牌坊前，橫式把數字收進墨條，直式在匾額上方併成一行。 */
+@media (min-aspect-ratio: 1001/1000) {
+  .at-gate .vit { width: min(31rem, 31vw); }
+  .at-gate .vit .num { left: auto; right: .9rem; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .at-gate .vit { top: calc(.45rem + var(--st)); width: min(42rem, 100vw - 12rem - var(--sl) - var(--sr)); display: flex; align-items: center; gap: .8rem; }
+  .at-gate .vit .row { flex: 1.25; margin: 0; }
+  .at-gate .vit .row.mp { flex: 1; height: 1.8rem; }
+  .at-gate .vit .num { inset-inline: 0; text-align: center; }
+  .at-gate .vit .lv { position: relative; top: auto; left: auto; font-size: 1.3rem; }
+  .hud.at-gate .quest { top: max(calc(8.6rem + var(--st)), 11.5vh); }
+  .hud.at-gate + .banner:has(b) { top: max(25vh, calc(21rem + var(--st))); }
+}
+
+/* 比試與頭目共用名字。進場早些顯字，細墨邊在亮天和樹葉前仍可讀。 */
+.boss:not(.hide) { transition: opacity .14s ease-out; }
+.boss .nm.shadow { color: #fff4da; -webkit-text-stroke: .09em #17191c; paint-order: stroke fill; }
+
 /* 頭目血條夾在自己的氣血與行囊鈕之間 */
 .t-on .boss { left: 61%; top: calc(1.4rem + var(--st)); width: min(46rem, 36vw); }
 @media (max-height: 500px) and (min-aspect-ratio: 1001/1000) { .t-on .boss { left: calc((100vw - 14.2rem + min(31rem, 32vw)) / 2); width: min(46rem, 100vw - 22rem - min(31rem, 32vw)); } }

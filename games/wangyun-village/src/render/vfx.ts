@@ -194,7 +194,13 @@ export class Vfx {
   /** 到位：落腳的塵、一圈風，身前的劍光原地收掉。 */
   arrive(x: number, z: number, fx: number, fz: number) { const S = this.rush; if (!S.live) return; S.live = false; S.t = 0; const y = this.ground(x, z); this.ring(x + fx * 0.7, z + fz * 0.7, 1.55, WIND_C, 0.32, 0.48); this.dust(x + fx * 0.3, z + fz * 0.3, 7, 2.2, 0.5); this.light(x + fx * 1.5, y + 1.1, z + fz * 1.5, '#b9f2d6', 16); }
   /** 劍意掃過身上留下的刀痕：兩道交叉的弧，加上順著去向甩出去的碎屑。 */
-  slash(x: number, y: number, z: number, nx: number, nz: number, c: C3, k = 1) { const r = 0.55 + Math.random() * 0.5; for (const [a, s] of [[r, 1], [r - 1.75, 0.72]] as const) this.parts.emit(8, x - nx * 0.25, y, z - nz * 0.25, nx * 0.5, 0, nz * 0.5, 0.34, 2.5 * s * k, c, 1, 0, 1, 0.12, a); this.sparks(x - nx * 0.2, y, z - nz * 0.2, 10, c, 6.5); }
+  slash(x: number, y: number, z: number, nx: number, nz: number, c: C3, k = 1, mist = false) {
+    // 踏霧穿身時，兩道星芒與附帶的火星疊在對手胸前。只收這一層，保留命中火花和前方風痕。
+    const size = (mist ? 1 : 2.5) * k, alpha = mist ? 0.23 : 1;
+    const r = 0.55 + Math.random() * 0.5;
+    for (const [a, s] of [[r, 1], [r - 1.75, 0.72]] as const) this.parts.emit(8, x - nx * 0.25, y, z - nz * 0.25, nx * 0.5, 0, nz * 0.5, 0.34, size * s, c, alpha, 0, 1, 0.12, a);
+    this.sparks(x - nx * 0.2, y, z - nz * 0.2, 10, c, 6.5, alpha);
+  }
   private rush = new Rush();
   private kill(d: Decal) { this.flats.back(d.m); }
   private disc(x: number, z: number, r: number, rot = 0) { return wrapGeo(x, z, rot, r, -r, r, this.ground, Math.min(28, Math.max(9, Math.ceil(r * 7)))); }
@@ -207,7 +213,10 @@ export class Vfx {
   moveTele(id: string, x: number, z: number, dx: number, dz: number) { void x; void z; void dx; void dz; void id; }
   stopTele(id: string) { const d = this.tele.get(id); if (d) { d.t = d.dur; this.tele.delete(id); } }
   ink(x: number, y: number, z: number, dx: number, dz: number, n: number, c: C3 = INK, sp = 3) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.random(); this.parts.emit(0, x, y, z, dx * sp * (0.4 + r) + Math.cos(a) * 1.3, 1.2 + Math.random() * 2.2, dz * sp * (0.4 + r) + Math.sin(a) * 1.3, 0.35 + r * 0.35, 0.05 + 0.16 * Math.random() ** 2, c, 0.9, 9, 1.6, 0.4); } }
-  sparks(x: number, y: number, z: number, n: number, c: C3 = SPARK, sp = 5) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.4 - 0.2; this.parts.emit(1, x, y, z, Math.cos(a) * sp * Math.random(), Math.sin(e) * sp * 0.8, Math.sin(a) * sp * Math.random(), 0.18 + Math.random() * 0.25, 0.14 + Math.random() * 0.2, c, 1, 8, 2.2); } this.parts.emit(5, x, y, z, 0, 0, 0, 0.12, 0.9, c, 0.8); }
+  sparks(x: number, y: number, z: number, n: number, c: C3 = SPARK, sp = 5, alpha = 1) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.4 - 0.2; this.parts.emit(1, x, y, z, Math.cos(a) * sp * Math.random(), Math.sin(e) * sp * 0.8, Math.sin(a) * sp * Math.random(), 0.18 + Math.random() * 0.25, 0.14 + Math.random() * 0.2, c, alpha, 8, 2.2); }
+    this.parts.emit(5, x, y, z, 0, 0, 0, 0.12, 0.9, c, 0.8 * alpha);
+  }
   dust(x: number, z: number, n: number, sp = 1.4, size = 0.5, c: C3 = lin('#8f8672') as C3) { const y = this.ground(x, z); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 0.4 + Math.random() * 0.6; this.parts.emit(2, x + Math.cos(a) * 0.15, y + 0.12, z + Math.sin(a) * 0.15, Math.cos(a) * sp * r, 0.35 + Math.random() * 0.5, Math.sin(a) * sp * r, 0.5 + Math.random() * 0.5, size * (0.6 + Math.random() * 0.6), c, 0.42, 0.2, 2.6, 1.5); } }
   mist(x: number, y: number, z: number, n: number, sp = 1, c: C3 = lin('#c9d6da') as C3) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.random(); this.parts.emit(2, x + Math.cos(a) * 0.3 * r, y + (Math.random() - 0.3) * 0.9, z + Math.sin(a) * 0.3 * r, Math.cos(a) * sp * r, 0.2 + Math.random() * 0.5, Math.sin(a) * sp * r, 0.7 + Math.random() * 0.7, 0.7 + Math.random() * 0.6, c, 0.6, -0.1, 1.8, 1.2); } }
   /** 收招方向的弧光（遠看也讀得到攻擊範圍）。 */
