@@ -1,5 +1,12 @@
 # 望雲村：進度
 
+## 2027-01-02｜上游整合預演與獨立劇情試讀
+
+[試讀入口與驗收](docs/CASE-REVIEW.md) · [命名與案情提案](docs/STORY-REBUILD.md) · [基礎分支](https://github.com/fallrising/game-dev-lab/tree/ac7e31ac7400fa4f8022e7503cfc3a2ed7cb89cf)
+
+- 上游 ec4fff1 已含試玩修正 #11。與 ac7e31a 本機合併預演無衝突，未變更上游。加入文字試讀前 npm run check 通過 357 項，加入後通過 369 項。兩次正式建置入口都是 index-RVa3AVa-.js。
+- 獨立試讀沿用任務、對話、條件與重播系統，12 條測試覆蓋三個新結局。正式劇情、角色與存檔維持原版。十七年時間差、師父責任及真人試讀理解度仍待審。
+
 ## 2027-01-02｜第二輪模組化與獨立換角驗收
 
 [底層設計](docs/MODULAR-RPG.md) · [驗收報告與同機位截圖](docs/MODULAR-QA.md) · [隔離測試資料](tests/fixtures/tailor.ts)
