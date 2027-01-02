@@ -10,7 +10,7 @@
 
 ## 2027-01-02｜上游整合預演與獨立劇情試讀
 
-[試讀入口與驗收](docs/CASE-REVIEW.md) · [命名與案情提案](docs/STORY-REBUILD.md) · [基礎分支](https://github.com/fallrising/game-dev-lab/tree/ac7e31ac7400fa4f8022e7503cfc3a2ed7cb89cf)
+[試讀入口與驗收](docs/CASE-REVIEW.md) · [命名與案情提案](docs/STORY-REBUILD.md) · [基礎分支](https://github.com/ccc333bbb/game-dev-lab/tree/ac7e31ac7400fa4f8022e7503cfc3a2ed7cb89cf)
 
 - 上游 ec4fff1 已含試玩修正 #11。與 ac7e31a 本機合併預演無衝突，未變更上游。加入文字試讀前 npm run check 通過 357 項，加入後通過 369 項。兩次正式建置入口都是 index-RVa3AVa-.js。
 - 獨立試讀沿用任務、對話、條件與重播系統，12 條測試覆蓋三個新結局。正式劇情、角色與存檔維持原版。十七年時間差、師父責任及真人試讀理解度仍待審。
@@ -34,9 +34,9 @@
 
 ## V3 開發紀錄
 
-五趟通關覆蓋三個結局，重播一致。最後一次整合檢查 336 項通過。首次可玩傳輸估算 23.22 MB，村口 209 次繪製。[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md)與[測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt)保留失敗、返修與實機缺口。
+五趟通關覆蓋三個結局，重播一致。最後一次整合檢查 336 項通過。首次可玩傳輸估算 23.22 MB，村口 209 次繪製。[完整驗收與效能比較](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/QA-V3.md)與[測試輸出選錄](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/QA-V3.txt)保留失敗、返修與實機缺口。
 
-基準為 [main 2cb3243](https://github.com/fallrising/game-dev-lab/tree/2cb324337fbb99a4849683b37e01053816cbf686/games/wangyun-village)。優先處理挑水、道具遮擋及出口，接續全圖巡檢。正式版仍用資料驅動作息、Three.js 合批網格和 Web Audio，沒有新增存檔欄位。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)、[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[人物近照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)、[配樂及試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。
+基準為 [main 2cb3243](https://github.com/ccc333bbb/game-dev-lab/tree/2cb324337fbb99a4849683b37e01053816cbf686/games/wangyun-village)。優先處理挑水、道具遮擋及出口，接續全圖巡檢。正式版仍用資料驅動作息、Three.js 合批網格和 Web Audio，沒有新增存檔欄位。[V3 巡場與複驗](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/REVIEW-V3.md)、[工作審查](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/WORK-V3.md)、[人物近照](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/FACES-V3.md)、[配樂及試聽](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/AUDIO-V3.md)。
 
 下方記錄截至 V2。「整件淡出」只描述舊實作。實機手感與幀率仍待測。
 

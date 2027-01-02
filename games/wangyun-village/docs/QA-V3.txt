@@ -13,7 +13,7 @@
 > vitest run
 
 
- RUN  v5.1.2 https://github.com/fallrising/game-dev-lab/tree/task/wangyun-art-audio-v3/games/wangyun-village
+ RUN  v5.1.2 https://github.com/ccc333bbb/game-dev-lab/tree/main/games/wangyun-village
 
 
  Test Files  32 passed (32)

@@ -58,7 +58,7 @@ GPU=1 npm run play -- --portrait
 GPU=1 npm run layout
 ```
 
-以 [4984a8e](https://github.com/fallrising/game-dev-lab/tree/4984a8ea7c9d3d89fcea06f672411ffa8a81491b/games/wangyun-village) 版本的 loadGameData('data') 匯出 JSON（不加換行）作 BASE_JSON，以下檢查新版本移除新增的設定欄位後與舊版完全相同。本次兩邊皆為 214405 bytes。另依[設計文件末節](MODULAR-RPG.md)的 108 點腳本，把 git archive 的版本替換成 4984a8e 即可重跑。
+以 [4984a8e](https://github.com/ccc333bbb/game-dev-lab/tree/4984a8ea7c9d3d89fcea06f672411ffa8a81491b/games/wangyun-village) 版本的 loadGameData('data') 匯出 JSON（不加換行）作 BASE_JSON，以下檢查新版本移除新增的設定欄位後與舊版完全相同。本次兩邊皆為 214405 bytes。另依[設計文件末節](MODULAR-RPG.md)的 108 點腳本，把 git archive 的版本替換成 4984a8e 即可重跑。
 
 ```sh
 node --experimental-strip-types --input-type=module <<'JS'

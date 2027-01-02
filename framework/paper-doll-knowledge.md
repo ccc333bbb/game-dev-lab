@@ -2,7 +2,7 @@
 
 ## 望雲村 V3
 
-工作道具的兩個握點、繩頭與桶提梁須沿用同一個世界變換。負重移動測手指到軸線的距離和著地腳的水平速度。把完整工具加入鏡頭複驗，工作中的 NPC 也會擋住主角。對話正面、側面和行走遠景分開審，辨識成功無法替代材質與表情審查。詳見[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+工作道具的兩個握點、繩頭與桶提梁須沿用同一個世界變換。負重移動測手指到軸線的距離和著地腳的水平速度。把完整工具加入鏡頭複驗，工作中的 NPC 也會擋住主角。對話正面、側面和行走遠景分開審，辨識成功無法替代材質與表情審查。詳見[V3 巡場與複驗](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/REVIEW-V3.md)。
 
 > 用戶定調：紙娃娃 v1 醜，先收集基礎知識再搭建，涵蓋 2D/2.5D/3D；
 > 從素材庫與公開資料抽規律；知識樹更新後重新開始有根基。

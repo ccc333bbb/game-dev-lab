@@ -2,7 +2,7 @@
 
 ## 望雲村 V3
 
-門外的近層用真踏步、石徑與牆，遠景放到偏廂後方。牆外包覆網格不參加踏步射線測試，避免整間房只有保險殼也過關。日夜拍同角度，連同出口提示一起看。詳見[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+門外的近層用真踏步、石徑與牆，遠景放到偏廂後方。牆外包覆網格不參加踏步射線測試，避免整間房只有保險殼也過關。日夜拍同角度，連同出口提示一起看。詳見[V3 巡場與複驗](https://github.com/ccc333bbb/game-dev-lab/blob/main/games/wangyun-village/docs/REVIEW-V3.md)。
 
 > 用戶判斷（2026-12-28）：細緻素材不是一瞬間弄好的；不同種類素材
 > 有不同表現與製作方法，都需要數據。原型主體可先行，搭配物不能敷衍
