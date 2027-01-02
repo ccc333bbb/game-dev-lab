@@ -90,7 +90,7 @@ rg -n 'smith|achui|trial|鐵匠|阿錘|淬鍊' src tools data tests docs
 
 ## 第二輪決議 003（2027-01-02）
 
-上輪基準為 [4984a8e](https://github.com/fallrising/game-dev-lab/tree/4984a8ea7c9d3d89fcea06f672411ffa8a81491b/games/wangyun-village)。[驗收與三張截圖](MODULAR-QA.md)記錄這一輪的重現方式。正式劇情與測試劇本分開審查。
+上輪基準為 [4984a8e](https://github.com/ccc333bbb/game-dev-lab/tree/4984a8ea7c9d3d89fcea06f672411ffa8a81491b/games/wangyun-village)。[驗收與三張截圖](MODULAR-QA.md)記錄這一輪的重現方式。正式劇情與測試劇本分開審查。
 
 ### 角色與職業如何替換
 
