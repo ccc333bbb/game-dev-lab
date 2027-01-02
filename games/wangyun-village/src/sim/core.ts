@@ -4,7 +4,7 @@ import { migrateSnapshot } from './migrate.ts';
 import { Story } from './story.ts';
 import type { Effect, GameData, Slot } from '../data/schema.ts';
 import { type EnemyRecord, type GameState, initialState, stateHash } from './state.ts';
-import { type Signal, addItem, applyEffect, clampVitals, evalCondition } from './dsl.ts';
+import { type Signal, addItem, advanceMinutes, applyEffect, clampVitals, evalCondition } from './dsl.ts';
 import { nextRandom, randInt } from './rng.ts';
 import { deriveStats, type Stats } from './stats.ts';
 
@@ -14,7 +14,7 @@ export type Command =
   | { type: 'enter'; zone: string; spawn: string }
   | { type: 'talk'; npc: string }
   | { type: 'node'; file: string; node: string }
-  | { type: 'choose'; file: string; node: string; option: number }
+  | { type: 'choose'; file: string; node: string; option: number; choice?: string }
   | { type: 'pickup'; zone: string; id: string }
   | { type: 'use_item'; item: string }
   | { type: 'equip'; item: string }
@@ -33,7 +33,7 @@ export type Command =
 
 export interface LogEntry { tick: number; cmd: Command; checkup: string }
 export interface SaveData {
-  meta: { version: number; rules?: number; seed: number; hash: string; savedAt: number; label?: string };
+  meta: { version: number; rules?: number; game?: string; seed: number; hash: string; savedAt: number; label?: string };
   snapshot: GameState; logStart: GameState; log: LogEntry[];
 }
 export interface ReplayResult { ok: boolean; commands: number; hash: string; divergedAt?: number; expected?: string; got?: string }
@@ -48,7 +48,8 @@ export const MAX_REFINE = 3;
 export class GameCore {
   private readonly story: Story;
   readonly data: GameData;
-  readonly seed: number;
+  private currentSeed: number;
+  get seed() { return this.currentSeed; }
   state: GameState;
   log: LogEntry[] = [];
   logStart: GameState;
@@ -57,8 +58,8 @@ export class GameCore {
 
   constructor(data: GameData, seed = 20261229) {
     this.story = new Story(data);
-    this.data = data; this.seed = seed;
-    this.state = initialState(seed);
+    this.data = data; this.currentSeed = seed;
+    this.state = initialState(seed, data);
     const st = deriveStats(data, this.state); this.state.hp = st.hp; this.state.mp = st.mp;
     this.logStart = clone(this.state);
   }
@@ -67,6 +68,10 @@ export class GameCore {
 
   dispatch(cmd: Command, record = true): Signal[] {
     const out: Signal[] = [];
+    if (cmd.type === 'choose' && cmd.choice === undefined) {
+      const id = this.node(cmd.file, cmd.node).options?.[cmd.option]?.id;
+      if (id) cmd = { ...cmd, choice: id };
+    }
     const before = clone(this.state);
     try { this.execute(cmd, out); } catch (err) { this.state = before; throw err; } // 命令是原子的：失敗不留半套狀態
     this.state.tick++;
@@ -97,10 +102,8 @@ export class GameCore {
     const s = this.state, d = this.data;
     switch (cmd.type) {
       case 'time': {
-        const h0 = Math.floor(s.clock / 60);
-        s.clock += cmd.m; s.playSeconds += cmd.sec ?? 0;
-        const h1 = Math.floor(s.clock / 60);
-        for (let h = h0 + 1; h <= h1; h++) this.fire('hour_' + String(h % 24).padStart(2, '0'), out);
+        s.playSeconds += cmd.sec ?? 0;
+        advanceMinutes(s, cmd.m, name => this.fire(name, out));
         break;
       }
       case 'sync':
@@ -115,7 +118,8 @@ export class GameCore {
         this.fire('talk_' + cmd.npc, out); break;
       case 'node': this.effects(this.node(cmd.file, cmd.node).onEnter, out); break;
       case 'choose': {
-        const o = this.node(cmd.file, cmd.node).options?.[cmd.option];
+        const options = this.node(cmd.file, cmd.node).options;
+        const o = cmd.choice === undefined ? options?.[cmd.option] : options?.find(item => item.id === cmd.choice);
         if (!o) throw new Error(`沒有選項 ${cmd.file}:${cmd.node}#${cmd.option}`);
         if (!evalCondition(o.when, s)) throw new Error(`選項條件不成立 ${cmd.file}:${cmd.node}#${cmd.option}`);
         this.effects(o.effects, out);
@@ -238,33 +242,39 @@ export class GameCore {
   // ---------- 存讀檔 ----------
   save(label?: string): SaveData {
     return {
-      meta: { version: SAVE_VERSION, rules: this.data.bindings.revision, seed: this.seed, hash: stateHash(this.state), savedAt: 0, ...(label ? { label } : {}) },
+      meta: { ...(this.data.bindings.start ? { game: this.data.bindings.start.id } : {}),
+        version: SAVE_VERSION, rules: this.data.bindings.revision, seed: this.seed, hash: stateHash(this.state), savedAt: 0, ...(label ? { label } : {}) },
       snapshot: clone(this.state), logStart: clone(this.logStart), log: clone(this.log),
     };
   }
-  load(save: SaveData): void {
-    if (save.meta.version !== SAVE_VERSION) throw new Error(`存檔版本不符（${save.meta.version}）`);
-    if (stateHash(save.snapshot) !== save.meta.hash) throw new Error('存檔已損毀：雜湊不符');
+  load(save: SaveData): 'migrated' | 'rebased' | 'restored' {
+    if (!save?.meta || !save.snapshot || !Number.isSafeInteger(save.meta.seed)) throw Error('存檔已損毀：缺少必要資料');
+    if (save.meta.version !== SAVE_VERSION) throw Error(`存檔版本不符（${save.meta.version}）`);
+    if (save.meta.game !== this.data.bindings.start?.id) throw Error('存檔屬於其他作品');
+    if (stateHash(save.snapshot) !== save.meta.hash) throw Error('存檔已損毀：雜湊不符');
     const revision = save.meta.rules ?? 2;
-    if (revision !== this.data.bindings.revision) {
-      const migrated = migrateSnapshot(this.data, save.snapshot, revision);
-      this.state = migrated;
-      this.logStart = clone(migrated);
-      this.log = [];
-      return;
-    }
-    this.state = clone(save.snapshot);
-    // 舊版日誌裏的復甦沒有區分救急藥，手札也可能是舊版文字。保留驗過的快照，
-    // 僅在舊紀錄無法照新版規則重播時，從此處接著記錄。
-    const rebase = save.meta.rules === undefined && !GameCore.replay(this.data, save).ok;
-    this.logStart = clone(rebase ? save.snapshot : save.logStart);
-    this.log = rebase ? [] : clone(save.log);
+    const snapshot = migrateSnapshot(this.data, save.snapshot, revision);
+    // 舊索引可能已指向另一個選項。只從已核對過的快照續記，不把舊操作套在新規則上。
+    const changed = revision !== this.data.bindings.revision;
+    const rebase = changed || !GameCore.replay(this.data, save).ok;
+    const start = clone(rebase ? snapshot : save.logStart);
+    const log = rebase ? [] : clone(save.log);
+    this.state = snapshot;
+    this.currentSeed = save.meta.seed;
+    this.logStart = start;
+    this.log = log;
+    return changed ? 'migrated' : rebase ? 'rebased' : 'restored';
   }
   /** 從 logStart 重跑日誌逐條比對；不動到目前這局。 */
   static replay(data: GameData, save: SaveData): ReplayResult {
+    const invalid = { ok: false, commands: 0, hash: '' };
+    if (!save?.meta || save.meta.game !== data.bindings.start?.id || save.meta.version !== SAVE_VERSION ||
+        (save.meta.rules ?? 2) !== data.bindings.revision || !save.logStart || !Array.isArray(save.log) ||
+        save.log.length > REBASE_AT || !save.snapshot || stateHash(save.snapshot) !== save.meta.hash) return invalid;
     const c = new GameCore(data, save.meta.seed);
     c.state = clone(save.logStart);
     for (const e of save.log) {
+      if (!e?.cmd || e.tick !== c.state.tick + 1) return invalid;
       try { c.dispatch(e.cmd, false); } catch (err) {
         return { ok: false, commands: save.log.length, hash: '', divergedAt: e.tick, expected: e.checkup, got: String(err) };
       }

@@ -4,7 +4,8 @@ import { z } from 'zod';
 
 const id = z.string().regex(/^[a-z0-9_]+$/, 'id 只能用小寫英數與底線');
 const vec2 = z.tuple([z.number(), z.number()]);
-const hhmm = z.string().regex(/^\d\d:\d\d$/);
+const hhmm = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const variable = z.string().regex(/^(u|npc|global)\.[a-z0-9_]+$/);
 
 // ---------- 條件 / 效果 DSL ----------
 export type Condition =
@@ -21,11 +22,11 @@ export const Condition: z.ZodType<Condition> = z.lazy(() => z.union([
   z.strictObject({ or: z.array(Condition) }),
   z.strictObject({ not: Condition }),
   z.strictObject({ has_item: id, count: z.number().int().positive().optional() }),
-  z.strictObject({ quest: id, stage: z.union([id, z.array(id)]) }),
+  z.strictObject({ quest: id, stage: z.union([id, z.array(id).min(1)]) }),
   z.strictObject({ gold_gte: z.number() }),
   z.strictObject({ level_gte: z.number() }),
   z.strictObject({
-    var: z.string().regex(/^(u|npc|global)\.[a-z0-9_]+$/),
+    var: variable,
     op: z.enum(['==', '!=', '>=', '<=', '>', '<']).optional(),
     value: z.union([z.number(), z.string(), z.boolean()]),
   }),
@@ -39,8 +40,8 @@ export const Condition: z.ZodType<Condition> = z.lazy(() => z.union([
 ]));
 
 export const Effect = z.union([
-  z.strictObject({ set_var: z.string(), value: z.union([z.number(), z.string(), z.boolean()]) }),
-  z.strictObject({ inc_var: z.string(), by: z.number() }),
+  z.strictObject({ set_var: variable, value: z.union([z.number(), z.string(), z.boolean()]) }),
+  z.strictObject({ inc_var: variable, by: z.number() }),
   z.strictObject({ add_item: id, count: z.number().int().positive().optional() }),
   z.strictObject({ remove_item: id, count: z.number().int().positive().optional() }),
   z.strictObject({ equip: id }),
@@ -172,7 +173,7 @@ export const Quest = z.strictObject({
   summary: z.string(),
   // at：地圖上蓋朱印的去處（村民、出入口、查看點或地點）；[去處, 變數] 表示變數成立後就不再標
   // 五態：inactive（隱含）/ 進行中的各步 / complete / failed / obsolete
-  stages: z.record(id, z.strictObject({ text: z.string(), hint: z.string().optional(), at: z.array(z.union([id, z.tuple([id, z.string()])])).default([]), end: z.enum(['complete', 'failed', 'obsolete']).optional() })),
+  stages: z.record(id, z.strictObject({ text: z.string(), hint: z.string().optional(), at: z.array(z.union([id, z.tuple([id, variable])])).default([]), end: z.enum(['complete', 'failed', 'obsolete']).optional() })),
 });
 export type Quest = z.infer<typeof Quest>;
 
@@ -187,6 +188,7 @@ export const DialogueNode = z.strictObject({
   back: z.boolean().optional(),            // 開頭的旁白說完、真的開口之前，人不轉過來
   onEnter: z.array(Effect).optional(),
   options: z.array(z.strictObject({
+    id: id.optional(),  // 長期保存的選項以節點內穩定 ID 重播。
     label: z.string(),
     when: Condition.optional(),
     effects: z.array(Effect).optional(),
@@ -209,7 +211,7 @@ export const Npc = z.strictObject({
   title: z.string().optional(),
   dialogue: id.optional(),
   look: z.record(z.string(), z.any()),
-  speed: z.number(),
+  speed: z.number().positive(),
   /** 路過時說的一句；must 是有事要告訴玩家，先說這句。 */
   barks: z.array(z.strictObject({ when: Condition.optional(), must: z.boolean().optional(), text: z.string() })).default([]),
   schedule: z.array(z.strictObject({ at: hhmm, place: id, act: z.string() })).min(1),
@@ -221,7 +223,7 @@ export type Npc = z.infer<typeof Npc>;
 
 // ---------- 事件 ----------
 export const GameEvent = z.strictObject({
-  id, on: z.string(), when: Condition.optional(),
+  id, on: id.refine(s => !s.startsWith('hour_') || /^hour_([01]\d|2[0-3])$/.test(s), '整點事件限 hour_00 至 hour_23'), when: Condition.optional(),
   once: z.boolean().default(false), priority: z.number().default(0),
   effects: z.array(Effect),
 });

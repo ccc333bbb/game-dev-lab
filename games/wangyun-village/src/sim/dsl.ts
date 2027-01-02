@@ -81,6 +81,21 @@ function gainXp(data: GameData, s: GameState, amount: number, out: Signal[]): vo
   if (s.level >= MAX_LEVEL) s.xp = 0;
 }
 
+// 所有快轉都在整點判斷當時的條件。巢狀事件若再推進時間，外層不倒轉或重送。
+export function advanceMinutes(s: GameState, minutes: number, fire: (name: string) => void) {
+  const target = s.clock + minutes;
+  if (!Number.isFinite(target) || Math.abs(target) > Number.MAX_SAFE_INTEGER || Math.abs(minutes) > 366 * DAY)
+    throw Error('單次時間跨度異常');
+  while (true) {
+    const next = (Math.floor(s.clock / 60) + 1) * 60;
+    if (next > target) break;
+    s.clock = next;
+    fire('hour_' + String(next / 60 % 24).padStart(2, '0'));
+    if (s.clock >= target) return;
+  }
+  s.clock = target;
+}
+
 export function applyEffect(data: GameData, e: Effect, s: GameState, out: Signal[], fire: (name: string) => void): void {
   if ('set_var' in e) {
     const [dom, key] = e.set_var.split('.') as ['u' | 'npc' | 'global', string]; s.vars[dom][key] = e.value;
@@ -112,8 +127,8 @@ export function applyEffect(data: GameData, e: Effect, s: GameState, out: Signal
   else if ('chronicle' in e) { s.chronicle.push({ clock: s.clock, text: e.chronicle }); out.push({ type: 'chronicle', text: e.chronicle }); }
   else if ('fire_event' in e) fire(e.fire_event);
   else if ('wait_until' in e) {
-    const now = timeOfDay(s.clock), t = toMin(e.wait_until); s.clock += (t - now + DAY) % DAY || DAY; out.push({ type: 'time' });
-  } else if ('pass_minutes' in e) { s.clock += e.pass_minutes; out.push({ type: 'time' }); }
+    const now = timeOfDay(s.clock), t = toMin(e.wait_until); advanceMinutes(s, (t - now + DAY) % DAY || DAY, fire); out.push({ type: 'time' });
+  } else if ('pass_minutes' in e) { advanceMinutes(s, e.pass_minutes, fire); out.push({ type: 'time' }); }
   else if ('teleport' in e) {
     const z = data.zones[e.teleport.zone], sp = z?.spawns[e.teleport.spawn];
     if (!sp) throw new Error(`未知傳送點 ${e.teleport.zone}:${e.teleport.spawn}`);
