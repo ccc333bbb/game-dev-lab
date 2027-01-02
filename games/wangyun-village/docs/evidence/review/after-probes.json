@@ -1,0 +1,26 @@
+{
+  "npcSpeed": "achui.speed",
+  "badTime": "smith.schedule.0.at",
+  "disconnected": "npcs.achui smithy__bench → anvil_side Error: smithy 路網不通：bench → exit",
+  "door": "zones.village.inn1.door → missing",
+  "blocked": "zones.smithy.spawns.door 被阻擋或超出地形",
+  "collision": "zones.village 重複 pickup:herb_v1",
+  "enemy": "zones.trail.w1 → enemy:gone",
+  "missingSkill": "events.ev_start → skill:gone",
+  "missingTarget": "events.probe_quest_forgotten_start.on → quest_forgotten_start",
+  "loop": "事件循環 cycle → cycle",
+  "implicitLoop": "事件循環 quest_main_ask → quest_main_ask",
+  "variable": "0.effects.3.set_var",
+  "missingModel": "smith → model:gone",
+  "wait": {
+    "clock": 400,
+    "gold": 21
+  },
+  "reorderedLegacyLog": {
+    "tea": "active",
+    "log": 0,
+    "replay": true
+  },
+  "removedMap": "無法遷移區域 village",
+  "retiredIntermediateMap": "inn1"
+}

@@ -11,7 +11,7 @@ import { Battle, HZ, type PlayerInput } from './sim/battle.ts';
 import { advance, dayOf, secondsBetween, shichen, TIME_STEP, timeOfDay } from './sim/clock.ts';
 import { type Command, GameCore } from './sim/core.ts';
 import { DialogueRunner } from './sim/dialogue.ts';
-import { nearest, through } from './sim/door.ts';
+import { nearest, reviveAt, through } from './sim/door.ts';
 import { evalCondition, type Signal } from './sim/dsl.ts';
 import { portalGap } from './sim/goals.ts';
 import type { Ui } from './ui/ui.ts';
@@ -29,7 +29,20 @@ export class Game {
   private onCommand(c: Command) { if (c.type === 'equip' || c.type === 'unequip') void this.dir.dress(this.core); }
   // ---------- 流程 ----------
   async newGame() { this.core = new GameCore(this.data, (Math.random() * 2 ** 31) | 0); this.secs = 0; this.bind(this.core); this.sig = []; this.tut.clear(); await this.dir.dress(this.core); this.core.dispatch({ type: 'event', name: 'new_game' }); this.sig = []; this.started = true; this.play('opening', () => { void this.go('village', 'start', () => { this.ui.zone('望雲村', '清溪縣外・卯時'); this.teach('move'); this.sig.push({ type: 'quest', quest: 'main', stage: 'arrive' }); }); }); }
-  async load(i: number) { const s = readSlot(i); if (!s) return false; const c = new GameCore(this.data, s.meta.seed); try { c.load(s); } catch (e) { this.ui.toast(String((e as Error).message), 'warn'); return false; } this.core = c; this.secs = 0; this.bind(c); this.sig = []; this.started = true; this.slot = i; this.mode = 'fade'; this.ui.closeAll(); await this.ui.fade(1); await this.dir.dress(c); await this.build(); this.resume(); await this.ui.fade(0); this.ui.zone(this.zone.name, `第${han(dayOf(c.state.clock))}日・${shichen(c.state.clock)}`); return true; }
+  async load(i: number) {
+    const save = readSlot(i);
+    if (!save) return false;
+    const c = new GameCore(this.data, save.meta.seed);
+    let recovered = false;
+    try { recovered = c.load(save) === 'rebased'; }
+    catch (e) { this.ui.toast(String((e as Error).message), 'warn'); return false; }
+    this.core = c; this.secs = 0; this.bind(c); this.sig = []; this.started = true; this.slot = i;
+    this.mode = 'fade'; this.ui.closeAll(); await this.ui.fade(1);
+    await this.dir.dress(c); await this.build(); this.resume(); await this.ui.fade(0);
+    this.ui.zone(this.zone.name, `第${han(dayOf(c.state.clock))}日・${shichen(c.state.clock)}`);
+    if (recovered) this.ui.toast('已還原快照，舊紀錄無法重播，從此處重新記錄。', 'warn');
+    return true;
+  }
   save(i: number): boolean { this.battle?.sync(); const s = this.core.save(`${this.zone.name}・第${han(dayOf(this.core.state.clock))}日 ${shichen(this.core.state.clock)}`); return writeSlot(i, s); }
   get zone() { return this.data.zones[this.core.state.zone]!; }
   /** 畫面用的時刻：存檔裡的時鐘加上還沒入帳的秒數。 */
@@ -127,8 +140,9 @@ export class Game {
         if (!scene) continue;
         this.save(0);
         this.yieldT = 0;
+        const battle = this.battle;
         const talk = () => {
-          if (this.core.state.zone !== scene.zone) return;
+          if (battle !== this.battle || this.core.state.zone !== scene.zone) return;
           if (this.mode === 'play') this.talk(this.data.npcs[scene.npc]!.dialogue!, scene.npc);
           else if (this.mode === 'menu') setTimeout(talk, 400); // 收起行囊再說
         };
@@ -137,7 +151,12 @@ export class Game {
     }
   }
   private down() { this.mode = 'dead'; this.input.active = false; this.input.release(); this.lock = null; this.ui.hud(false); setTimeout(() => this.ui.death(this), 1500); }
-  async revive() { const k = this.zone.kind, z = this.core.state.zone; const [to, sp] = k === 'arena' ? ['arena', 'gate'] : k === 'trail' ? (this.battle!.player.z < -30 ? ['trail', 'camp'] : ['trail', 'village']) : k === 'mason' ? ['mason', 'hearth'] : ['village', 'inn1']; void z; this.mode = 'fade'; await this.ui.fade(1); this.core.dispatch({ type: 'revive', zone: to!, spawn: sp! }); await this.build(); this.resume(); this.save(0); void this.ui.fade(0); }
+  async revive() {
+    const [zone, spawn] = reviveAt(this.data, this.zone.kind, this.battle!.player.z);
+    this.mode = 'fade'; await this.ui.fade(1);
+    this.core.dispatch({ type: 'revive', zone, spawn });
+    await this.build(); this.resume(); this.save(0); void this.ui.fade(0);
+  }
   // ---------- 信號 ----------
   private flush() {
     if (!this.sig.length) return; const list = this.sig; this.sig = []; for (const s of list) { this.ui.signal(s, this); if (s.type === 'level') this.audio.ui('level'); else if (s.type === 'quest') this.audio.ui('quest'); else if (s.type === 'learn') this.audio.ui('learn'); else if (s.type === 'item' && s.count > 0) this.audio.ui('item');

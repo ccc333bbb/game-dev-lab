@@ -1,0 +1,5 @@
+hook: { name: 斷纜鉤, kind: equip, slot: hand, stats: { atk: 10 }, icon: sword_green, desc: 出師那晚磨亮的第一把鉤。 }
+herb: { name: 鹽膏, kind: consumable, heal: 36, price: 4, icon: herb, desc: 敷在傷上比挨刀還痛。 }
+brine: { name: 梅湯, kind: consumable, heal: 55, mp: 22, price: 9, icon: soup, desc: 厲七娘欠我一碗，卻從不肯賒。 }
+tally: { name: 滿船牌, kind: quest, icon: scroll, desc: 今晨登船的十二個手印，最後一個少了尾指。 }
+float: { name: 紅漆浮子, kind: quest, icon: kite, desc: 斷網上最後一粒浮子，刻著一個「厲」字。 }

@@ -1,0 +1,31 @@
+weaver:
+  name: 衛飛絮
+  title: 裁縫
+  dialogue: weaver
+  look: { base: f, outfit: ruqun }
+  speed: 1.1
+  schedule:
+    - { at: '06:00', place: stall_front, act: sell }
+    - { at: '11:00', place: stitch__loom, act: loom }
+    - { at: '19:00', place: stitch__bed_side, act: idle }
+  rain: { place: stitch__loom, act: loom }
+junior:
+  name: 么九
+  dialogue: junior
+  look: { base: m, outfit: duanda }
+  speed: 1.4
+  schedule:
+    - { at: '06:20', place: bench_e, act: study }
+    - { at: '12:00', place: stitch__table, act: study }
+    - { at: '18:30', place: stitch__bolts, act: idle }
+  rain: { place: stitch__table, act: study }
+mei:
+  name: 禾妹
+  dialogue: mei
+  look: { base: f, outfit: ruqun }
+  speed: 1.3
+  schedule:
+    - { at: '06:40', place: inn_front, act: sweep }
+    - { at: '12:00', place: stitch__roll, act: sort }
+    - { at: '18:40', place: stitch__table, act: idle }
+  rain: { place: stitch__roll, act: sort }

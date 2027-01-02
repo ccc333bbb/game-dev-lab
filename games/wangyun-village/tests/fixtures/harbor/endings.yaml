@@ -1,0 +1,19 @@
+open:
+  name: 鹽花
+  pages:
+    - scene: quay
+      text: 船過礁時，我爹舉起那隻四指的手。次年插秧，田裡只結了白花花的鹽。
+    - scene: quay
+      when: { quest: netting, stage: complete }
+      text: 厲七娘攜我下海討生活。船頭繫著一粒紅漆浮子。
+shut:
+  name: 新穀
+  pages:
+    - scene: reef
+      text: 船骨散了一海。次年收了新穀，我把第一碗飯擺在空位上。
+    - scene: reef
+      when: { quest: raft, stage: complete }
+      text: 杜柁把漂回來的筏子拆了，削成五雙筷子。五個上了筏的人，每年都來陪我吃這頓飯。
+    - scene: reef
+      when: { not: { quest: raft, stage: complete } }
+      text: 十二個碗，一直沒人動。岸邊那張筏，還牢牢鎖著。

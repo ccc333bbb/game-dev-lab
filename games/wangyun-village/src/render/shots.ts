@@ -1,4 +1,7 @@
 // 標題、開場與結局各頁的機位。data/endings.yaml 的 scene 填的就是這裡的名字。
+import type { GameData } from '../data/schema.ts';
+import type { GameState } from '../sim/state.ts';
+import { npcPose } from '../sim/schedule.ts';
 import * as THREE from 'three';
 import type { Pose } from './camera.ts';
 
@@ -18,3 +21,13 @@ export const SHOTS: Record<string, Shot> = {
   post: { zone: 'trail', eye: [0.9, 1.15, 60.4], look: [2.5, 0.75, 57.0], eye2: [1.2, 1.05, 59.9], fov: 44, hour: 6.4, tall: { eye: [0.6, 1.25, 61.2], look: [2.2, 0.8, 57.0], eye2: [0.75, 1.2, 60.7], fov: 44 } }, kite_sky: { zone: 'village', eye: [24.2, 1.8, 3.0], look: [20.2, 2.95, -6.0], eye2: [25.0, 1.75, 2.6], fov: 60, hour: 9.4 }, lion: { zone: 'village', eye: [0.9, 1.35, 7.6], look: [-0.6, 0.72, 4.2], eye2: [0.5, 1.25, 7.0], fov: 40, hour: 6.8 }, counter: { zone: 'inn1', eye: [-2.7, 1.52, -0.7], look: [-4.3, 1.16, -3.3], eye2: [-2.95, 1.48, -0.95], fov: 44, hour: 20.5 },
   inn: { zone: 'inn1', eye: [3.6, 1.9, 3.4], look: [-4.2, 1.1, 1.2], eye2: [2.0, 1.7, 3.2], fov: 48, hour: 19.5 },
 };
+
+/** 預載標題鏡位附近的兩名 NPC，依角色 ID 交給 Director 解析模型。 */
+export function titleCast(data: GameData, state: GameState) {
+  const title = SHOTS.title!;
+  const first = Object.keys(data.npcs).flatMap(id => {
+    const p = npcPose(data, id, state, title.hour * 60);
+    return p?.zone === title.zone ? [{ id, d: Math.hypot(p.x - title.look[0], p.z - title.look[2]) }] : [];
+  }).sort((a, b) => a.d - b.d).slice(0, 2);
+  return ['hero', ...first.map(n => n.id)];
+}

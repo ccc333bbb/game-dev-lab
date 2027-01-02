@@ -4,6 +4,8 @@
 
 ![標題畫面](docs/img/title.webp)
 
+[內容製作與範本](docs/CONTENT-AUTHORING.md) · [存檔升版](docs/CONTENT-MIGRATION.md) · [架構審查](docs/ARCHITECTURE-AUDIT.md) · [隔離短篇《借潮》](docs/HARBOR.md) · [驗收](docs/STRESS-TEST-REPORT.md)
+
 ## 開始玩
 
 需要 [Node.js](https://nodejs.org/) 22.12 以上（到官網裝 LTS 版即可），以及支援 WebGL 2 的瀏覽器。建議用電腦版 Chrome 或 Edge；Firefox 與 Safari 還沒有測過。

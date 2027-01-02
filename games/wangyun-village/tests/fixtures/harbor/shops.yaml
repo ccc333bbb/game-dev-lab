@@ -1,0 +1,4 @@
+stores:
+  name: 船上雜貨
+  keeper: grocer
+  stock: [{ item: herb, count: 2 }, { item: brine, count: 1 }]

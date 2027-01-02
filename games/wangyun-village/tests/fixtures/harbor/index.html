@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>借潮 · 七尺渡</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#192f32;color:#223935;font:18px/1.75 "Songti TC","PMingLiU",serif}
+  main{width:min(100%,680px);margin:5vh auto;background:#eee0bf url(../../../public/assets/ui/paper.webp);box-shadow:0 12px 50px #0005}
+  svg{display:block;width:100%}
+  section{padding:12px clamp(18px,5vw,46px) 25px}
+  header,footer{display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
+  h1,h2,p{margin:0} h1{font-size:2rem;letter-spacing:.2em} h2{color:#a03929;font-size:1.3rem}
+  header{border-bottom:1px solid #726e5c66;padding-bottom:.4em}
+  small{font-size:.87rem;color:#475844} #hero{margin-left:auto}
+  #story{min-height:125px;padding:1em 0}
+  #choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:.5em}
+  button{cursor:pointer;border:1px solid #42565399;background:#fff4d970;color:inherit;padding:.4em;font:inherit;min-height:46px}
+  button:hover,button:focus-visible{background:#234c48;color:white} button.red{background:#983a27;color:white}
+  aside{border-left:2px solid #a03929;padding-left:.8em;margin:1em 0;font-size:.95rem}
+  footer{border-top:1px solid #726e5c66;padding-top:1em;font-size:.96rem}
+  footer button{padding-inline:.75em} #notice{color:#8b3021}
+  @media(max-width:700px){main{margin:0} body{font-size:17px} #story{min-height:0}}
+</style>
+<main>
+  <svg viewBox="0 0 660 134" role="img" aria-label="暮潮中的一條孤帆">
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#93b5af"/><stop offset="1" stop-color="#f2e7c5"/></linearGradient></defs>
+    <path fill="url(#sky)" d="M0 0H660V134H0Z"/>
+    <circle cx="480" cy="56" r="33" fill="#d46543"/>
+    <path fill="#668980" opacity=".65" d="M0 10L24 30L40 22L80 48L122 34L198 68L237 59L329 81L349 74L389 89L505 90L542 74L573 75L633 51L660 47V105H0Z"/>
+    <path fill="#2e5653" d="M0 26L32 54L55 47L82 56L122 61L165 80L211 78L274 91L55 99H0ZM660 60L621 70L592 68L554 85L512 98L660 94Z"/>
+    <path stroke="#6a9188" fill="none" d="M0 106H198M88 113H309M405 96H512M490 101H660M575 112H650M46 122H126M305 121H453M459 117H554"/>
+    <path fill="#182f2f" d="M313 97Q355 111 399 95L387 107L330 109ZM351 104L353 27L355 103ZM357 34Q387 73 384 86L356 92ZM349 47L349 90L329 85Z"/>
+    <path stroke="#182f2f" stroke-width="1.6" fill="none" d="M192 23Q201 22 207 30Q211 23 220 25M233 35L241 39L251 34M272 17L278 21L284 18"/>
+    <text x="26" y="71" font-size="36" fill="#fff3d1" letter-spacing="7">借潮</text>
+  </svg>
+  <section>
+    <header><h1></h1><small id="hero"></small></header>
+    <div id="story" aria-live="polite"><h2></h2><div id="lines"></div></div>
+    <div id="choices"></div>
+    <aside></aside>
+    <footer></footer><small id="notice" role="status"></small>
+  </section>
+</main>
+<script type="module" src="./main.ts"></script>
+</html>

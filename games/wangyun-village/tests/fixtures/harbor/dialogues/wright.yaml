@@ -1,0 +1,18 @@
+entries: [{ node: refuge }]
+nodes:
+  refuge:
+    lines: [多謝救命。那艘船我認得，船底還嵌著我一截斷鑿。]
+    options:
+      - id: ask
+        label: 船上有人嗎
+        effects: [{ set_var: global.witness, value: true }, { fire_event: weigh_tide }]
+        next: testimony
+      - { id: offer, label: 渡口那張竹筏呢, when: { quest: raft, stage: inactive }, next: raft }
+      - { id: leave, label: 保重 }
+  testimony:
+    lines: [有十二人。我喊一聲，艙裡就伸一隻手。第十二聲，伸出來的那隻，少一根尾指。]
+  raft:
+    lines: [竹筏給鐵索鎖住了。你回渡口重重一斬，削掉木樁頂蓋。放它出去，落水的人多少有個攀頭。]
+    options:
+      - { id: agree, label: 我去斷樁, when: { quest: raft, stage: inactive }, effects: [{ quest_stage: [raft, hew] }] }
+      - { id: decline, label: 容我再想想 }

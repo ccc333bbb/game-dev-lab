@@ -75,6 +75,10 @@
 
 ## 已完成（節錄）
 
+### [x] 望雲村 RPG 架構審計與壓力測試
+- 2027-01-02 Codex，分支 `task/wangyun-architecture-review`，基準 upstream 792364e。完成[審計](games/wangyun-village/docs/ARCHITECTURE-AUDIT.md)、[核心改進及六項驗證](games/wangyun-village/docs/STRESS-TEST-REPORT.md)、[編劇手冊](games/wangyun-village/docs/CONTENT-AUTHORING.md)和[獨立審稿](games/wangyun-village/docs/STORY-REVIEW.md)。
+- 451 項測試、1,880 種版面與兩種瀏覽器通關。原版劇情保留。真人盲測、操作聽感及真機效能待驗。
+
 ### [x] 望雲村 V3 場景、人物與音樂複驗
 - 2027-01-01 Codex 完成開發與雲端複驗。範圍為正式遊戲、測試、素材與知識樹。
 - 用同機位和玩家路線重驗取水、井與攤車、室內出口和對話，保留三種結局。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。

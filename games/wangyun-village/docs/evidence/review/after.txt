@@ -1,0 +1,470 @@
+944d5ed · Node 24.22.3 · darwin-arm64 · Chrome 159 · GPU=1
+時間為命令完成時間（UTC）。本機路徑已省略。
+
+[2027-01-02T10:52:38Z exit 0] npm run check
+
+> wangyun-village@0.1.0 check
+> npm run typecheck && npm run test && npm run build
+
+
+> wangyun-village@0.1.0 typecheck
+> tsc --noEmit
+
+
+> wangyun-village@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  41 passed (41)
+      Tests  451 passed (451)
+   Start at  18:52:34
+   Duration  3.35s (import 53%, tests 36%, transform 11%)
+
+
+> wangyun-village@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 104 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.07 kB │ gzip:   0.55 kB
+dist/assets/chars/gear_douli.glb.dfl         14.31 kB
+dist/assets/chars/gear_suoyi.glb.dfl         23.22 kB
+dist/assets/chars/crow.glb.dfl               24.70 kB
+dist/assets/chars/egret.glb.dfl              25.02 kB
+dist/assets/env/rocks.glb.dfl                25.40 kB
+dist/assets/chars/wolf.glb.dfl               45.26 kB
+dist/assets/chars/dog.glb.dfl                47.30 kB
+dist/assets/chars/cat.glb.dfl                53.19 kB
+dist/assets/basis_transcoder-o4Hde_L7.js     57.52 kB
+dist/assets/chars/boar.glb.dfl               66.36 kB
+dist/assets/env/statues.glb.dfl             121.14 kB
+dist/assets/chars/wraith.glb.dfl            122.26 kB
+dist/assets/chars/innkeeper.glb.dfl         125.64 kB
+dist/assets/chars/doctor.glb.dfl            125.64 kB
+dist/assets/chars/zaopo.glb.dfl             125.66 kB
+dist/assets/chars/blade.glb.dfl             125.69 kB
+dist/assets/chars/achui.glb.dfl             125.77 kB
+dist/assets/chars/fubo.glb.dfl              125.88 kB
+dist/assets/chars/scholar.glb.dfl           125.97 kB
+dist/assets/chars/wang.glb.dfl              125.99 kB
+dist/assets/chars/archer.glb.dfl            126.07 kB
+dist/assets/chars/girl.glb.dfl              126.22 kB
+dist/assets/chars/water.glb.dfl             126.34 kB
+dist/assets/chars/peddler.glb.dfl           126.40 kB
+dist/assets/chars/chess.glb.dfl             126.41 kB
+dist/assets/chars/farmer.glb.dfl            126.76 kB
+dist/assets/chars/shitou.glb.dfl            126.94 kB
+dist/assets/chars/smith.glb.dfl             127.00 kB
+dist/assets/chars/douzi.glb.dfl             127.57 kB
+dist/assets/chars/shigan.glb.dfl            128.33 kB
+dist/assets/chars/shiliu.glb.dfl            128.71 kB
+dist/assets/chars/lu.glb.dfl                185.58 kB
+dist/assets/chars/hero.glb.dfl              186.43 kB
+dist/assets/chars/hero_mianpao.glb.dfl      186.57 kB
+dist/assets/chars/hero_xuanyi.glb.dfl       186.75 kB
+dist/assets/chars/gu.glb.dfl                186.93 kB
+dist/assets/env/plants.glb.dfl              316.53 kB
+dist/assets/basis_transcoder-VXdx5NbI.wasm  527.33 kB │ gzip: 248.94 kB
+dist/assets/index-BHt6PWuB.css               36.09 kB │ gzip:   9.04 kB
+dist/assets/viewer-1YnnQB82.js                1.67 kB │ gzip:   0.94 kB
+dist/assets/debug-s1U-sNkK.js                 2.21 kB │ gzip:   1.23 kB
+dist/assets/actors-6cVT91OW.js              111.63 kB │ gzip:  44.92 kB
+dist/assets/kit-KULHu5Vl.js                 209.45 kB │ gzip:  65.96 kB
+dist/assets/index-DpJ4t6hI.js               260.82 kB │ gzip:  99.88 kB
+dist/assets/preload-helper-C2sBNKYe.js      296.14 kB │ gzip: 121.02 kB
+dist/assets/three-B9hWe4h_.js               759.31 kB │ gzip: 204.65 kB
+
+✓ built in 626ms
+
+real	0m5.538s
+user	0m42.919s
+sys	0m3.234s
+
+[2027-01-02T10:52:39Z exit 0] npm run story:check
+
+> wangyun-village@0.1.0 story:check
+> node --experimental-strip-types tools/story-check.ts
+
+通過：19 名 NPC、9 項任務、21 個事件、710 個引用目標
+
+real	0m0.410s
+user	0m0.623s
+sys	0m0.041s
+
+[2027-01-02T10:52:39Z exit 0] npm run story:routes
+
+> wangyun-village@0.1.0 story:routes
+> vitest run tests/routes.test.ts --reporter=verbose
+
+
+ RUN  v5.1.2 <game>
+
+stdout | tests/routes.test.ts > official 每個階段都有從新局到終態的可重播紀錄
+official 19 { missing: [], count: 41, endings: [ 'broken', 'guard', 'oath' ] }
+
+stdout | tests/routes.test.ts > tailor 每個階段都有從新局到終態的可重播紀錄
+tailor 20 { missing: [], count: 44, endings: [ 'broken', 'guard', 'oath' ] }
+
+ ✓ tests/routes.test.ts > official 每個階段都有從新局到終態的可重播紀錄 18ms
+ ✓ tests/routes.test.ts > tailor 每個階段都有從新局到終態的可重播紀錄 138ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:52:39
+   Duration  518ms (import 62%, tests 34%, transform 4%)
+
+
+real	0m0.767s
+user	0m1.047s
+sys	0m0.114s
+
+[2027-01-02T10:52:40Z exit 0] npm run test:tailor
+
+> wangyun-village@0.1.0 test:tailor
+> vitest run tests/foundation.test.ts tests/routes.test.ts
+
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  18:52:40
+   Duration  573ms (import 74%, tests 23%, transform 3%)
+
+
+real	0m0.826s
+user	0m1.902s
+sys	0m0.162s
+
+[2027-01-02T10:52:41Z exit 0] npx vitest run tests/coffin.test.ts
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  18:52:40
+   Duration  613ms (import 93%, transform 3%, tests 3%)
+
+
+real	0m0.934s
+user	0m1.230s
+sys	0m0.146s
+
+[2027-01-02T10:52:42Z exit 0] npm run test:harbor
+
+> wangyun-village@0.1.0 test:harbor
+> vitest run tests/harbor.test.ts
+
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  18:52:41
+   Duration  405ms (tests 76%, import 19%, transform 5%)
+
+
+real	0m0.655s
+user	0m0.902s
+sys	0m0.116s
+
+[2027-01-02T10:53:03Z exit 0] node tools/review-recovery.mjs
+rejected latest { fade: '0', titles: 1 }
+OK: title restored, manual slot loaded, invalid auto slot preserved on failure, revival available
+
+[2027-01-02T10:53:56Z exit 0] npm run layout
+
+> wangyun-village@0.1.0 layout
+> node tools/layout.mjs
+
+[layout] 開始版面檢查
+[layout] 桌面準備遊戲與檢查畫面
+[layout] 觸控準備遊戲與檢查畫面
+[layout] [0/1880] 檢查桌面 1280×720
+[layout] [79/1880] 檢查觸控 390×844
+[layout] [100/1880] 檢查桌面 1920×1080
+[layout] [252/1880] 檢查桌面 2560×1080
+[layout] [310/1880] 檢查觸控 390×664
+[layout] [437/1880] 檢查桌面 1440×900
+[layout] [501/1880] 檢查觸控 360×640
+[layout] [625/1880] 檢查桌面 1024×768
+[layout] [689/1880] 檢查觸控 360×560
+[layout] [813/1880] 檢查桌面 900×540
+[layout] [877/1880] 檢查觸控 320×568
+[layout] [1001/1880] 檢查桌面 700×700
+[layout] [1065/1880] 檢查觸控 430×932
+[layout] [1189/1880] 桌面檢查完成
+[layout] [1222/1880] 檢查觸控 768×1024
+[layout] [1316/1880] 檢查觸控 844×390
+[layout] [1410/1880] 檢查觸控 844×340
+[layout] [1504/1880] 檢查觸控 800×304
+[layout] [1598/1880] 檢查觸控 667×375
+[layout] [1692/1880] 檢查觸控 568×320
+[layout] [1786/1880] 檢查觸控 1180×820
+[layout] [1880/1880] 觸控檢查完成
+1880 種畫面，0 種有問題
+[layout] 完成，用時 52.4s，1880 種畫面，0 種有問題
+
+real	0m52.513s
+user	0m25.525s
+sys	0m5.705s
+
+[2027-01-02T10:54:56Z exit 0] npm run play -- --sides
+
+> wangyun-village@0.1.0 play
+> node tools/playthrough.mjs --sides
+
+[2s] 開始：鍵盤，結局 broken
+[9s] 第一個目標完成：只看箭頭與提示，遊戲內 13 秒走到掌櫃面前
+[10s] 　與 achui 說話　→ play
+[13s] 　與 achui 說話　→ play
+[14s] 　與 innkeeper 說話　→ play
+[14s] 　與 peddler 說話　→ menu
+[15s] 　與 innkeeper 說話　→ play
+[15s] 　與 water 說話　→ play
+[17s] 　與 chess 說話　→ play
+[19s] 　與 farmer 說話　→ play
+[20s] 　察看 bed
+[25s] 　與 gu 說話　→ play
+[25s] 　交手 gu　13.4 秒
+[26s] 橋上比試結束
+[26s] 劍意輪換一圈：3 式
+[28s] 存檔、讀檔一致
+[31s] 　與 zaopo 說話　→ play
+[32s] 　察看 stove_a
+[32s] 　察看 stove_c
+[32s] 　交手 wraith　11.1 秒
+[33s] 　察看 stove_b
+[33s] 　與 zaopo 說話　→ play
+[34s] 　與 shitou 說話　→ play
+[35s] 　與 zaopo 說話　→ play
+[36s] 　與 shitou 說話　→ play
+[37s] 　交手 wraith　11.3 秒
+[37s] 　拾取 eye_chisel
+[37s] 　交手 wraith　5.1 秒
+[38s] 　與 shitou 說話　→ play
+[38s] 石匠村兩條支線了結
+[40s] 　交手 wolf　7.3 秒
+[40s] 　察看 spring
+[40s] 　交手 blade　5.0 秒
+[41s] 　交手 blade　13.3 秒
+[42s] 　與 shigan 說話　→ play
+[42s] 　察看 spring
+[42s] 　交手 boar　7.0 秒
+[43s] 　交手 wraith　5.6 秒
+[43s] 　交手 wraith　11.2 秒
+[44s] 　察看 stele
+[45s] 　與 lu 說話　→ play
+[46s] 　交手 lu　55.7 秒
+[51s] 進入結局 broken
+[51s] 命令重播一致（460 筆，第 7 重，行走 7 分鐘）
+[59s] 通關完成：倒下 0 次，戰鬥 11 場
+[59s] 動作當下才編的著色器 0 個（黑幕下另編 2 個）
+
+real	0m59.973s
+user	0m28.828s
+sys	0m4.544s
+
+[2027-01-02T10:57:38Z exit 0] npm run play -- --portrait
+
+> wangyun-village@0.1.0 play
+> node tools/playthrough.mjs --portrait
+
+[2s] 開始：直式觸控，結局 broken
+[10s] 第一個目標完成：只看箭頭與提示，遊戲內 13 秒走到掌櫃面前
+[12s] 　與 water 說話　→ play
+[14s] 　與 chess 說話　→ play
+[18s] 　與 farmer 說話　→ play
+[22s] 　察看 bed
+[29s] 　與 gu 說話　→ play
+[35s] 　交手 gu　13.7 秒
+[36s] 橋上比試結束
+[36s] 劍意輪換一圈：2 式
+[41s] 存檔、讀檔一致
+[53s] 　交手 wolf　13.3 秒
+[55s] 　察看 spring
+[59s] 　交手 blade　8.5 秒
+[63s] 　交手 boar　7.8 秒
+[81s] 　交手 blade　31.1 秒
+[82s] 　與 shigan 說話　→ play
+[99s] 　交手 shigan　37.7 秒
+[104s] 　察看 spring
+[109s] 　交手 wraith　4.9 秒
+[117s] 　交手 wraith　16.4 秒
+[118s] 　察看 stele
+[121s] 　與 lu 說話　→ play
+[149s] 　交手 lu　81.8 秒
+[155s] 進入結局 broken
+[155s] 命令重播一致（395 筆，第 5 重，行走 6 分鐘）
+[161s] 通關完成：倒下 0 次，戰鬥 9 場
+[161s] 動作當下才編的著色器 0 個（黑幕下另編 2 個）
+
+real	2m41.927s
+user	1m3.329s
+sys	0m15.617s
+
+[2027-01-02T10:57:55Z exit 0] node --experimental-strip-types tools/world-review.mjs <shots>
+rain [
+  [ 'weaver', true, 'girl', 'loom', 66 ],
+  [ 'junior', true, 'douzi', 'study', 66 ],
+  [ 'mei', true, 'shiliu', 'sort', 66 ]
+]
+night [
+  [ 'weaver', true, 'girl', 'idle', 66 ],
+  [ 'junior', true, 'douzi', 'idle', 66 ],
+  [ 'mei', true, 'shiliu', 'idle', 66 ]
+]
+OK: doors, rain/night, save/load, weaver, scribe, removed models not requested
+
+[2027-01-02T10:57:58Z exit 0] node --experimental-strip-types tools/harbor.mjs --check <shots>
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 25 modules transformed.
+rendering chunks...
+computing gzip size...
+<tmp>/index.html                   2.96 kB │ gzip:  1.69 kB
+<tmp>/assets/paper-B-PWYTJh.webp  13.11 kB
+<tmp>/assets/index-CMREmKTK.js    96.29 kB │ gzip: 38.31 kB
+
+✓ built in 67ms
+借潮 390×844 · 3 人、2 圖、2 支線、購物、戰鬥、重載後讀檔、雙結局通過
+
+[2027-01-02T10:58:18Z exit 0] node tools/audio-live.mjs
+首次觸控・環境先響、獨奏後入 {
+  attached: 0.005333333333333333,
+  firstSample: 0.02666666666666667,
+  windSamples: 37,
+  wind: 0.02177225984632969,
+  before: 0,
+  solo: 0.29589521884918213,
+  outWind: 0.017479635775089264,
+  outSolo: 0.17090573906898499
+}
+僅開配樂 0.08592
+鍵盤恢復・風聲 0.02036
+重劈命中 0.39532
+總音量關閉仍出招 0.00000
+配樂、音效分別關閉 0.00000
+設定試聽 0.14713
+音效關閉，單獨試琴 0.21468
+掌櫃第一句 0.63513
+
+Node 22.16.0 / npm run check
+
+> wangyun-village@0.1.0 check
+> npm run typecheck && npm run test && npm run build
+
+
+> wangyun-village@0.1.0 typecheck
+> tsc --noEmit
+
+
+> wangyun-village@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  41 passed (41)
+      Tests  451 passed (451)
+   Start at  18:53:16
+   Duration  4.43s (import 54%, tests 36%, transform 10%)
+
+
+> wangyun-village@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 104 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.07 kB │ gzip:   0.55 kB
+dist/assets/chars/gear_douli.glb.dfl         14.31 kB
+dist/assets/chars/gear_suoyi.glb.dfl         23.22 kB
+dist/assets/chars/crow.glb.dfl               24.70 kB
+dist/assets/chars/egret.glb.dfl              25.02 kB
+dist/assets/env/rocks.glb.dfl                25.40 kB
+dist/assets/chars/wolf.glb.dfl               45.26 kB
+dist/assets/chars/dog.glb.dfl                47.30 kB
+dist/assets/chars/cat.glb.dfl                53.19 kB
+dist/assets/basis_transcoder-o4Hde_L7.js     57.52 kB
+dist/assets/chars/boar.glb.dfl               66.36 kB
+dist/assets/env/statues.glb.dfl             121.14 kB
+dist/assets/chars/wraith.glb.dfl            122.26 kB
+dist/assets/chars/innkeeper.glb.dfl         125.64 kB
+dist/assets/chars/doctor.glb.dfl            125.64 kB
+dist/assets/chars/zaopo.glb.dfl             125.66 kB
+dist/assets/chars/blade.glb.dfl             125.69 kB
+dist/assets/chars/achui.glb.dfl             125.77 kB
+dist/assets/chars/fubo.glb.dfl              125.88 kB
+dist/assets/chars/scholar.glb.dfl           125.97 kB
+dist/assets/chars/wang.glb.dfl              125.99 kB
+dist/assets/chars/archer.glb.dfl            126.07 kB
+dist/assets/chars/girl.glb.dfl              126.22 kB
+dist/assets/chars/water.glb.dfl             126.34 kB
+dist/assets/chars/peddler.glb.dfl           126.40 kB
+dist/assets/chars/chess.glb.dfl             126.41 kB
+dist/assets/chars/farmer.glb.dfl            126.76 kB
+dist/assets/chars/shitou.glb.dfl            126.94 kB
+dist/assets/chars/smith.glb.dfl             127.00 kB
+dist/assets/chars/douzi.glb.dfl             127.57 kB
+dist/assets/chars/shigan.glb.dfl            128.33 kB
+dist/assets/chars/shiliu.glb.dfl            128.71 kB
+dist/assets/chars/lu.glb.dfl                185.58 kB
+dist/assets/chars/hero.glb.dfl              186.43 kB
+dist/assets/chars/hero_mianpao.glb.dfl      186.57 kB
+dist/assets/chars/hero_xuanyi.glb.dfl       186.75 kB
+dist/assets/chars/gu.glb.dfl                186.93 kB
+dist/assets/env/plants.glb.dfl              316.53 kB
+dist/assets/basis_transcoder-VXdx5NbI.wasm  527.33 kB │ gzip: 248.94 kB
+dist/assets/index-BHt6PWuB.css               36.09 kB │ gzip:   9.04 kB
+dist/assets/viewer-1YnnQB82.js                1.67 kB │ gzip:   0.94 kB
+dist/assets/debug-s1U-sNkK.js                 2.21 kB │ gzip:   1.23 kB
+dist/assets/actors-6cVT91OW.js              111.63 kB │ gzip:  44.92 kB
+dist/assets/kit-KULHu5Vl.js                 209.45 kB │ gzip:  65.96 kB
+dist/assets/index-DpJ4t6hI.js               260.82 kB │ gzip:  99.88 kB
+dist/assets/preload-helper-C2sBNKYe.js      296.14 kB │ gzip: 121.02 kB
+dist/assets/three-B9hWe4h_.js               759.31 kB │ gzip: 204.65 kB
+
+✓ built in 697ms
+
+CONTENT-AUTHORING.md / 巡夜人範本
+<tmp> 20 10 22 23
+
+npm run story:check -- --media npc:achui stage:trial:report var:global.fog_talks spawn:village:start
+
+> wangyun-village@0.1.0 story:check
+> node --experimental-strip-types tools/story-check.ts --media npc:achui stage:trial:report var:global.fog_talks spawn:village:start
+
+模型、動作庫、介面圖片、語音檔案存在
+npc:achui
+quests.trial.report
+shops.smithy
+stage:trial:report
+dialogues.achui.entries.0
+events.ev_trial_ok
+var:global.fog_talks
+dialogues.chess.nodes.fog
+dialogues.douzi.nodes.hub.options.1
+dialogues.douzi.nodes.night.options.1
+dialogues.farmer.nodes.fog
+dialogues.scholar.nodes.fog
+dialogues.wang.nodes.fog
+dialogues.water.nodes.fog
+events.ev_ask_done
+spawn:village:start
+initialState
+
+STORY-REVIEW.md / 試讀交叉矩陣
+[ 9, 10 ] { signed: 384, blank: 384, split: 192 }

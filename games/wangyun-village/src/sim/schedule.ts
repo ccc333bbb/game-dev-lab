@@ -7,7 +7,7 @@ import { evalCondition } from './dsl.ts';
 
 export interface NpcPose { zone: string; x: number; z: number; face: number; act: string; moving: boolean; place: string; waterTime?: number }
 
-/** 'zone:place' 或同區簡寫 'place'（預設 village）。 */
+/** 'zone__place' 或同區簡寫 'place'（預設 village）。 */
 const split = (p: string): [string, string] => { const i = p.indexOf('__'); return i < 0 ? ['village', p] : [p.slice(0, i), p.slice(i + 2)]; };
 export const placeRef = split;
 
@@ -64,11 +64,14 @@ function timeline(npc: Npc, day: number): Stop[] {
   return stops;
 }
 /** 從一處走到另一處的分段；跨區時經過門口（規約：村莊的 `door_<zone>` 對室內的 `exit`）。 */
-function route(data: GameData, from: string, to: string): Leg[] {
+export function scheduleRoute(data: GameData, from: string, to: string): Leg[] {
   if (from === to) return [];
   const [z0, n0] = split(from), [z1, n1] = split(to), legs: [string, string, string][] = [];
   if (z0 === z1) legs.push([z0, n0, n1]);
-  else if (z0 === 'inn1' && z1 === 'inn2') legs.push([z0, n0, 'stairs_foot'], [z1, 'exit', n1]);
+  else if (data.zones[z0]?.places['door_' + z1] && data.zones[z1]?.places['door_' + z0]) {
+    // 兩圖都有對向門點時直達，不繞回望雲村。編譯階段核對實際 portal 與兩端路網。
+    legs.push([z0, n0, 'door_' + z1], [z1, 'door_' + z0, n1]);
+  } else if (z0 === 'inn1' && z1 === 'inn2') legs.push([z0, n0, 'stairs_foot'], [z1, 'exit', n1]);
   else if (z0 === 'inn2' && z1 === 'inn1') legs.push([z0, n0, 'exit'], [z1, 'stairs_foot', n1]);
   else {
     if (z0 === 'inn2') legs.push([z0, n0, 'exit'], ['inn1', 'stairs_foot', 'exit']); else if (z0 !== 'village') legs.push([z0, n0, 'exit']);
@@ -85,7 +88,7 @@ export function tripsOf(data: GameData, id: string, day: number): Trip[] {
   const key = `${id}|${day}`; const hit = m.get(key); if (hit) return hit;
   const npc = data.npcs[id]!, out: Trip[] = [];
   for (const s of timeline(npc, day)) {
-    const prev = out.at(-1), from = prev?.to ?? s.place, start = Math.max(s.t, prev?.end ?? -Infinity), legs = route(data, from, s.place);
+    const prev = out.at(-1), from = prev?.to ?? s.place, start = Math.max(s.t, prev?.end ?? -Infinity), legs = scheduleRoute(data, from, s.place);
     out.push({ start, end: advance(start, legs.reduce((n, l) => n + l.len, 0) / npc.speed), from, to: s.place, act: s.act, legs });
   }
   if (m.size > 400) m.clear();

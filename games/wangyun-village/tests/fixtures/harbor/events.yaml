@@ -1,0 +1,47 @@
+- id: tide_begins
+  on: new_game
+  once: true
+  effects: [{ quest_stage: [tide, offer] }]
+- id: hound_falls
+  on: slay_hound
+  once: true
+  effects: [{ fire_event: weigh_tide }]
+# 接令、拾牌、訪人和戰鬥都可能是最後一個條件。
+- id: tide_ready
+  on: weigh_tide
+  once: true
+  when:
+    and:
+      - { quest: tide, stage: scout }
+      - { slain: hound }
+      - or: [{ has_item: tally }, { var: global.witness, value: true }]
+  effects: [{ quest_stage: [tide, choose] }]
+- id: release_raft
+  on: cut_post
+  once: true
+  when: { quest: raft, stage: hew }
+  effects:
+    - { set_var: global.post_cut, value: true }
+    - { quest_stage: [raft, complete] }
+    - { gold: 3 }
+- id: return_float
+  on: give_float
+  once: true
+  when: { and: [{ quest: netting, stage: find }, { has_item: float }] }
+  effects: [{ remove_item: float }, { quest_stage: [netting, complete] }, { gold: 7 }]
+- id: gates_open
+  on: quest_tide_open
+  once: true
+  effects: [{ fire_event: close_harbor }, { signal: ending, arg: open }]
+- id: gates_shut
+  on: quest_tide_shut
+  once: true
+  effects: [{ fire_event: close_harbor }, { signal: ending, arg: shut }]
+- id: close_raft
+  on: close_harbor
+  when: { quest: raft, stage: hew }
+  effects: [{ quest_stage: [raft, late] }]
+- id: close_net
+  on: close_harbor
+  when: { quest: netting, stage: find }
+  effects: [{ quest_stage: [netting, lost] }]

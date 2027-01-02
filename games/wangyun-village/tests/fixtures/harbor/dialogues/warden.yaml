@@ -1,0 +1,28 @@
+entries:
+  - { when: { quest: tide, stage: offer }, node: offer }
+  - { when: { quest: tide, stage: scout }, node: scout }
+  - { when: { quest: tide, stage: choose }, node: choose }
+  - { node: done }
+nodes:
+  offer:
+    lines:
+      - 晏回，我守了四十年水閘，今日得把閘令還你。礁上擱了條船，聽說是空的。
+      - 借一道潮就能送船過礁。可一開閘，鹹水會倒灌，來年誰家的稻子也活不成。
+    options:
+      - id: accept
+        label: 接令，去查船上有沒有人
+        when: { quest: tide, stage: offer }
+        effects: [{ quest_stage: [tide, scout] }, { fire_event: weigh_tide }]
+      - { id: wait, label: 先不接 }
+  scout:
+    lines: [礁上那頭獒犬斷了鏈。先收拾牠，再去問杜柁，或找找漂來的滿船牌。]
+  choose:
+    lines:
+      - 十二個人。怪我沒告訴你，你爹也在船上。
+      - 開閘，潮能把船托過礁。落閘，保住了田，今夜就得任船撞碎。這一齒用過，便轉不回來。
+    options:
+      - { id: open, label: 開閘救船, ink: red, when: { quest: tide, stage: choose }, effects: [{ quest_stage: [tide, open] }] }
+      - { id: shut, label: 落閘保田, ink: red, when: { quest: tide, stage: choose }, effects: [{ quest_stage: [tide, shut] }] }
+      - { id: reconsider, label: 容我再想想 }
+  done:
+    lines: [牙斷了。把閘令丟下去吧。]

@@ -1,0 +1,16 @@
+{
+  "checked": 108,
+  "gameDataBytes": 216251,
+  "cost": [
+    {
+      "count": 500,
+      "beforeMs": 0.271,
+      "afterMs": 4.546
+    },
+    {
+      "count": 4000,
+      "beforeMs": 2.092,
+      "afterMs": 35.351
+    }
+  ]
+}

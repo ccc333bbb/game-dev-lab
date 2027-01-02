@@ -5,10 +5,18 @@ import { STYLE } from '../src/data/buildings.ts';
 import { ROOMS } from '../src/render/room-presets.ts';
 import type { GameData } from '../src/data/schema.ts';
 
-export function verifyBindings(d: GameData, root: string) {
+export function verifyBindings(d: GameData, root: string, publicDir = join(root, '../public')) {
   const { actors, training, duels, aftermath } = d.bindings;
   const errors: string[] = [];
   const need = (ok: unknown, key: string) => { if (!ok) errors.push(key); };
+  const start = d.bindings.start;
+  const { zone, spawn } = start ?? { zone: 'village', spawn: 'start' };
+  need(d.zones[zone]?.spawns[spawn], `start → spawn:${zone}:${spawn}`);
+  if (start) {
+    need(d.items[start.hand]?.kind === 'equip' && d.items[start.hand]?.slot === 'hand', 'start → hand:' + start.hand);
+    need(d.items.herb?.kind === 'consumable' && (d.items.herb.heal ?? 0) > 0, 'start → herb');
+    need(d.skills[start.skill]?.move && d.moves[d.skills[start.skill].move], 'start → skill:' + start.skill);
+  }
   for (const [id, n] of Object.entries(d.npcs)) {
     need(actors[id], 'actor:' + id);
     for (const a of [...n.schedule, ...n.overrides, n.rain]) {
@@ -18,7 +26,7 @@ export function verifyBindings(d: GameData, root: string) {
   for (const [id, actor] of Object.entries(actors)) {
     need(d.npcs[id], 'npc:' + id);
     need(d.dialogues[d.npcs[id]?.dialogue ?? id], 'voice dialogue:' + id);
-    need(existsSync(join(root, '../public/assets/chars', actor.model + '.glb')), id + ' → model:' + actor.model);
+    need(existsSync(join(publicDir, 'assets/chars', actor.model + '.glb')), id + ' → model:' + actor.model);
     const seen = new Set([id]);
     for (let parent = actor.guardian; parent; parent = actors[parent]?.guardian) {
       if (!actors[parent] || seen.has(parent)) { errors.push(id + ' → guardian:' + parent); break; }

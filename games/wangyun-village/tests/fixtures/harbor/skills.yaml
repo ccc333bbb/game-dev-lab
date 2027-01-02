@@ -1,0 +1,9 @@
+undertow:
+  name: 逆捲潮
+  element: water
+  move: surge_cut
+  mp: 14
+  cooldown: 1
+  role: 捲開圍攻
+  desc: 捲索如潮，逼開身邊的敵人。
+  ranks: []

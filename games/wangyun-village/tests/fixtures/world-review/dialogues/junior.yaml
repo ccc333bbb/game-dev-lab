@@ -1,0 +1,5 @@
+entries: [{ node: cuff }]
+nodes:
+  cuff:
+    lines: [ 娘縫衣打結都在右手。這一個結在左手。 ]
+    onEnter: [{ set_var: npc.junior_said, value: true }, { fire_event: compare_seams }]

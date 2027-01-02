@@ -1,0 +1,17 @@
+name: 斷纜礁
+sub: 岸上有人拿鐵鍊敲石頭。近了才看見，是頭獒。
+kind: arena
+bounds: [-20, -20, 20, 28]
+music: boss
+ambience: summit
+surface: stone
+spawns:
+  beach: { pos: [0, 0], face: 0 }
+places:
+  wreck: { pos: [4, -2] }
+portals:
+  - { id: to_quay, pos: [0, -3], r: 1.5, label: 七尺渡, to: [quay, jetty] }
+pickups:
+  - { id: net, pos: [2, 0], label: 網上的紅浮子, look: chest, when: { slain: hound }, effects: [{ add_item: float }] }
+enemies:
+  - { id: broken_chain, kind: hound, pos: [0, 1.6], face: 3.14 }

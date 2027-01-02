@@ -1,0 +1,22 @@
+warden:
+  name: 鐘婆
+  title: 司閘
+  look: {}
+  speed: 1.2
+  dialogue: warden
+  schedule: [{ at: '00:00', place: quay__gate, act: idle }]
+grocer:
+  name: 厲七娘
+  title: 雜貨販
+  look: {}
+  speed: 1.1
+  dialogue: grocer
+  schedule: [{ at: '00:00', place: quay__stall, act: sell }]
+wright:
+  name: 杜柁
+  title: 船匠
+  look: {}
+  speed: 1.1
+  dialogue: wright
+  when: { slain: hound }
+  schedule: [{ at: '00:00', place: reef__wreck, act: rest }]

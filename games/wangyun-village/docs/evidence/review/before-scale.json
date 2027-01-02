@@ -1,0 +1,27 @@
+{
+  "node": "v24.22.3",
+  "platform": "darwin-arm64",
+  "original": {
+    "npcs": 19,
+    "quests": 9,
+    "events": 21,
+    "nodes": 264,
+    "heapMiB": 18.249,
+    "loadMs": 58.156,
+    "linksMs": 0.467,
+    "fire1000Ms": 0.049,
+    "dispatch1000Ms": 8.811
+  },
+  "larger": {
+    "npcs": 119,
+    "quests": 109,
+    "events": 1021,
+    "nodes": 1264,
+    "heapMiB": 20.438,
+    "loadMs": 149.393,
+    "linksMs": 1.514,
+    "fire1000Ms": 19.288,
+    "dispatch1000Ms": 28.888
+  },
+  "peakRssMiB": 294.516
+}

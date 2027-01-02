@@ -1,5 +1,13 @@
 # 望雲村：進度
 
+## 2027-01-02｜獨立架構審查及六項壓測
+
+[審計與依賴圖](docs/ARCHITECTURE-AUDIT.md) · [決議 005](docs/ARCHITECTURE-DECISIONS.md) · [驗收與證據](docs/STRESS-TEST-REPORT.md) · [內容製作](docs/CONTENT-AUTHORING.md) · [舊檔升版](docs/CONTENT-MIGRATION.md)
+
+- 從上游 792364e 重新驗收。保留模擬和 YAML，補事件、媒體、世界引用、時鐘、穩定選項、分作品存檔、遷移及拒讀後的操作。原版 data 和 public 無差異。兩版 108 個舊檔檢查點一致。
+- Node 22、24 乾淨建置 451 項通過。Chrome 1,880 組版面零問題，鍵盤含支線和直式觸控到斷劍。另驗[換角與改圖](docs/WORLD-REVIEW.md)和[借潮](docs/HARBOR.md)。以文字與地點選單探索的獨立短篇已可玩，3D 世界仍有專用開場、HUD 與鏡位。
+- [獨立審稿](docs/STORY-REVIEW.md)建議先試證據反駁、過橋代價和真人盲測。正式故事未換。橋上可連敗練功，隔離測試示範獎勵只給一次，原版平衡待定。長日誌驗證成本、真機效能、操作與聽感仍要覆核。
+
 ## 2027-01-02｜上游整合預演與獨立劇情試讀
 
 [試讀入口與驗收](docs/CASE-REVIEW.md) · [命名與案情提案](docs/STORY-REBUILD.md) · [基礎分支](https://github.com/fallrising/game-dev-lab/tree/ac7e31ac7400fa4f8022e7503cfc3a2ed7cb89cf)

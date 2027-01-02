@@ -1,6 +1,7 @@
 import { FILES, type GameData } from '../src/data/schema.ts';
 import { Bindings } from '../src/data/bindings.ts';
 import { storyLinks } from './story-links.ts';
+import { verifyWorld } from './verify-world.ts';
 import { verifyBindings } from './verify-bindings.ts';
 
 // Explicit, offline composition. No variant loader or test scripts enter the runtime.
@@ -17,5 +18,6 @@ export function variant(base: GameData, root: string, change: (draft: GameData) 
   verifyBindings(d, root);
   const { errors } = storyLinks(d);
   if (errors.length) throw Error(errors.join('\n'));
+  verifyWorld(d);
   return d;
 }

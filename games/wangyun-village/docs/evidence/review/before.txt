@@ -1,0 +1,290 @@
+792364e · Node 24.22.3 · darwin-arm64 · Chrome 159 · GPU=1
+時間為命令完成時間（UTC）。本機路徑已省略。
+
+[2027-01-02T10:31:26Z exit 0] npm run check
+
+> wangyun-village@0.1.0 check
+> npm run typecheck && npm run test && npm run build
+
+
+> wangyun-village@0.1.0 typecheck
+> tsc --noEmit
+
+
+> wangyun-village@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  36 passed (36)
+      Tests  369 passed (369)
+   Start at  18:31:23
+   Duration  2.39s (tests 42%, import 38%, transform 20%)
+
+
+> wangyun-village@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 104 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.07 kB │ gzip:   0.55 kB
+dist/assets/chars/gear_douli.glb.dfl         14.31 kB
+dist/assets/chars/gear_suoyi.glb.dfl         23.22 kB
+dist/assets/chars/crow.glb.dfl               24.70 kB
+dist/assets/chars/egret.glb.dfl              25.02 kB
+dist/assets/env/rocks.glb.dfl                25.40 kB
+dist/assets/chars/wolf.glb.dfl               45.26 kB
+dist/assets/chars/dog.glb.dfl                47.30 kB
+dist/assets/chars/cat.glb.dfl                53.19 kB
+dist/assets/basis_transcoder-o4Hde_L7.js     57.52 kB
+dist/assets/chars/boar.glb.dfl               66.36 kB
+dist/assets/env/statues.glb.dfl             121.14 kB
+dist/assets/chars/wraith.glb.dfl            122.26 kB
+dist/assets/chars/innkeeper.glb.dfl         125.64 kB
+dist/assets/chars/doctor.glb.dfl            125.64 kB
+dist/assets/chars/zaopo.glb.dfl             125.66 kB
+dist/assets/chars/blade.glb.dfl             125.69 kB
+dist/assets/chars/achui.glb.dfl             125.77 kB
+dist/assets/chars/fubo.glb.dfl              125.88 kB
+dist/assets/chars/scholar.glb.dfl           125.97 kB
+dist/assets/chars/wang.glb.dfl              125.99 kB
+dist/assets/chars/archer.glb.dfl            126.07 kB
+dist/assets/chars/girl.glb.dfl              126.22 kB
+dist/assets/chars/water.glb.dfl             126.34 kB
+dist/assets/chars/peddler.glb.dfl           126.40 kB
+dist/assets/chars/chess.glb.dfl             126.41 kB
+dist/assets/chars/farmer.glb.dfl            126.76 kB
+dist/assets/chars/shitou.glb.dfl            126.94 kB
+dist/assets/chars/smith.glb.dfl             127.00 kB
+dist/assets/chars/douzi.glb.dfl             127.57 kB
+dist/assets/chars/shigan.glb.dfl            128.33 kB
+dist/assets/chars/shiliu.glb.dfl            128.71 kB
+dist/assets/chars/lu.glb.dfl                185.58 kB
+dist/assets/chars/hero.glb.dfl              186.43 kB
+dist/assets/chars/hero_mianpao.glb.dfl      186.57 kB
+dist/assets/chars/hero_xuanyi.glb.dfl       186.75 kB
+dist/assets/chars/gu.glb.dfl                186.93 kB
+dist/assets/env/plants.glb.dfl              316.53 kB
+dist/assets/basis_transcoder-VXdx5NbI.wasm  527.33 kB │ gzip: 248.94 kB
+dist/assets/index-BHt6PWuB.css               36.09 kB │ gzip:   9.04 kB
+dist/assets/viewer-1YnnQB82.js                1.67 kB │ gzip:   0.94 kB
+dist/assets/debug-s1U-sNkK.js                 2.21 kB │ gzip:   1.23 kB
+dist/assets/actors-6cVT91OW.js              111.63 kB │ gzip:  44.92 kB
+dist/assets/kit-KULHu5Vl.js                 209.45 kB │ gzip:  65.96 kB
+dist/assets/index-RVa3AVa-.js               256.38 kB │ gzip:  98.26 kB
+dist/assets/preload-helper-C2sBNKYe.js      296.14 kB │ gzip: 121.02 kB
+dist/assets/three-B9hWe4h_.js               759.31 kB │ gzip: 204.65 kB
+
+✓ built in 493ms
+
+real	0m4.539s
+user	0m28.149s
+sys	0m2.390s
+
+[2027-01-02T10:31:26Z exit 0] npm run story:check
+
+> wangyun-village@0.1.0 story:check
+> node --experimental-strip-types tools/story-check.ts
+
+通過：19 名 NPC、9 項任務、21 個事件、561 個引用目標
+
+real	0m0.253s
+user	0m0.380s
+sys	0m0.035s
+
+[2027-01-02T10:31:27Z exit 0] npm run story:routes
+
+> wangyun-village@0.1.0 story:routes
+> vitest run tests/routes.test.ts --reporter=verbose
+
+
+ RUN  v5.1.2 <game>
+
+stdout | tests/routes.test.ts > official 每個階段都有從新局到終態的可重播紀錄
+official 19 { missing: [], count: 41, endings: [ 'broken', 'guard', 'oath' ] }
+
+stdout | tests/routes.test.ts > tailor 每個階段都有從新局到終態的可重播紀錄
+tailor 20 { missing: [], count: 44, endings: [ 'broken', 'guard', 'oath' ] }
+
+ ✓ tests/routes.test.ts > official 每個階段都有從新局到終態的可重播紀錄 16ms
+ ✓ tests/routes.test.ts > tailor 每個階段都有從新局到終態的可重播紀錄 21ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:31:27
+   Duration  244ms (import 72%, tests 19%, transform 9%, worker 1%)
+
+
+real	0m0.475s
+user	0m0.657s
+sys	0m0.102s
+
+[2027-01-02T10:31:27Z exit 0] npm run test:tailor
+
+> wangyun-village@0.1.0 test:tailor
+> vitest run tests/foundation.test.ts tests/routes.test.ts
+
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  18:31:27
+   Duration  286ms (import 72%, tests 21%, transform 6%, worker 1%)
+
+
+real	0m0.511s
+user	0m1.132s
+sys	0m0.138s
+
+[2027-01-02T10:31:28Z exit 0] npx vitest run tests/coffin.test.ts
+
+ RUN  v5.1.2 <game>
+
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  18:31:28
+   Duration  242ms (import 84%, transform 9%, tests 6%, worker 1%)
+
+
+real	0m0.538s
+user	0m0.689s
+sys	0m0.133s
+
+[2027-01-02T10:32:32Z exit 0] npm run layout
+
+> wangyun-village@0.1.0 layout
+> node tools/layout.mjs
+
+[layout] 開始版面檢查
+[layout] 桌面準備遊戲與檢查畫面
+[layout] 觸控準備遊戲與檢查畫面
+[layout] [0/1880] 檢查觸控 390×844
+[layout] [5/1880] 檢查桌面 1280×720
+[layout] [179/1880] 檢查觸控 390×664
+[layout] [196/1880] 檢查桌面 1920×1080
+[layout] [369/1880] 檢查觸控 360×640
+[layout] [381/1880] 檢查桌面 2560×1080
+[layout] [557/1880] 檢查觸控 360×560
+[layout] [570/1880] 檢查桌面 1440×900
+[layout] [745/1880] 檢查觸控 320×568
+[layout] [758/1880] 檢查桌面 1024×768
+[layout] [933/1880] 檢查觸控 430×932
+[layout] [946/1880] 檢查桌面 900×540
+[layout] [1121/1880] 檢查觸控 768×1024
+[layout] [1134/1880] 檢查桌面 700×700
+[layout] [1304/1880] 檢查觸控 844×390
+[layout] [1326/1880] 桌面檢查完成
+[layout] [1410/1880] 檢查觸控 844×340
+[layout] [1504/1880] 檢查觸控 800×304
+[layout] [1598/1880] 檢查觸控 667×375
+[layout] [1692/1880] 檢查觸控 568×320
+[layout] [1786/1880] 檢查觸控 1180×820
+[layout] [1880/1880] 觸控檢查完成
+1880 種畫面，0 種有問題
+[layout] 完成，用時 51.4s，1880 種畫面，0 種有問題
+
+real	0m51.555s
+user	0m25.926s
+sys	0m6.091s
+
+[2027-01-02T10:33:36Z exit 0] npm run play -- --sides
+
+> wangyun-village@0.1.0 play
+> node tools/playthrough.mjs --sides
+
+[2s] 開始：鍵盤，結局 broken
+[9s] 第一個目標完成：只看箭頭與提示，遊戲內 13 秒走到掌櫃面前
+[11s] 　與 achui 說話　→ play
+[13s] 　與 achui 說話　→ play
+[14s] 　與 innkeeper 說話　→ play
+[14s] 　與 peddler 說話　→ menu
+[15s] 　與 innkeeper 說話　→ play
+[16s] 　與 water 說話　→ play
+[17s] 　與 chess 說話　→ play
+[19s] 　與 farmer 說話　→ play
+[21s] 　察看 bed
+[25s] 　與 gu 說話　→ play
+[25s] 　交手 gu　8.1 秒
+[26s] 橋上比試結束
+[26s] 劍意輪換一圈：3 式
+[29s] 存檔、讀檔一致
+[31s] 　與 zaopo 說話　→ play
+[32s] 　察看 stove_a
+[32s] 　察看 stove_c
+[33s] 　交手 wraith　14.1 秒
+[33s] 　察看 stove_b
+[34s] 　與 zaopo 說話　→ play
+[35s] 　與 shitou 說話　→ play
+[36s] 　與 zaopo 說話　→ play
+[37s] 　與 shitou 說話　→ play
+[37s] 　交手 wraith　10.6 秒
+[37s] 　拾取 eye_chisel
+[37s] 　交手 wraith　5.0 秒
+[38s] 　與 shitou 說話　→ play
+[38s] 石匠村兩條支線了結
+[40s] 　交手 wolf　7.8 秒
+[40s] 　察看 spring
+[40s] 　交手 blade　6.0 秒
+[41s] 　交手 boar　7.1 秒
+[42s] 　交手 blade　29.3 秒
+[42s] 　與 shigan 說話　→ play
+[43s] 　察看 spring
+[43s] 　交手 wraith　9.3 秒
+[44s] 　察看 stele
+[45s] 　與 lu 說話　→ play
+[46s] 　倒下第 1 次，重來
+[50s] 　交手 lu　69.6 秒
+[55s] 進入結局 broken
+[55s] 命令重播一致（533 筆，第 7 重，行走 8 分鐘）
+[63s] 通關完成：倒下 1 次，戰鬥 11 場
+[63s] 動作當下才編的著色器 0 個（黑幕下另編 2 個）
+
+real	1m4.036s
+user	0m35.669s
+sys	0m6.824s
+
+[2027-01-02T10:35:55Z exit 0] npm run play -- --portrait
+
+> wangyun-village@0.1.0 play
+> node tools/playthrough.mjs --portrait
+
+[2s] 開始：直式觸控，結局 broken
+[10s] 第一個目標完成：只看箭頭與提示，遊戲內 13 秒走到掌櫃面前
+[12s] 　與 water 說話　→ play
+[14s] 　與 chess 說話　→ play
+[18s] 　與 farmer 說話　→ play
+[22s] 　察看 bed
+[29s] 　與 gu 說話　→ play
+[34s] 　交手 gu　15.0 秒
+[36s] 橋上比試結束
+[36s] 劍意輪換一圈：2 式
+[41s] 存檔、讀檔一致
+[49s] 　交手 wolf　7.7 秒
+[51s] 　察看 spring
+[53s] 　交手 blade　6.3 秒
+[57s] 　交手 boar　8.0 秒
+[73s] 　交手 blade　31.0 秒
+[74s] 　與 shigan 說話　→ play
+[83s] 　交手 shigan　23.9 秒
+[85s] 　交手 wraith　5.0 秒
+[89s] 　察看 spring
+[99s] 　交手 wraith　12.8 秒
+[102s] 　察看 stele
+[105s] 　與 lu 說話　→ play
+[126s] 　交手 lu　72.2 秒
+[132s] 進入結局 broken
+[132s] 命令重播一致（397 筆，第 5 重，行走 6 分鐘）
+[138s] 通關完成：倒下 0 次，戰鬥 9 場
+[138s] 動作當下才編的著色器 0 個（黑幕下另編 2 個）
+
+real	2m19.205s
+user	0m58.491s
+sys	0m15.503s

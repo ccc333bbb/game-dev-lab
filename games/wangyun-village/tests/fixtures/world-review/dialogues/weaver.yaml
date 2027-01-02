@@ -1,0 +1,21 @@
+entries:
+  - { when: { quest: seam, stage: tell }, node: tell }
+  - { node: work }
+nodes:
+  work:
+    lines: [ 衣服破了，當心有人瞧見裡頭的字。 ]
+    options:
+      - { label: 看衣裳, effects: [{ signal: shop, arg: needle }] }
+      - { label: 問袖子, when: { quest: seam, stage: inactive }, next: offer }
+      - { label: 告辭 }
+  offer:
+    lines: [ 簷下那人拿了兩件舊襖來。你替我問問兩個孩子，認不認得這針腳？ ]
+    options:
+      - { label: 我替你問, effects: [{ quest_stage: [seam, ask] }, { fire_event: compare_seams }] }
+      - { label: 回頭再說 }
+  tell:
+    lines:
+      - 那晚我去偷庫銀，羅家已遭滅門。七針反縫標的就是要追殺的人。我連夜拆了兩件襖，把兄妹倆背出來。
+      - 從前他們叫我飛賊。收養了這兩個，已七年沒人敢當面這麼叫我了。
+    options:
+      - { label: 把空襖送回去, effects: [{ quest_stage: [seam, safe] }, { gold: 25 }] }
