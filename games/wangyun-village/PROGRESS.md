@@ -1,5 +1,22 @@
 # 望雲村：進度
 
+## 2027-01-02｜第二輪模組化與獨立換角驗收
+
+[底層設計](docs/MODULAR-RPG.md) · [驗收報告與同機位截圖](docs/MODULAR-QA.md) · [隔離測試資料](tests/fixtures/tailor.ts)
+
+- 在 4984a8e 上拆出角色模型、語音、職業動作、房型、戰鬥事件與教學設定，增加跨版遷移與任務路線檢查。正式 YAML、資產、規則版本 2 不變。裘三娘和兩個孩子只出現在測試版。
+- npm run check 共 356 項全過。正式版 41/41 階段、測試版 44/44 階段，三結局邏輯重播通過。正式版鍵盤含支線與直式觸控都通關，舊檔 108 個檢查點一致。其他驗收及限制詳見報告。
+- 下一輪若要正式重建劇情，需另外決定故事、人物資產、音檔與正式遷移政策。測試包不作正式內容來源。
+
+## 2027-01-02｜第一輪劇情重建前的模組化（歷史紀錄）
+
+[底層設計與驗收方法](docs/MODULAR-RPG.md) · [命名與劇本草案，含劇透](docs/STORY-REBUILD.md)。現有遊戲沿用原角色、任務、演出與存檔。新故事尚待 review。
+
+- 基準 7bbbaf3 與本版 loadGameData 序列化逐位元組一致。npm run check 由 336 項到 341 項全過。npm run story:check 通過，19 名 NPC、9 項任務、21 個事件。
+- Node 22.24.0、Chrome 自動通關。npm run play -- --sides 共 11 戰、467 筆命令，npm run play -- --portrait 共 8 戰、391 筆命令。皆抵達「晴」、零倒下、存讀與重播一致。另以基準版產生的試劍和返鄉合成存檔做 108 次比對，詳見底層設計末節。
+- GPU=1 npm run layout 共 1,880 種畫面，0 個問題。軟體渲染耗時較長，採用同一套工具的 GPU 模式結果。未做真機手感、配音與美術驗收。
+- 仍待後續處理的耦合包含戰鬥試劍、UI 教學、語音、人物臉型與店面。現有引用檢查不判定敘事合理性或所有路線可達。
+
 ## V3 開發紀錄
 
 五趟通關覆蓋三個結局，重播一致。最後一次整合檢查 336 項通過。首次可玩傳輸估算 23.22 MB，村口 209 次繪製。[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md)與[測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt)保留失敗、返修與實機缺口。

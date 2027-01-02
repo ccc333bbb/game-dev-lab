@@ -1,0 +1,6 @@
+- { id: ev_trial_l, on: trial_light4, when: { quest: trial, stage: active }, effects: [{ set_var: global.trial_light, value: true }, { fire_event: trial_check }] }
+- { id: ev_trial_h, on: trial_heavy, when: { quest: trial, stage: active }, effects: [{ set_var: global.trial_heavy, value: true }, { fire_event: trial_check }] }
+- { id: ev_trial_s, on: trial_skill, when: { quest: trial, stage: active }, effects: [{ set_var: global.trial_skill, value: true }, { fire_event: trial_check }] }
+- { id: ev_trial_ok, on: trial_check, once: true,
+    when: { and: [{ var: global.trial_light, value: true }, { var: global.trial_heavy, value: true }, { var: global.trial_skill, value: true }] },
+    effects: [{ quest_stage: [trial, report] }, { message: 三式都使完了，回去找阿錘。 }] }

@@ -3,14 +3,14 @@ import { HINT } from '../input.ts';
 import { h, icon, key } from './dom.ts';
 
 /** 開場就能讀到。按鍵和遊戲提示用同一張對照表。 */
-export function guide(device: Device, selected: number, turn: (page: number) => void) {
+export function guide(device: Device, selected: number, turn: (page: number) => void, training: string) {
   const k = HINT[device];
   const entries = [
     ['入村', 'scroll', '初入望雲村', [
       ['一　找店', '看牌坊旁的告示，再沿箭頭往西找望雲客棧，認下燈債。許掌櫃清早在門外掃地，七點後多在櫃台，午間與深夜也看座席。靠近後按「' + k.interact + '」交談。'],
       ['二　問霧', '向三位村民打聽山霧。挑水嫂、老農、棋翁都知道些舊事。牽掛裡的步數會隨著你走近而變小。'],
       ['三　候夜', '客棧二樓歇到入夜，去橋頭見顧長亭。選「請」比試，輸了能選「請前輩指點」。讀過告示和枕下酒帳，也能收劍護燈。'],
-      ['四　上山', '先到鐵匠鋪試劍，備好止血草。從村西北柴門進山，循路牌到山泉補足體力與真氣。'],
+      ['四　上山', training],
       ['五　入塚', '沿問鞘山道找到斷劍碑，讀過碑文再往上走，進藏聲劍塚見守劍人。'],
     ]],
     ['操作', 'tassel', '行走江湖', [

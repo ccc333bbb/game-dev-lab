@@ -1,0 +1,9 @@
+trial:
+  name: 試劍聽火
+  giver: 阿錘
+  summary: 劍上有阿錘學藝時砸的缺口。他想再試一次。木人樁在鋪子東邊。
+  stages:
+    active: { text: 在木人樁上使完：四連斬、一記重劈、一式劍意, at: [dummy_side] }
+    report: { text: 回去找阿錘, at: [achui] }
+    edged: { text: 阿錘替舊劍開了新鋒, end: complete }
+    forged: { text: 留下青鋒劍，換了阿錘的一線潮, end: complete }

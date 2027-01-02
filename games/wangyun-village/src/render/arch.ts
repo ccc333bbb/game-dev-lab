@@ -1,7 +1,7 @@
 // 參數化中式建築：台基、柱網、枋樑、格扇、曲面瓦頂（瓦壟、瓦當、滴水、正脊垂脊、起翹）。所有尺寸以公尺計。
 import type { Condition } from '../data/schema.ts';
 import type { Building } from '../sim/layout.ts';
-import { frameOf, LEDGE, PILLAR, PLINTH, TREAD } from '../sim/house.ts';
+import { frameOf, LEDGE, TREAD } from '../sim/house.ts';
 import { Kit, S, type Surf } from './kit.ts';
 
 type V3 = readonly [number, number, number];
@@ -115,12 +115,8 @@ function bracket(k: Kit, x: number, y: number, z: number, s: number, c: string) 
 /** 石階：正面 +z，自 y=h 降到 0；底下多埋一截，門前地勢低一點也不會懸空。 */
 export function steps(k: Kit, x: number, z: number, w: number, h: number, n: number, run = 0.3, s = S('block', '#b0ada2')) { for (let i = 0; i < n; i++) { const y = h * (n - i) / n; k.box(x, (y - 0.35) / 2, z + run * (i + 0.5), w, y + 0.35, run + 0.02, s, { bevel: 0.018, skip: 'yz' }); } }
 
-export interface Style { plinth: number; fh: number; eave: number; col: string; roofH: number; tile: string; pillar: number }
-export const STYLE: Record<string, Style> = {
-  inn: { plinth: PLINTH.inn!, fh: 3.05, eave: 1.15, col: '#8a4a33', roofH: 0.56, tile: '#5b6a70', pillar: PILLAR.inn! }, shop: { plinth: PLINTH.shop!, fh: 2.95, eave: 1.0, col: '#6f4d36', roofH: 0.62, tile: '#59666a', pillar: PILLAR.shop! },
-  smithy: { plinth: PLINTH.smithy!, fh: 2.8, eave: 0.95, col: '#584333', roofH: 0.6, tile: '#50585a', pillar: PILLAR.smithy! }, home: { plinth: PLINTH.home!, fh: 2.6, eave: 0.85, col: '#6a5240', roofH: 0.64, tile: '#626a68', pillar: PILLAR.home! },
-  thatch: { plinth: PLINTH.thatch!, fh: 2.3, eave: 0.95, col: '#77614a', roofH: 0.86, tile: '#cdbb90', pillar: PILLAR.thatch! }, shrine: { plinth: PLINTH.shrine!, fh: 3.5, eave: 1.5, col: '#7e3426', roofH: 0.6, tile: '#4c5f63', pillar: PILLAR.shrine! },
-};
+import { STYLE, type Style } from '../data/buildings.ts';
+export { STYLE, type Style };
 /** 一棟建築。呼叫前 kit 已移到建築位置並轉向（正面 +z、y=0 為門前地面）。 */
 export function building(k: Kit, b: Building, out: Out) {
   const st = STYLE[b.style ?? 'home']!, W = b.w, D = b.d, P = st.plinth, H = st.fh, wall = b.wall ?? '#d8ccb0', wood = S('timber', st.col), dark = S('timber', DARK), pl = b.style === 'thatch' ? S('mud', wall) : S('plaster', wall), pw = S(b.style === 'home' || b.style === 'smithy' ? 'mud' : 'plaster_worn', wall), pr = st.pillar; k.seed = Math.abs(Math.round(b.x * 97 + b.z * 131)) + 3;

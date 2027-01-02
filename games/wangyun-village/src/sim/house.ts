@@ -2,8 +2,8 @@
 import type { Collider } from '../data/schema.ts';
 import type { Building } from './layout.ts';
 
-export const PLINTH: Record<string, number> = { inn: 0.45, shop: 0.36, smithy: 0.26, home: 0.3, thatch: 0.2, shrine: 0.95, stone: 0.3 };
-export const PILLAR: Record<string, number> = { inn: 0.15, shop: 0.125, smithy: 0.13, home: 0.11, thatch: 0.1, shrine: 0.19, stone: 0.09 };
+import { PILLAR, PLINTH } from '../data/buildings.ts';
+export { PILLAR, PLINTH };
 /** 台基頂面比牆面寬出多少。 */
 export const LEDGE = { side: 0.43, front: 0.93 };
 /** 每級門階的進深。 */

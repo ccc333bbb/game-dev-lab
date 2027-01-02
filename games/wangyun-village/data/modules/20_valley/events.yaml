@@ -1,0 +1,11 @@
+- { id: ev_trail_first, on: enter_trail, once: true, effects: [{ chronicle: 過了柴門，霧就貼到臉上來。 }, { signal: tutorial, arg: lock }] }
+- { id: ev_arena_first, on: enter_arena, when: { quest: main, stage: tomb }, once: true, effects: [{ chronicle: 滿山的劍，都朝著一個方向。 }] }
+- { id: ev_gu_yield, on: gu_yield, effects: [{ set_var: global.gu_duel, value: false }, { set_var: npc.gu_result, value: won }, { xp: 60 }] }
+- { id: ev_gu_win, on: gu_win, effects: [{ set_var: global.gu_duel, value: false }, { set_var: npc.gu_result, value: lost }, { xp: 25 }] }
+- { id: ev_shigan_yield, on: shigan_yield, effects: [{ set_var: global.shigan_fight, value: false }, { set_var: npc.shigan, value: 'yield' }, { xp: 70 }] }
+- { id: ev_boss_start, on: enter_arena, when: { and: [{ var: global.boss_ready, value: true }, { not: { var: global.boss_down, value: true } }] }, effects: [{ set_var: global.boss_active, value: true }] }
+- { id: ev_boss_again, on: alert_lu, when: { and: [{ var: global.boss_ready, value: true }, { not: { var: global.boss_down, value: true } }] }, effects: [{ set_var: global.boss_active, value: true }] } # 倒下後再走近：跟第一次一樣封住出口
+- { id: ev_lu_down, on: slay_lu, effects: [{ set_var: global.boss_active, value: false }, { set_var: global.boss_down, value: true }] }
+- { id: ev_revive_boss, on: revived, effects: [{ set_var: global.boss_active, value: false }, { set_var: global.shigan_fight, value: false }] }
+- { id: ev_wolf_all, on: slay_wolf, when: { slain: wolf, count: 3 }, once: true, effects: [{ chronicle: 山道上的霧狼散了一群。 }] }
+- { id: ev_shrine_first, on: enter_shrine, once: true, effects: [{ chronicle: 祠堂裡三塊牌位，有一塊是空白的。 }] }

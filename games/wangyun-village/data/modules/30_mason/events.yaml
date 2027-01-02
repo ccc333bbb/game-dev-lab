@@ -1,0 +1,4 @@
+- { id: ev_mason_first, on: enter_mason, once: true, effects: [{ chronicle: 翻過山梁有個村子。家家的煙囪都冒著煙，街上沒有人。 }] }
+- { id: ev_stoves, on: stove_lit, when: { and: [{ quest: stove, stage: light }, { var: npc.stove_a, value: true }, { var: npc.stove_b, value: true }, { var: npc.stove_c, value: true }] }, effects: [{ quest_stage: [stove, report] }, { message: 三口灶都著了，霧退下坎子去了。 }] }
+- { id: ev_shigan_home_first, on: shigan_home, when: { not: { var: npc.shigan, op: '!=', value: '' } }, effects: [{ add_item: half_jade }, { xp: 90 }] } # 還沒交過手的，把劍塚門口撿的玉牌一併交給你
+- { id: ev_shigan_home, on: shigan_home, effects: [{ set_var: npc.shigan, value: home }, { chronicle: 石敢聽說灶是溫的，把刀插回鞘裡，往西邊走了。 }] }

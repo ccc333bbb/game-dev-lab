@@ -1,0 +1,68 @@
+{
+  "revision": 2,
+  "actors": {
+    "innkeeper": {"model": "innkeeper", "voice": ["zm_yunyang", 1.01, 0.96]},
+    "peddler": {"model": "peddler", "voice": ["zm_yunxia", 1.12, 1.02]},
+    "fubo": {"model": "fubo", "voice": ["zm_yunjian", 0.94, 0.95]},
+    "doctor": {"model": "doctor", "voice": ["zm_yunyang", 0.97, 1.01]},
+    "girl": {"model": "girl", "voice": ["zf_xiaobei", 1.04, 1.02]},
+    "achui": {"model": "achui", "voice": ["zm_yunxi", 1.08, 1.05]},
+    "smith": {"model": "smith", "voice": ["zm_yunjian", 1.04, 0.97]},
+    "wang": {"model": "wang", "voice": ["zf_xiaoyi", 0.97, 0.94]},
+    "scholar": {"model": "scholar", "voice": ["zm_yunxi", 0.98, 1]},
+    "water": {"model": "water", "voice": ["zf_xiaoxiao", 1.05, 0.96]},
+    "chess": {"model": "chess", "voice": ["zm_yunyang", 0.91, 0.91]},
+    "douzi": {"model": "douzi", "voice": ["zf_xiaoni", 1.03, 1.1]},
+    "farmer": {"model": "farmer", "voice": ["zm_yunxia", 0.96, 0.94]},
+    "gu": {"model": "gu", "voice": ["zm_yunjian", 0.96, 1.02]},
+    "shiliu": {"model": "shiliu", "voice": ["zf_xiaobei", 1, 1.08]},
+    "shigan": {"model": "shigan", "voice": ["zm_yunjian", 1.09, 0.91]},
+    "lu": {"model": "lu", "voice": ["zf_xiaoyi", 0.94, 1]},
+    "zaopo": {"model": "zaopo", "voice": ["zf_xiaoxiao", 0.93, 0.89]},
+    "shitou": {"model": "shitou", "voice": ["zm_yunxi", 0.91, 0.91]}
+  },
+  "training": {
+    "quest": "trial",
+    "stage": "active",
+    "tutorial": "trial",
+    "guide": "先到鐵匠鋪試劍，備好止血草。從村西北柴門進山，循路牌到山泉補足體力與真氣。",
+    "clue": "鐵匠鋪的爐火裡，有人見過這顏色。",
+    "hint": "木人樁在鋪子東邊",
+    "done": "trial_light",
+    "steps": [
+      {
+        "move": "light4",
+        "event": "trial_light4",
+        "flag": "trial_light"
+      },
+      {
+        "move": "heavy",
+        "event": "trial_heavy",
+        "flag": "trial_heavy"
+      },
+      {
+        "scale": "ling",
+        "event": "trial_skill",
+        "flag": "trial_skill"
+      }
+    ]
+  },
+  "duels": {
+    "gu": {
+      "victory": "gu_win",
+      "yieldEvent": "gu_yield",
+      "threshold": 0.3
+    },
+    "shigan": {
+      "yieldEvent": "shigan_yield",
+      "threshold": 0.3
+    }
+  },
+  "aftermath": {
+    "lu": {
+      "npc": "lu",
+      "zone": "arena",
+      "delay": 4200
+    }
+  }
+}

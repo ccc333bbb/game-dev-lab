@@ -1,0 +1,156 @@
+wang:
+  name: 王大娘
+  dialogue: wang
+  speed: 0.8
+  look: { base: f, hair: buns, outfit: ruqun, color: '#8a6a58', trim: '#5a4336', skirt: '#6d6152', skin: '#d8a480', apron: '#b3a488', hairColor: '#8f8a82', scale: 0.97 }
+  barks:
+    - { when: { quest: herb, stage: cured }, text: 這兩日，喘氣都是甜的。 }
+    - { text: 咳、咳……不礙事。 }
+  schedule:
+    - { at: '05:30', place: wang__stove, act: work }
+    - { at: '08:00', place: wang_yard, act: idle }
+    - { at: '11:00', place: wang__stove, act: work }
+    - { at: '14:00', place: wang__loom, act: work }
+    - { at: '17:00', place: wang__stove, act: work }
+    - { at: '20:00', place: wang__bed_side, act: idle }
+  rain: { place: wang__loom, act: work }
+scholar:
+  name: 柳遲
+  title: 書生
+  dialogue: scholar
+  speed: 1.0
+  look: { base: m, hair: topknot, outfit: robe, color: '#a7b0b4', trim: '#56636b', pants: '#6b6f70', skin: '#e4b797', back: bundle }
+  barks:
+    - { when: { time: ['19:15', '23:00'] }, text: 噓。你聽，劍聲。 }
+    - { text: 書生柳遲，求半句詩。 }
+  schedule:
+    - { at: '06:30', place: bn, act: study }
+    - { at: '10:00', place: chess_b, act: read }
+    - { at: '15:00', place: inn_front, act: study }
+    - { at: '18:00', place: inn2__desk, act: read }
+  rain: { place: inn1__seat_e2, act: sit }
+water:
+  name: 挑水嫂
+  dialogue: water
+  speed: 1.2
+  look: { base: f, hair: buns, outfit: duanda, color: '#6f7f55', trim: '#cbbd9a', pants: '#50483b', skin: '#cf9a74', scarf: '#8d5a45', apron: '#a89a7c' }
+  barks:
+    - { when: { raining: true }, text: 柳樹那頭又響了，你聽見沒有？ }
+    - { text: 橋面晨露滑，慢些走。 }
+  schedule:
+    - { at: '05:00', place: well_side, act: haul }
+    - { at: '07:00', place: wash, act: work }
+    - { at: '10:00', place: well_side, act: haul }
+    - { at: '13:00', place: wang_yard, act: talk }
+    - { at: '16:00', place: well_side, act: haul }
+    - { at: '18:30', place: inn1__hearth, act: talk }
+    - { at: '21:00', place: wang__mid, act: idle }
+  rain: { place: under_eaves, act: idle }
+chess:
+  name: 棋翁
+  title: 半目仙
+  dialogue: chess
+  speed: 0.72
+  look: { base: m, hair: beard, outfit: robe, color: '#8b8573', trim: '#544d3f', pants: '#635c4f', skin: '#d6a985', hairColor: '#d9d6cf', hand: staff, scale: 0.94 }
+  barks:
+    - { when: { quest: chess, stage: solved }, text: 四十年……原來在這裡。 }
+    - { when: &dawn { and: [{ quest: main, stage: arrive }, { time: ['05:00', '07:00'] }] }, must: true, text: 找掌櫃？在客棧門口掃地呢。 } # 掌櫃七點才進櫃台，先進門的人要知道去哪找
+    - { text: 落子如登山。 }
+  schedule:
+    - { at: '06:00', place: chess_a, act: chess }
+    - { at: '19:00', place: inn1__seat_w2, act: sit }
+  rain: { place: inn1__seat_w2, act: sit }
+douzi:
+  name: 小豆子
+  dialogue: douzi
+  speed: 2.0
+  look: { base: f, hair: buns, outfit: duanda, color: '#a85f42', trim: '#d8bf94', pants: '#62543f', skin: '#e2b08a', scale: 0.7 }
+  barks:
+    - { when: { quest: kite, stage: active }, text: 我的燕子……它自己會不會飛回來？ }
+    - { when: { quest: kite, stage: [returned, remade] }, text: 你看你看，它飛過祠堂了！ }
+    - { text: 我跑得比雞還快！ }
+  schedule:
+    - { at: '06:30', place: c0, act: idle }
+    - { at: '08:00', place: gate, act: idle }
+    - { at: '10:00', place: bm, act: idle }
+    - { at: '12:00', place: wang__mid, act: idle }
+    - { at: '13:30', place: st1, act: idle }
+    - { at: '16:00', place: tea1, act: idle }
+    - { at: '18:30', place: door_wang, act: idle }
+  rain: { place: under_eaves2, act: idle }
+farmer:
+  name: 老農
+  dialogue: farmer
+  speed: 0.9
+  look: { base: m, hair: beard, outfit: duanda, color: '#75725c', trim: '#bda97e', pants: '#565043', skin: '#b98663', hat: douli, hairColor: '#a7a297', scale: 0.96 }
+  barks:
+    - { when: { raining: true }, text: 茶樹喝飽了，人也歇一歇。 }
+    - { text: 急不得，急不得。 }
+  schedule:
+    - { at: '05:00', place: tea2, act: work }
+    - { at: '11:30', place: farmer__table, act: sit }
+    - { at: '13:30', place: tea3, act: plant }
+    - { at: '18:00', place: farmer__table, act: sit }
+  rain: { place: farmer__table, act: sit }
+gu:
+  name: 顧長亭
+  title: 橋頭劍
+  dialogue: gu
+  speed: 1.25
+  look: { base: m, hair: topknot, outfit: robe, color: '#33504a', trim: '#86aa9d', pants: '#26332f', skin: '#d3a17b', hand: sword, stubble: true, scale: 1.03 }
+  when: { and: [{ not: { var: global.gu_duel, value: true } }, { not: { quest: main, stage: complete } }] }
+  barks:
+    - { when: { time: ['19:15', '05:00'] }, text: …… }
+    - { when: *dawn, must: true, text: 掌櫃在外頭掃地。 }
+    - { text: 山裡的霧，比往年重。 }
+  schedule:
+    - { at: '05:30', place: inn1__seat_w, act: sit }
+    - { at: '10:00', place: pier, act: idle }
+    - { at: '17:30', place: bn, act: idle }
+    - { at: '19:15', place: bm, act: guard }
+  overrides:
+    - { when: { and: [{ quest: main, stage: night }, { var: npc.gu_result, op: '!=', value: '' }] }, place: bm, act: guard }
+    - { when: { and: [{ quest: main, stage: tomb }, { var: npc.gu_told, value: true }, { var: global.boss_down, value: true }] }, place: arena__gu_side, act: guard }
+    - { when: { quest: main, stage: tomb }, place: trail__gu_stele, act: idle }
+shiliu:
+  name: 石榴
+  dialogue: shiliu
+  speed: 1.6
+  look: { base: f, hair: long, outfit: duanda, color: '#7e4a40', trim: '#3f332b', pants: '#4a4038', skin: '#d9a47e', scale: 0.8 }
+  when: { and: [{ quest: thief, stage: [active, found, covered] }, { or: [{ time: ['19:00', '05:30'] }, { quest: thief, stage: covered }] }] }
+  barks:
+    - { when: { quest: thief, stage: covered }, text: 阿爹那邊……拜託你了。 }
+    - { text: （窗後有人屏住了呼吸） }
+  schedule:
+    - { at: '00:00', place: hut_back, act: crouch }
+shigan:
+  name: 石敢
+  title: 攔山刀
+  dialogue: shigan
+  speed: 1.3
+  look: { base: m, hair: beard, outfit: duanda, color: '#4a3a30', trim: '#7e2d22', pants: '#33291f', skin: '#a9714e', scarf: '#6e2a22', hand: dao, scale: 1.1, pelt: true }
+  when: { and: [{ not: { var: global.shigan_fight, value: true } }, { not: { var: npc.shigan, value: slain } }, { or: [{ quest: main, stage: [climb, tomb] }, { var: npc.shigan, value: home }] }] }
+  barks:
+    - { when: { var: npc.shigan, value: home }, text: 瓦補了一半。 }
+    - { when: { var: npc.shigan, value: friend }, text: 路給你讓開了。 }
+    - { text: 站住。 }
+  schedule:
+    - { at: '00:00', place: trail__shigan_fire, act: guard }
+  overrides:
+    - { when: { var: npc.shigan, value: home }, place: mason__son, act: hammer }
+    - { when: { var: npc.shigan, value: 'yield' }, place: trail__shigan_fire, act: kneel }
+    - { when: { var: npc.shigan, op: '!=', value: '' }, place: trail__shigan_fire, act: sit }
+lu:
+  name: 白衣人
+  title: 守劍人
+  dialogue: lu
+  speed: 1.0
+  look: { base: f, hair: long, outfit: ruqun, color: '#d9dde0', trim: '#8fa3ad', skirt: '#c6cdd2', skin: '#e3c4ae', hairColor: '#cfd4d8', hand: sword, scale: 1.04 }
+  when: { and: [{ quest: main, stage: tomb }, { or: [{ not: { var: global.boss_ready, value: true } }, { var: global.boss_down, value: true }] }] }
+  barks:
+    - { when: { var: global.boss_down, value: true }, text: ……雪停了。 }
+    - { text: 又來一個。 }
+  schedule:
+    - { at: '00:00', place: arena__center, act: guard }
+  overrides:
+    - { when: { var: global.boss_down, value: true }, place: arena__sword_side, act: sit }
