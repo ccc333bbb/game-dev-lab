@@ -5,6 +5,8 @@
 [底層設計與驗收方法](docs/MODULAR-RPG.md) · [命名與劇本草案，含劇透](docs/STORY-REBUILD.md)。現有遊戲沿用原角色、任務、演出與存檔。新故事尚待 review。
 
 - 基準 7bbbaf3 與本版 loadGameData 序列化逐位元組一致。npm run check 由 336 項到 341 項全過。npm run story:check 通過，19 名 NPC、9 項任務、21 個事件。
+- Node 22.24.0、Chrome 自動通關。npm run play -- --sides 共 11 戰、467 筆命令，npm run play -- --portrait 共 8 戰、391 筆命令。皆抵達「晴」、零倒下、存讀與重播一致。另以基準版產生的試劍和返鄉合成存檔做 108 次比對，詳見底層設計末節。
+- GPU=1 npm run layout 共 1,880 種畫面，0 個問題。軟體渲染耗時較長，採用同一套工具的 GPU 模式結果。未做真機手感、配音與美術驗收。
 - 仍待後續處理的耦合包含戰鬥試劍、UI 教學、語音、人物臉型與店面。現有引用檢查不判定敘事合理性或所有路線可達。
 
 ## V3 開發紀錄

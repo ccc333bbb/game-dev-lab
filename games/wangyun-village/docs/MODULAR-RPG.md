@@ -102,3 +102,43 @@ node --experimental-strip-types --input-type=module -e "import {loadGameData} fr
 ```
 
 另跑 npm run check、npm run play -- --sides、npm run play -- --portrait、npm run layout。實測結果見 [PROGRESS](../PROGRESS.md) 與 PR。若需退回，整體撤回程式與資料搬移的提交，避免舊載入器只讀到根檔。
+
+### 跨版本存檔實驗
+
+這是用舊程式產生的合成存檔。覆蓋 6 種出招次序 × 2 種交差選項 × 9 筆命令，合計 108 個檢查點。每步核對信號、完整存檔、舊檔重播，再以舊快照繼續。未涵蓋所有玩家存檔。重現時在上方基準版本執行序列化命令，將 stdout 存到工作目錄外，設定環境變數 BASE_JSON 指向該檔。在新版遊戲目錄執行下列命令，需有基準提交的本機歷史。
+
+```sh
+export PREV=$(mktemp -d)
+git archive 7bbbaf3 src/sim src/data package.json | tar -x -C "$PREV"
+node --experimental-strip-types --input-type=module <<'JS'
+import { GameCore } from './src/sim/core.ts'
+import { loadGameData } from './tools/yaml-data.ts'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const { GameCore: Old } = await import(process.env.PREV + '/src/sim/core.ts')
+const data = loadGameData('data')
+const base = JSON.parse(readFileSync(process.env.BASE_JSON, 'utf8'))
+const moves = ['trial_light4', 'trial_heavy', 'trial_skill']
+const fire = name => ({ type: 'event', name })
+const choose = (node, option) => ({ type: 'choose', file: 'achui', node, option })
+let checks = 0
+for (const a of moves) for (const b of moves.filter(x => x !== a)) for (const option of [0, 1]) {
+  const old = new Old(base, 7), now = new GameCore(data, 7)
+  const c = moves.find(x => x !== a && x !== b)
+  for (const cmd of [
+    fire('new_game'), choose('offer', 0), fire(a), fire(b), fire(c),
+    { type: 'node', file: 'achui', node: 'report' }, choose('report', option),
+    fire('shigan_home'), fire('shigan_home')
+  ]) {
+    assert.deepEqual(now.dispatch(cmd), old.dispatch(cmd))
+    const save = old.save()
+    assert.deepEqual(now.save(), save)
+    assert.ok(GameCore.replay(data, save).ok)
+    now.load(save)
+    checks++
+  }
+}
+assert.equal(checks, 108)
+console.log({ checks })
+JS
+```
